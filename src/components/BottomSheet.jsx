@@ -44,10 +44,6 @@ function OverlayHeader({ title, description, onBack }) {
 }
 
 
-// Under a dialog's header, the 16px where what scrolls fades into its color, from edge to edge (over its 24px sides); it
-// lies over the scrolling part's own top padding, so it fades only what's scrolled under it
-const FADE_DOWN = 'pointer-events-none absolute -inset-x-space-lg top-full h-space bg-gradient-to-b from-card to-transparent'
-
 // A sheet's buttons (Cancel, Save…), its last row: they stay at the bottom while the rest scrolls (sticky in the sheet's
 // scrolling body, so they can sit inside a form and still submit it). Their row reaches the sheet's sides, its top 16px
 // a fade from clear into the sheet's color, so what scrolls under it fades out and what's above it at rest is never
@@ -69,17 +65,16 @@ export default function BottomSheet({ title, description, onBack, wide, onClose,
   const isDesktop = useIsDesktop()
   const { keyboard, height: seen } = useVisualViewport()
   useEffect(() => releaseStalePageLock, [])
-  // The header: on a phone sheet a line from edge to edge (over its 24px sides) 24px under it, as far as the sheet's top
-  // is above it, where what scrolls stops;
-  // in a dialog, 16px where what scrolls fades into its color instead (FADE_DOWN)
+  // The header, the same in a sheet and a dialog: a line from edge to edge (over the 24px sides) 24px under it, as far as
+  // the container's top is above it, where what scrolls stops
   const header = (
-    <div className={cn('shrink-0', isDesktop && 'relative z-10')}>
+    <div className="shrink-0">
       <OverlayHeader title={title} description={description} onBack={onBack} />
-      {isDesktop ? <div aria-hidden className={FADE_DOWN} /> : <Separator className="-mx-space-lg mt-space-lg data-[orientation=horizontal]:w-auto" />}
+      <Separator className="-mx-space-lg mt-space-lg data-[orientation=horizontal]:w-auto" />
     </div>
   )
   // The scrolling body reaches into the sheet's 24px sides (and 4px below) so rows that do, and focus rings, aren't cut
-  // off, and up to the header (its line, or under a dialog's fade), its content starting 16px below it
+  // off, and up to the header's line, its content starting 16px below it
   const body = (
     <div data-no-pull className="-mx-space-lg -mt-space -mb-1 flex min-h-0 flex-1 flex-col gap-space overflow-y-auto overflow-x-hidden overscroll-contain px-space-lg pt-space pb-1">
       {children}
