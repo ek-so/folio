@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { ArrowLeft, X } from '@phosphor-icons/react'
 import { Button } from './ui/button.jsx'
+import { Separator } from './ui/separator.jsx'
 import { cn } from '@/lib/utils.js'
 import { Sheet, SheetContent } from './ui/sheet.jsx'
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from './ui/dialog.jsx'
@@ -42,8 +43,9 @@ function OverlayHeader({ title, description, onBack }) {
   )
 }
 
-// Under the header, the 16px where what scrolls fades into the sheet's color, from edge to edge (over its 24px sides);
-// it lies over the scrolling part's own top padding, so it fades only what's scrolled under it
+
+// Under a dialog's header, the 16px where what scrolls fades into its color, from edge to edge (over its 24px sides); it
+// lies over the scrolling part's own top padding, so it fades only what's scrolled under it
 const FADE_DOWN = 'pointer-events-none absolute -inset-x-space-lg top-full h-space bg-gradient-to-b from-card to-transparent'
 
 // A sheet's buttons (Cancel, Save…), its last row: they stay at the bottom while the rest scrolls (sticky in the sheet's
@@ -67,14 +69,16 @@ export default function BottomSheet({ title, description, onBack, wide, onClose,
   const isDesktop = useIsDesktop()
   const { keyboard, height: seen } = useVisualViewport()
   useEffect(() => releaseStalePageLock, [])
+  // The header: on a phone sheet a line from edge to edge (over its 24px sides) 16px under it, where what scrolls stops;
+  // in a dialog, 16px where what scrolls fades into its color instead (FADE_DOWN)
   const header = (
-    <div className="relative z-10 shrink-0">
+    <div className={cn('shrink-0', isDesktop && 'relative z-10')}>
       <OverlayHeader title={title} description={description} onBack={onBack} />
-      <div aria-hidden className={FADE_DOWN} />
+      {isDesktop ? <div aria-hidden className={FADE_DOWN} /> : <Separator className="-mx-space-lg mt-space data-[orientation=horizontal]:w-auto" />}
     </div>
   )
   // The scrolling body reaches into the sheet's 24px sides (and 4px below) so rows that do, and focus rings, aren't cut
-  // off, and up to the header, so what scrolls passes under its fade (its content still starting 16px below it)
+  // off, and up to the header (its line, or under a dialog's fade), its content starting 16px below it
   const body = (
     <div data-no-pull className="-mx-space-lg -mt-space -mb-1 flex min-h-0 flex-1 flex-col gap-space overflow-y-auto overflow-x-hidden overscroll-contain px-space-lg pt-space pb-1">
       {children}

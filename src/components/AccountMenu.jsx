@@ -31,7 +31,8 @@ export default function AccountMenu({ current, pages, viewActions, onNavigate, b
   const fixed = (id, Icon, title, extra) => (
     <li><ListRow icon={<Icon />} title={title} active={current === id} onClick={go(() => onNavigate(id))} trailing={extra} /></li>
   )
-  const separator = <Separator className="my-space-sm" />
+  // From edge to edge of the sheet, as its header's line (out of the list's 4px and the sheet's 24px sides)
+  const separator = <Separator className="mx-[calc(var(--space-xs)-var(--space-lg))] my-space-sm data-[orientation=horizontal]:w-auto" />
   return (
     <>
       <Button variant="outline" aria-label={dueReminders ? `Menu, ${dueReminders} notifications` : 'Menu'} aria-haspopup="dialog" className="relative" onClick={() => setOpen(true)}>
@@ -45,7 +46,6 @@ export default function AccountMenu({ current, pages, viewActions, onNavigate, b
           onOpenAutoFocus={e => e.preventDefault()}
         >
           <nav aria-label="Main" className="-mx-space-xs">
-            <Separator className="mb-space-sm" />{/* under the logo and name, as in the rail */}
             <ViewsTitle actions={viewActions} onPick={() => setOpen(false)} className="pr-2" />
             <ul>
               {pages.filter(p => p.view).map(page)}
