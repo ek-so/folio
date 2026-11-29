@@ -737,7 +737,6 @@ export default function App() {
         }) : null,
         onOpenFolder: openFolder,
         onOpenFile: setSelectedFile,
-        history: addressBar, // the title bar's Back and Forward
         repo: auth.repo,
         repos: auth.repos,
         onSwitchRepo: switchRepo,
