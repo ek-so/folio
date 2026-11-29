@@ -117,13 +117,12 @@ export default function ProfileSheet({ login, avatar, repo, repos = [], syncing,
   return (
     <BottomSheet title="Profile" onBack={onBack} onClose={onClose} onOpenAutoFocus={e => e.preventDefault()}>
       <ul className="-mx-space-xs">
-        <li><ListRow icon={<ProfileAvatar src={avatar} />} title={login} description="Signed in with GitHub" disabled /></li>
+        <li><ListRow icon={<ProfileAvatar src={avatar} />} title={login} description="Signed in with GitHub" disabled trailing={<Button variant="ghost-destructive" size="md" onClick={onSignOut}><SignOut /> Sign out</Button>} /></li>
         <li><ListRow icon={<BookBookmark />} title={<span className="font-mono text-sm">{repo}</span>} description="Repository" onClick={() => setStep('repo')} trailing={<CaretRight className="mr-space-xs size-4 text-muted-foreground" />} /></li>
       </ul>
       <Separator className="my-space-xs" />
       <ul className="-mx-space-xs">
         <li><ListRow icon={<Gear />} title="Settings" onClick={() => setStep('settings')} trailing={<CaretRight className="mr-space-xs size-4 text-muted-foreground" />} /></li>
-        <li><ListRow icon={<SignOut className="text-destructive-ink" />} title={<span className="text-destructive-ink">Sign out</span>} onClick={onSignOut} /></li>
       </ul>
     </BottomSheet>
   )
