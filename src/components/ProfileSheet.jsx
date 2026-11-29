@@ -123,7 +123,6 @@ export default function ProfileSheet({ login, repo, repos = [], syncing, onSwitc
       <ul className="-mx-space-xs">
         <li><ListRow icon={<Gear />} title="Settings" onClick={() => setStep('settings')} trailing={<CaretRight className="mr-space-xs size-4 text-muted-foreground" />} /></li>
       </ul>
-      <Separator className="my-space-xs" />
       <ul className="-mx-space-xs">
         <li><ListRow icon={<SignOut className="text-destructive-ink" />} title={<span className="text-destructive-ink">Sign out</span>} onClick={onSignOut} /></li>
       </ul>
