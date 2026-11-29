@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SidebarSimple, MagnifyingGlass, Images, LinkBreak, BookOpen, UserCircle, ClockCounterClockwise, Bell } from '@phosphor-icons/react'
+import { SidebarSimple, MagnifyingGlass, Images, LinkBreak, BookOpen, ClockCounterClockwise, Bell } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils.js'
 import { Button } from './ui/button.jsx'
 import { Separator } from './ui/separator.jsx'
@@ -8,6 +8,7 @@ import { searchKeys, IS_MAC } from '../lib/shortcuts.js'
 import { SELECTED } from './ui/list-row.jsx'
 import AccountMenu from './AccountMenu.jsx'
 import NotificationCount from './NotificationCount.jsx'
+import ProfileAvatar from './ProfileAvatar.jsx'
 import { PAGE } from '../lib/pages.js'
 import { storage } from '../lib/storage.js'
 import { RAIL_WIDTH } from '../lib/resize.js'
@@ -29,7 +30,8 @@ import { Dot } from '@/components/ui/dot.jsx'
 // bars' rows (8px and a 1px top edge like the boxes' outline above it): the app's name (Folio, bold) and a
 // button that collapses the rail to icons only (remembered on this device; expanded, its edge is a drag handle);
 // then a separator like every other; Search and Sync, a separator, the views under their title (`ViewsTitle`: "Views" and its ⋯), a separator, File manager, Assets and Graph (plain items, no separator between them),
-// and at the bottom Notifications (count), Recent updates, Broken links (count), Documentation and Profile.
+// and at the bottom Notifications (count), Recent updates, Broken links (count) and Documentation, then apart under a
+// separator of its own Profile (the GitHub picture, `menu.avatar`, as its icon).
 // `pages`: the main pages (lib/pages.js): the views, File manager and Graph. With a
 // mouse, a view shows its ⋯ (`ViewMenu`, `viewActions`) on hover; the collapsed rail has none of them, and the title only its ⋯.
 // A plain click (not one that opens a new tab or window): the app handles it in place
@@ -121,8 +123,9 @@ export function NavRail({ page, pages, hrefOf, viewActions, onPage, onSearch, re
       <Button variant="ghost" tooltip={hint('Documentation')} tooltipSide="right" aria-current={page === PAGE.DOCS ? 'page' : undefined} className={item(PAGE.DOCS)} onClick={() => onPage(PAGE.DOCS)}>
         <BookOpen /> {label('Documentation')}
       </Button>
+      {separator}
       <Button variant="ghost" tooltip={hint('Profile')} tooltipSide="right" className={cn('justify-start gap-3 font-normal', collapsed && 'size-control justify-center px-0')} onClick={() => menu.onProfile()}>
-        <UserCircle /> {label('Profile')}
+        <ProfileAvatar src={menu.avatar} /> {label('Profile')}
       </Button>
       {!collapsed && <ResizeHandle label="Resize menu" size={width} limits={RAIL_WIDTH} onResize={resize} className="inset-y-space" />}
     </nav>

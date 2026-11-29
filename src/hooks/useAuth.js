@@ -8,6 +8,9 @@ function applyRepo(full) {
   setRepo(full.slice(0, slash), full.slice(slash + 1))
 }
 
+// What the app keeps of GitHub's user: the login, and the picture's address (Profile shows it)
+const signedIn = u => ({ login: u.login, avatar: u.avatar_url ?? null })
+
 // Token, user and repo. Starts from the cached user so the app opens
 // offline; signs out only when GitHub rejects the token.
 export function useAuth() {
@@ -32,7 +35,8 @@ export function useAuth() {
       setRepoState(savedRepo)
       setReady(true)
     }
-    getUser().then(u => {
+    getUser().then(gh => {
+      const u = signedIn(gh)
       storage.setUser(u)
       setUser(u)
       setRepoState(savedRepo)
@@ -55,7 +59,7 @@ export function useAuth() {
     init(token)
     let u
     try {
-      u = await getUser()
+      u = signedIn(await getUser())
     } catch (e) {
       const old = storage.getToken()
       if (old) init(old)

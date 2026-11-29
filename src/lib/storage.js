@@ -59,11 +59,11 @@ export const storage = {
       write(sessionStorage, TAB_REPO_KEY, linked)
     } else if (current) write(sessionStorage, TAB_REPO_KEY, current)
   },
-  // Last signed-in GitHub user, so the app can start offline
+  // Last signed-in GitHub user ({ login, avatar: its picture's address }), so the app can start offline
   getUser: () => {
     try { return JSON.parse(read(localStorage, USER_KEY)) } catch { return null }
   },
-  setUser: (user) => write(localStorage, USER_KEY, user && JSON.stringify({ login: user.login })),
+  setUser: (user) => write(localStorage, USER_KEY, user && JSON.stringify({ login: user.login, avatar: user.avatar })),
   getRailWidth: () => read(localStorage, RAIL_WIDTH_KEY),
   setRailWidth: (width) => write(localStorage, RAIL_WIDTH_KEY, String(width)),
   getRailCollapsed: () => read(localStorage, RAIL_KEY) === '1',

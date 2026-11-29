@@ -689,6 +689,7 @@ export default function App() {
   const menu = {
     brokenCount: links.index.broken.length,
     dueReminders: reminders.due.length,
+    avatar: auth.user?.avatar, // the GitHub picture on Profile
     onProfile: from => { setProfileFrom(from ?? null); setProfileOpen(true) },
     open: menuOpen,
     onOpenChange: setMenuOpen,
@@ -919,7 +920,7 @@ export default function App() {
 
         {profileOpen && (
           <ProfileSheet
-            login={auth.user.login}
+            login={auth.user.login} avatar={auth.user.avatar}
             repo={auth.repo} repos={auth.repos} syncing={repo.syncing} onSwitchRepo={switchRepo}
             theme={theme} onTheme={setTheme} emojiNames={icons.canEdit && emojiNames.length ? { count: emojiNames.length, onMove: moveEmojisToIcons } : null}
             onSignOut={() => { setProfileOpen(false); setConfirmSignOut(true) }}

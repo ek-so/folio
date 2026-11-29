@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { SignOut, GithubLogo, BookBookmark, CaretRight, GitBranch, ArrowSquareOut, Gear, Sun, Moon, Monitor } from '@phosphor-icons/react'
+import { SignOut, BookBookmark, CaretRight, GitBranch, ArrowSquareOut, Gear, Sun, Moon, Monitor } from '@phosphor-icons/react'
 import { Segmented } from './ui/segmented.jsx'
 import { useNotifyPermission } from '../hooks/useReminderAlerts.js'
 import { plural } from '../lib/plural.js'
@@ -11,6 +11,7 @@ import { Label } from './ui/label.jsx'
 import { ListRow } from './ui/list-row.jsx'
 import { Separator } from './ui/separator.jsx'
 import { focusQuietly } from '@/lib/utils.js'
+import ProfileAvatar from './ProfileAvatar.jsx'
 
 // Profile (the rail's and the phone menu's last item, in Sign out's old place): a sheet (a dialog on a computer) with who's
 // signed in (GitHub) and Sign out (red; App confirms it). The repository (`repo`) it's
@@ -23,7 +24,7 @@ import { focusQuietly } from '@/lib/utils.js'
 // names and makes it their icon, lib/icons.js) and Notifications (whether this browser lets Folio notify, with Turn on).
 const THEMES = [['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'System', Monitor]]
 
-export default function ProfileSheet({ login, repo, repos = [], syncing, onSwitchRepo, theme, onTheme, emojiNames, onSignOut, onBack, onClose }) {
+export default function ProfileSheet({ login, avatar, repo, repos = [], syncing, onSwitchRepo, theme, onTheme, emojiNames, onSignOut, onBack, onClose }) {
   const notify = useNotifyPermission()
   const inputRef = useRef()
   const [step, setStep] = useState('main')
@@ -116,7 +117,7 @@ export default function ProfileSheet({ login, repo, repos = [], syncing, onSwitc
   return (
     <BottomSheet title="Profile" onBack={onBack} onClose={onClose} onOpenAutoFocus={e => e.preventDefault()}>
       <ul className="-mx-space-xs">
-        <li><ListRow icon={<GithubLogo />} title={login} description="Signed in with GitHub" disabled /></li>
+        <li><ListRow icon={<ProfileAvatar src={avatar} />} title={login} description="Signed in with GitHub" disabled /></li>
         <li><ListRow icon={<BookBookmark />} title={<span className="font-mono text-sm">{repo}</span>} description="Repository" onClick={() => setStep('repo')} trailing={<CaretRight className="mr-space-xs size-4 text-muted-foreground" />} /></li>
       </ul>
       <Separator className="my-space-xs" />
