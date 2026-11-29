@@ -129,9 +129,9 @@ export function NavRail({ page, pages, hrefOf, viewActions, onPage, onSearch, re
   )
 }
 
-// Phones: a bar at the top with the menu (the app's logo and name, an outlined button: every page, then the rest) on the
-// left, Notifications (its bell, with a red dot on its corner while some came due and aren't dismissed: `menu.dueReminders`, like Sync's),
-// Sync and Search (last) on the right. It slides away while
+// Phones: a bar at the top with the menu (the app's logo and name, an outlined button: every page, Notifications among
+// them, then the rest; a red dot on its corner while reminders that came due aren't dismissed) on the left, Sync and
+// Search (last) on the right. It slides away while
 // the content scrolls down and returns on scrolling up (`useHideOnScroll`): its row folds in 300ms with a gentle ease while
 // what's in it slides up and fades, so the page under it moves softly.
 export function TopBar({ host, resetKey, page, pages, viewActions, onPage, onSearch, renderSync, menu }) {
@@ -144,14 +144,6 @@ export function TopBar({ host, resetKey, page, pages, viewActions, onPage, onSea
     <div className="flex items-center gap-space-sm px-space py-space">
       <AccountMenu {...menu} current={page} pages={pages} viewActions={viewActions} onNavigate={onPage} />
       <div className="flex-1" />
-      <Button
-        variant="ghost-outline" size="icon" className={cn('relative', page === PAGE.NOTIFICATIONS && SELECTED)}
-        aria-label={menu.dueReminders ? `Notifications, ${menu.dueReminders}` : 'Notifications'}
-        aria-current={page === PAGE.NOTIFICATIONS ? 'page' : undefined} onClick={() => onPage(PAGE.NOTIFICATIONS)}
-      >
-        <Bell />
-        {menu.dueReminders > 0 && <Dot tone="destructive" size="md" corner />}
-      </Button>
       {renderSync(false, true)}
       <Button variant="ghost-outline" size="icon" aria-label="Search" onClick={onSearch}>
         <MagnifyingGlass />

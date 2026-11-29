@@ -15,7 +15,7 @@ import NotificationCount from './NotificationCount.jsx'
 // The phone navigation: ☰, then the app's logo and name, in an outlined button (on the top bar) opens a `BottomSheet` like every
 // other prompt, titled with the same logo and name. First the views under their title (`ViewsTitle`: "Views" and its ⋯), each with its ⋯ (`ViewMenu`,
 // `viewActions`), then the other main pages (`pages`): File manager, Assets and Graph; then Notifications (with its red
-// count, `dueReminders`, as in the rail; the button gets a red dot on its corner meanwhile, like the bell's), Recent
+// count, `dueReminders`, as in the rail; the button gets a red dot on its corner meanwhile, like Sync's), Recent
 // updates, Broken links (count), Documentation and Profile (the repository, settings and Sign out; its ← comes back here: `open` and
 // `onOpenChange` are App's, `onProfile('menu')`). `current` is the open page, highlighted. Choosing a page closes it.
 export default function AccountMenu({ current, pages, viewActions, onNavigate, brokenCount, dueReminders, onProfile, open, onOpenChange: setOpen }) {
