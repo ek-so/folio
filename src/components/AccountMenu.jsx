@@ -1,4 +1,4 @@
-import { List, UserCircle, LinkBreak, BookOpen, Images, ClockCounterClockwise, Bell } from '@phosphor-icons/react'
+import { UserCircle, LinkBreak, BookOpen, Images, ClockCounterClockwise, Bell } from '@phosphor-icons/react'
 import { PAGE } from '../lib/pages.js'
 import ViewMenu, { ViewsTitle } from './ViewMenu.jsx'
 import PageTitle from './PageTitle.jsx'
@@ -12,7 +12,7 @@ import { Separator } from './ui/separator.jsx'
 import { Dot } from './ui/dot.jsx'
 import NotificationCount from './NotificationCount.jsx'
 
-// The phone navigation: ☰, then the app's logo and name, in an outlined button (on the top bar) opens a `BottomSheet` like every
+// The phone navigation: the app's logo and name, in an outlined button (on the top bar) opens a `BottomSheet` like every
 // other prompt, titled with the same logo and name. First the views under their title (`ViewsTitle`: "Views" and its ⋯), each with its ⋯ (`ViewMenu`,
 // `viewActions`), then the other main pages (`pages`): File manager, Assets and Graph; then Notifications (with its red
 // count, `dueReminders`, as in the rail; the button gets a red dot on its corner meanwhile, like Sync's), Recent
@@ -34,8 +34,8 @@ export default function AccountMenu({ current, pages, viewActions, onNavigate, b
   const separator = <Separator className="my-space-sm" />
   return (
     <>
-      <Button variant="outline" aria-label={dueReminders ? `Menu, ${dueReminders} notifications` : 'Menu'} aria-haspopup="dialog" className="relative pl-3" onClick={() => setOpen(true)}>
-        <List /><AppLogo className="size-5 shrink-0" /><BrandName small />
+      <Button variant="outline" aria-label={dueReminders ? `Menu, ${dueReminders} notifications` : 'Menu'} aria-haspopup="dialog" className="relative" onClick={() => setOpen(true)}>
+        <AppLogo className="size-5 shrink-0" /><BrandName small />
         {dueReminders > 0 && <Dot tone="destructive" size="md" corner />}
       </Button>
       {open && (

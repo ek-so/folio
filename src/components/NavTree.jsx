@@ -1,6 +1,6 @@
 import { forwardRef, useContext, useState } from 'react'
 import { NavContext } from '../hooks/useNav.js'
-import { ArrowUp, CaretDown, CaretRight } from '@phosphor-icons/react'
+import { ArrowBendLeftUp, CaretDown, CaretRight } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils.js'
 import { Button } from './ui/button.jsx'
 import { ButtonGroup } from './ui/button-group.jsx'
@@ -177,7 +177,7 @@ export function FolderTreeMenu({ name, changed, badge }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <ButtonGroup aria-label={withoutEmoji(name)} className="min-w-0 max-w-full shrink">
-        {nav.onUp && <Button variant="outline" size="icon" aria-label="Up one level" tooltip="Up one level" onClick={nav.onUp}><ArrowUp /></Button>}
+        {nav.onUp && <Button variant="outline" size="icon" aria-label="Up one level" tooltip="Up one level" onClick={nav.onUp}><ArrowBendLeftUp /></Button>}
         {badge ? <span className="flex h-control min-w-0 max-w-full items-center gap-space-xs rounded-sm border border-input pr-space-xs">{trigger}{badge}</span> : trigger}
       </ButtonGroup>
       <PopoverContent className="w-80 p-space-sm" onCloseAutoFocus={e => e.preventDefault()}>
