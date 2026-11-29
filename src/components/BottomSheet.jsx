@@ -69,12 +69,13 @@ export default function BottomSheet({ title, description, onBack, wide, onClose,
   const isDesktop = useIsDesktop()
   const { keyboard, height: seen } = useVisualViewport()
   useEffect(() => releaseStalePageLock, [])
-  // The header: on a phone sheet a line from edge to edge (over its 24px sides) 16px under it, where what scrolls stops;
+  // The header: on a phone sheet a line from edge to edge (over its 24px sides) 24px under it, as far as the sheet's top
+  // is above it, where what scrolls stops;
   // in a dialog, 16px where what scrolls fades into its color instead (FADE_DOWN)
   const header = (
     <div className={cn('shrink-0', isDesktop && 'relative z-10')}>
       <OverlayHeader title={title} description={description} onBack={onBack} />
-      {isDesktop ? <div aria-hidden className={FADE_DOWN} /> : <Separator className="-mx-space-lg mt-space data-[orientation=horizontal]:w-auto" />}
+      {isDesktop ? <div aria-hidden className={FADE_DOWN} /> : <Separator className="-mx-space-lg mt-space-lg data-[orientation=horizontal]:w-auto" />}
     </div>
   )
   // The scrolling body reaches into the sheet's 24px sides (and 4px below) so rows that do, and focus rings, aren't cut
