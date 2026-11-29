@@ -51,7 +51,7 @@
 .editor-preview > [data-src]:is(:has(> h2), :has(> details > summary > .summary-title > h2:first-child)) > :is(.block-grip, .item-menu[data-block]) { font-size: 20px; }
 .editor-preview > [data-src]:is(:has(> h3), :has(> details > summary > .summary-title > h3:first-child)) > :is(.block-grip, .item-menu[data-block]) { font-size: 17px; }
 /* Beside a table, as tall as its header row (a column's menu button, the cell's padding above and below, a border), so it's centred on it */
-.editor-preview > [data-src]:has(> table) > :is(.block-grip, .item-menu[data-block]) { height: calc(var(--spacing-control-sm) + 2 * var(--cell-pad) + 1px); }
+.editor-preview > [data-src]:has(> .table-scroll) > :is(.block-grip, .item-menu[data-block]) { height: calc(var(--spacing-control-sm) + 2 * var(--cell-pad) + 1px); }
 /* A list has no grip of its own: its items are dragged one by one (it still takes drops, the grip's block is its drop target) */
 .editor-preview > [data-src]:has(> :is(ul, ol) > li > .list-grip) > :is(.block-grip, .item-menu[data-block]) { display: none; }
 @media (pointer: fine) {
@@ -102,8 +102,9 @@
 .editor-preview hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
 .editor-preview strong { font-weight: 600; }
 .editor-preview em { font-style: italic; }
-/* A wide table scrolls inside itself, never the page; a column is at least 10rem wide; cells wrap at words, long words get <wbr> break points (MarkdownPreview) */
-.editor-preview table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 14px; font-size: 14px; }
+/* A table is at least as wide as the page and a wider one scrolls inside its box (`.table-scroll`), never the page; a column is at least 10rem wide; cells wrap at words, long words get <wbr> break points (MarkdownPreview) */
+.editor-preview .table-scroll { overflow-x: auto; margin: 0 0 14px; }
+.editor-preview table { min-width: 100%; border-collapse: collapse; font-size: 14px; }
 .editor-preview { --cell-pad: 6px; }
 .editor-preview th, .editor-preview td { padding: var(--cell-pad) 8px; min-width: 10rem; border: 1px solid var(--border); text-align: left; vertical-align: middle; }
 /* A row's drag handle (ListGrip, `.row-grip`) in the note's left gutter, as a block's, level with its row and centred on

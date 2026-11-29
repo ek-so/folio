@@ -238,7 +238,9 @@ export function renderBlocks(source, hidden = null) {
   const emitted = [] // { start, end, part }
   let group = null // { start, end, tokens, depth } while inside <details>
   const emit = (start, end, parts) => {
-    const part = marked.parser(Object.assign(parts, { links: tokens.links }))
+    const html = marked.parser(Object.assign(parts, { links: tokens.links }))
+    // A table sits in a scroll box (App.css `.table-scroll`): the table is at least as wide as the page, a wider one scrolls in it
+    const part = html && parts.length === 1 && parts[0].type === 'table' ? `<div class="table-scroll">${html}</div>` : html
     if (part) emitted.push({ start, end, part })
   }
   for (const token of tokens) {
