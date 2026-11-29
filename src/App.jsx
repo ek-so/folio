@@ -738,6 +738,15 @@ export default function App() {
         }) : null,
         onOpenFolder: openFolder,
         onOpenFile: setSelectedFile,
+        // One level up from what's open (the title bar's ↑): in File manager the folder holding it (the root at the top); on
+        // any other page the folder holding it when that folder was opened there, else the page's start. Back along the
+        // trail when it's on it, so going up never piles up steps
+        onUp: () => {
+          const up = parentOf(selectedFile ?? folder)
+          const known = mainPage === PAGE.FILES || trailOf(mainPage).some(v => !v.file && v.folder === up)
+          setPage(mainPage)
+          setTrails(o => ({ ...o, [mainPage]: known ? trailTo(mainPage, o[mainPage], folderView(up)) : [] }))
+        },
         // The tree's top row, the page it all hangs from: File manager's is the repo (its root folder), any other page's
         // is itself (a view, Graph, Recent updates); a tap goes back to its start
         root: mainPage === PAGE.FILES

@@ -2,8 +2,8 @@ import { cn } from '@/lib/utils'
 import { Separator } from './separator.jsx'
 
 // Buttons joined into one control (shadcn/ui ButtonGroup, copied: the CLI would overwrite our button), horizontal only:
-// the inner corners square, light (`ghost-outline`) buttons with a ButtonGroupSeparator between them (the title bar's
-// Back | Forward, the editor's Undo | Redo).
+// the inner corners square: light (`ghost-outline`) buttons with a ButtonGroupSeparator between them (the editor's Undo |
+// Redo), or outlined ones whose shared border divides them (a file's or folder's ↑ | name in the title bar).
 function ButtonGroup({ className, ...props }) {
   return (
     <div

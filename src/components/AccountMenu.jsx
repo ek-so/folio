@@ -45,6 +45,7 @@ export default function AccountMenu({ current, pages, viewActions, onNavigate, b
           onOpenAutoFocus={e => e.preventDefault()}
         >
           <nav aria-label="Main" className="-mx-space-xs">
+            <Separator className="mb-space-sm" />{/* under the logo and name, as in the rail */}
             <ViewsTitle actions={viewActions} onPick={() => setOpen(false)} className="pr-2" />
             <ul>
               {pages.filter(p => p.view).map(page)}

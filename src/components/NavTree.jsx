@@ -1,8 +1,9 @@
 import { forwardRef, useContext, useState } from 'react'
 import { NavContext } from '../hooks/useNav.js'
-import { CaretDown, CaretRight } from '@phosphor-icons/react'
+import { ArrowUp, CaretDown, CaretRight } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils.js'
 import { Button } from './ui/button.jsx'
+import { ButtonGroup } from './ui/button-group.jsx'
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover.jsx'
 import FileIcon from './FileIcon.jsx'
 import { withoutEmoji } from '../lib/icons.js'
@@ -125,15 +126,16 @@ function ViewTree({ nodes, depth }) {
 }
 
 // The look of a title that opens a menu: an outlined button in the buttons' own font, with the item's
-// `icon` (FileIcon), its name, the accent dot of unsaved changes (`changed`) right after it, and ▾ on the right (the folder tree here, RepoMenu at File manager's root); `bare`: no outline of its own, for a button inside
-// a box that has one (`FolderTreeMenu` with badges)
-export const TitleMenuButton = forwardRef(function TitleMenuButton({ icon, children, changed, bare, className, ...props }, ref) {
+// `icon` (FileIcon), its name, the accent dot of unsaved changes (`changed`) right after it, and ▾ on the right (RepoMenu at
+// File manager's root; `caret` false: none, a file's or folder's name beside its ↑); `bare`: no outline of its own, for a
+// button inside a box that has one (`FolderTreeMenu` with badges)
+export const TitleMenuButton = forwardRef(function TitleMenuButton({ icon, children, changed, bare, caret = true, className, ...props }, ref) {
   return (
     <Button ref={ref} variant={bare ? 'ghost' : 'outline'} className={cn('min-w-0 max-w-full gap-space-sm px-3', className)} {...props}>
       {icon}
       <span className="truncate">{children}</span>
       {changed && <Dot aria-label="Unsaved changes" />}
-      <CaretDown className="text-muted-foreground" />
+      {caret && <CaretDown className="text-muted-foreground" />}
     </Button>
   )
 })
@@ -154,7 +156,8 @@ function RepoTree({ depth }) {
   )
 }
 
-// The title of a file or folder: its `name` as a button that opens a popover with the repo's tree from its root, only the folders
+// The title of a file or folder: ↑ (one level up: `onUp`) and its `name` joined in one split control (ButtonGroup), the name a
+// button that opens a popover with the repo's tree from its root, only the folders
 // down to the open item expanded (RepoTree), so any folder or file above it is a tap away; `badge` (symlinks pointing here) sits inside the button's outline, after ▾; on a view's page, the view's own
 // tree instead (`viewTree`: its widgets and what they show). Both hang from a top row, the page they belong to (`root`: the
 // view, or File manager's repo), a tap on it going back to that page's start. It opens scrolled to the open item.
@@ -168,12 +171,15 @@ export function FolderTreeMenu({ name, changed, badge }) {
   const empty = nav.viewTree ? !viewTree?.length : !nav.listDir('').length
   const trigger = (
     <PopoverTrigger asChild>
-      <TitleMenuButton bare={!!badge} icon={<FileIcon path={nav.current ?? ''} dir={nav.current !== nav.file} />} changed={changed}>{withoutEmoji(name)}</TitleMenuButton>
+      <TitleMenuButton bare={!!badge} caret={false} icon={<FileIcon path={nav.current ?? ''} dir={nav.current !== nav.file} />} changed={changed}>{withoutEmoji(name)}</TitleMenuButton>
     </PopoverTrigger>
   )
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      {badge ? <span className="flex h-control min-w-0 max-w-full items-center gap-space-xs rounded-sm border border-input pr-space-xs">{trigger}{badge}</span> : trigger}
+      <ButtonGroup aria-label={withoutEmoji(name)} className="min-w-0 max-w-full shrink">
+        {nav.onUp && <Button variant="outline" size="icon" aria-label="Up one level" tooltip="Up one level" onClick={nav.onUp}><ArrowUp /></Button>}
+        {badge ? <span className="flex h-control min-w-0 max-w-full items-center gap-space-xs rounded-sm border border-input pr-space-xs">{trigger}{badge}</span> : trigger}
+      </ButtonGroup>
       <PopoverContent className="w-80 p-space-sm" onCloseAutoFocus={e => e.preventDefault()}>
         <div ref={showCurrent} className="relative max-h-[min(60vh,calc(var(--radix-popover-content-available-height)-1rem))] overflow-y-auto overscroll-y-contain" data-no-pull>
           {nav.root && <ul><TreeRow depth={0} row={{ icon: nav.root.icon, title: nav.root.title, onClick: () => { setOpen(false); nav.root.onOpen() } }} /></ul>}
