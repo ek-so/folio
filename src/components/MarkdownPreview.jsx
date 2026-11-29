@@ -139,8 +139,22 @@ function rowGrips(root, tables) {
 // The row a `.row-grip` spot drags, or a `.row-menu` spot's ⋯ acts on
 const rowOf = spot => spot.parentElement.querySelector(`tbody > tr[data-row="${spot.dataset.row}"]`)
 
+// A table's block grip and ⋯ level with its header row, as tall as it
+function placeTableHeads(root) {
+  for (const block of root.querySelectorAll('[data-src]')) {
+    const head = block.querySelector(':scope > .table-scroll thead tr')
+    if (!head) continue
+    const row = head.getBoundingClientRect()
+    for (const spot of block.querySelectorAll(':scope > .block-grip, :scope > .item-menu[data-block]')) {
+      spot.style.top = `${row.top - block.getBoundingClientRect().top}px`
+      spot.style.height = `${row.height}px`
+    }
+  }
+}
+
 // Each row grip level with its row, as tall as it; none for a row a filter hides or while the table is shown sorted
 function placeRowGrips(root) {
+  placeTableHeads(root)
   for (const spot of root.querySelectorAll('.row-grip, .row-menu')) {
     const tr = rowOf(spot)
     spot.hidden = !tr || tr.hidden || Boolean(tr.closest('table.table-filtered'))

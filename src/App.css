@@ -50,8 +50,6 @@
 .editor-preview > [data-src]:is(:has(> h1), :has(> details > summary > .summary-title > h1:first-child)) > :is(.block-grip, .item-menu[data-block]) { font-size: 24px; }
 .editor-preview > [data-src]:is(:has(> h2), :has(> details > summary > .summary-title > h2:first-child)) > :is(.block-grip, .item-menu[data-block]) { font-size: 20px; }
 .editor-preview > [data-src]:is(:has(> h3), :has(> details > summary > .summary-title > h3:first-child)) > :is(.block-grip, .item-menu[data-block]) { font-size: 17px; }
-/* Beside a table, as tall as its header row (a column's menu button, the cell's padding above and below, a border), so it's centred on it */
-.editor-preview > [data-src]:has(> .table-scroll) > :is(.block-grip, .item-menu[data-block]) { height: calc(var(--spacing-control-sm) + 2 * var(--cell-pad) + 1px); }
 /* A list has no grip of its own: its items are dragged one by one (it still takes drops, the grip's block is its drop target) */
 .editor-preview > [data-src]:has(> :is(ul, ol) > li > .list-grip) > :is(.block-grip, .item-menu[data-block]) { display: none; }
 @media (pointer: fine) {

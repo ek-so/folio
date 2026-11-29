@@ -20,5 +20,6 @@ describe('sanitize', () => {
     expect(ownClasses('callout callout-tip')).toBe('callout callout-tip')
     expect(ownClasses('date-spot bg-background')).toBe('date-spot')
     expect(ownClasses('language-js')).toBe('language-js')
+    expect(ownClasses('table-scroll fixed')).toBe('table-scroll')
   })
 })
