@@ -117,11 +117,11 @@ const showCurrent = box => {
 }
 
 // A view's tree in the popover, the nodes holding the open note expanded
-function ViewTree({ nodes }) {
+function ViewTree({ nodes, depth }) {
   const nav = useContext(NavContext)
   const [expanded, setExpanded] = useState(() => new Set(holding(nodes, nav.current)))
   const toggle = key => setExpanded(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
-  return <ul><NodeRows nodes={nodes} depth={0} expanded={expanded} onToggle={toggle} /></ul>
+  return <ul><NodeRows nodes={nodes} depth={depth} expanded={expanded} onToggle={toggle} /></ul>
 }
 
 // The look of a title that opens a menu: an outlined button in the buttons' own font, with the item's
@@ -141,22 +141,24 @@ export const TitleMenuButton = forwardRef(function TitleMenuButton({ icon, child
 // The folders holding the open item, from the root down (the open folder itself among them): `dir` 'a/b' → ['a', 'a/b']
 const pathTo = dir => dir ? dir.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/')) : []
 
-// The repo's tree in the popover, from the root, only the folders down to the open item expanded. What you open or close
-// in it lasts while it's open, apart from File manager's own open folders
-function RepoTree() {
+// The repo's tree in the popover, from the root, only the folders down to the open item expanded (`depth`: under the
+// root row). What you open or close in it lasts while it's open, apart from File manager's own open folders
+function RepoTree({ depth }) {
   const nav = useContext(NavContext)
   const [expanded, setExpanded] = useState(() => new Set(pathTo(nav.dir)))
   const onToggle = path => setExpanded(prev => { const next = new Set(prev); if (!next.delete(path)) next.add(path); return next })
   return (
     <NavContext.Provider value={{ ...nav, expanded, onToggle }}>
-      <ul><Rows dir="" depth={0} /></ul>
+      <ul><Rows dir="" depth={depth} /></ul>
     </NavContext.Provider>
   )
 }
 
 // The title of a file or folder: its `name` as a button that opens a popover with the repo's tree from its root, only the folders
 // down to the open item expanded (RepoTree), so any folder or file above it is a tap away; `badge` (symlinks pointing here) sits inside the button's outline, after ▾; on a view's page, the view's own
-// tree instead (`viewTree`: its widgets and what they show). It opens scrolled to the open item. Choosing a note or folder opens it and closes the popover.
+// tree instead (`viewTree`: its widgets and what they show). Both hang from a top row, the page they belong to (`root`: the
+// view, or File manager's repo), a tap on it going back to that page's start. It opens scrolled to the open item.
+// Choosing a note or folder opens it and closes the popover.
 export function FolderTreeMenu({ name, changed, badge }) {
   const nav = useContext(NavContext)
   const [open, setOpen] = useState(false)
@@ -174,11 +176,12 @@ export function FolderTreeMenu({ name, changed, badge }) {
       {badge ? <span className="flex h-control min-w-0 max-w-full items-center gap-space-xs rounded-sm border border-input pr-space-xs">{trigger}{badge}</span> : trigger}
       <PopoverContent className="w-80 p-space-sm" onCloseAutoFocus={e => e.preventDefault()}>
         <div ref={showCurrent} className="relative max-h-[min(60vh,calc(var(--radix-popover-content-available-height)-1rem))] overflow-y-auto overscroll-y-contain" data-no-pull>
+          {nav.root && <ul><TreeRow depth={0} row={{ icon: nav.root.icon, title: nav.root.title, onClick: () => { setOpen(false); nav.root.onOpen() } }} /></ul>}
           {empty
             ? <EmptyMessage size="sm" emoji={EMPTY.folder}>{nav.viewTree ? 'Nothing on this view yet' : 'Empty folder'}</EmptyMessage>
             : (
               <NavContext.Provider value={{ ...nav, onOpenFolder: close(nav.onOpenFolder), onOpenFile: close(nav.onOpenFile) }}>
-                {viewTree ? <ViewTree nodes={viewTree} /> : <RepoTree />}
+                {viewTree ? <ViewTree nodes={viewTree} depth={nav.root ? 1 : 0} /> : <RepoTree depth={nav.root ? 1 : 0} />}
               </NavContext.Provider>
             )}
         </div>

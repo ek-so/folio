@@ -12,6 +12,7 @@ import NewFileModal from './components/NewFileModal.jsx'
 import EditListModal from './components/EditListModal.jsx'
 import PageTitle from './components/PageTitle.jsx'
 import PageIcon from './components/PageIcon.jsx'
+import FileIcon from './components/FileIcon.jsx'
 import { useAssets } from './hooks/useAssets.js'
 import EmojiPicker from './components/EmojiPicker.jsx'
 import SyncButton from './components/SyncButton.jsx'
@@ -45,7 +46,7 @@ import RenameModal from './components/RenameModal.jsx'
 import DeleteModal from './components/DeleteModal.jsx'
 import { useTheme } from './hooks/useTheme.js'
 import { storage, localChanges } from './lib/storage.js'
-import { PAGE, mainPages } from './lib/pages.js'
+import { PAGE, mainPages, pageInfo } from './lib/pages.js'
 import { isConfigPath, addView, renameView, removeView, VIEWS_PATH, DEFAULT_VIEWS, parseViews, serializeViews, addWidget, removeWidget, moveWidget, renameWidget, moveView, setViewIcon, moveWidgetTo } from './lib/viewsConfig.js'
 import { withKeys, withValue, copyTitled, withNoteTitle, noteTitle } from './lib/frontmatter.js'
 import { widgetType, widgetTitle } from './widgets/index.js'
@@ -737,6 +738,11 @@ export default function App() {
         }) : null,
         onOpenFolder: openFolder,
         onOpenFile: setSelectedFile,
+        // The tree's top row, the page it all hangs from: File manager's is the repo (its root folder), any other page's
+        // is itself (a view, Graph, Recent updates); a tap goes back to its start
+        root: mainPage === PAGE.FILES
+          ? { icon: <FileIcon path="" dir />, title: auth.repo.split('/')[1], onOpen: () => openFolder('', PAGE.FILES) }
+          : { icon: <PageIcon page={pageInfo(mainPage, views)} />, title: <PageTitle page={pageInfo(mainPage, views)} />, onOpen: () => { setPage(mainPage); setTrails(o => ({ ...o, [mainPage]: [] })) } },
         repo: auth.repo,
         repos: auth.repos,
         onSwitchRepo: switchRepo,
