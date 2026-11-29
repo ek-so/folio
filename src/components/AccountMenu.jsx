@@ -1,4 +1,4 @@
-import { List, UserCircle, LinkBreak, BookOpen, Images, ClockCounterClockwise } from '@phosphor-icons/react'
+import { List, UserCircle, LinkBreak, BookOpen, Images, ClockCounterClockwise, Bell } from '@phosphor-icons/react'
 import { PAGE } from '../lib/pages.js'
 import ViewMenu, { ViewsTitle } from './ViewMenu.jsx'
 import PageTitle from './PageTitle.jsx'
@@ -9,13 +9,16 @@ import BottomSheet from './BottomSheet.jsx'
 import { Button } from './ui/button.jsx'
 import { ListRow } from './ui/list-row.jsx'
 import { Separator } from './ui/separator.jsx'
+import { Dot } from './ui/dot.jsx'
+import NotificationCount from './NotificationCount.jsx'
 
 // The phone navigation: ☰, then the app's logo and name, in an outlined button (on the top bar) opens a `BottomSheet` like every
 // other prompt, titled with the same logo and name. First the views under their title (`ViewsTitle`: "Views" and its ⋯), each with its ⋯ (`ViewMenu`,
-// `viewActions`), then the other main pages (`pages`): File manager, Assets and Graph; then Recent updates, Broken
-// links (count), Documentation and Profile (the repository, settings and Sign out; its ← comes back here: `open` and
+// `viewActions`), then the other main pages (`pages`): File manager, Assets and Graph; then Notifications (with its red
+// count, `dueReminders`, as in the rail; the button gets a red dot on its corner meanwhile, like the bell's), Recent
+// updates, Broken links (count), Documentation and Profile (the repository, settings and Sign out; its ← comes back here: `open` and
 // `onOpenChange` are App's, `onProfile('menu')`). `current` is the open page, highlighted. Choosing a page closes it.
-export default function AccountMenu({ current, pages, viewActions, onNavigate, brokenCount, onProfile, open, onOpenChange: setOpen }) {
+export default function AccountMenu({ current, pages, viewActions, onNavigate, brokenCount, dueReminders, onProfile, open, onOpenChange: setOpen }) {
   const go = fn => () => { setOpen(false); fn() }
   const page = p => (
     <li key={p.id}>
@@ -31,8 +34,9 @@ export default function AccountMenu({ current, pages, viewActions, onNavigate, b
   const separator = <Separator className="my-space-sm" />
   return (
     <>
-      <Button variant="outline" aria-label="Menu" aria-haspopup="dialog" className="pl-3" onClick={() => setOpen(true)}>
+      <Button variant="outline" aria-label={dueReminders ? `Menu, ${dueReminders} notifications` : 'Menu'} aria-haspopup="dialog" className="relative pl-3" onClick={() => setOpen(true)}>
         <List /><AppLogo className="size-5 shrink-0" /><BrandName small />
+        {dueReminders > 0 && <Dot tone="destructive" size="md" corner />}
       </Button>
       {open && (
         <BottomSheet
@@ -53,6 +57,7 @@ export default function AccountMenu({ current, pages, viewActions, onNavigate, b
             </ul>
             {separator}
             <ul>
+              {fixed(PAGE.NOTIFICATIONS, Bell, 'Notifications', dueReminders > 0 && <NotificationCount count={dueReminders} className="mx-space-sm" />)}
               {fixed(PAGE.HISTORY, ClockCounterClockwise, 'Recent updates')}
               {fixed(PAGE.LINKS, LinkBreak, 'Broken links', brokenCount > 0 && <span className="px-space-sm text-sm text-muted-foreground">{brokenCount}</span>)}
               {fixed(PAGE.DOCS, BookOpen, 'Documentation')}

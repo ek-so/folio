@@ -7,6 +7,7 @@ import { Kbd, KbdGroup } from './ui/kbd.jsx'
 import { searchKeys, IS_MAC } from '../lib/shortcuts.js'
 import { SELECTED } from './ui/list-row.jsx'
 import AccountMenu from './AccountMenu.jsx'
+import NotificationCount from './NotificationCount.jsx'
 import { PAGE } from '../lib/pages.js'
 import { storage } from '../lib/storage.js'
 import { RAIL_WIDTH } from '../lib/resize.js'
@@ -19,7 +20,6 @@ import ViewMenu, { ViewsTitle } from './ViewMenu.jsx'
 import PageTitle from './PageTitle.jsx'
 import PageIcon from './PageIcon.jsx'
 import { Dot } from '@/components/ui/dot.jsx'
-import { Badge } from '@/components/ui/badge.jsx'
 
 
 // The app's primary navigation, in place of a header. `menu`: brokenCount, dueReminders (Notifications' count: reminders come due and not dismissed) and
@@ -107,7 +107,7 @@ export function NavRail({ page, pages, hrefOf, viewActions, onPage, onSearch, re
         <Bell /> {label('Notifications')}
         {menu.dueReminders > 0 && (collapsed
           ? <Dot tone="destructive" size="md" corner aria-label={`${menu.dueReminders} notifications`} />
-          : <Badge className={cn('ml-auto h-5 min-w-5 justify-center bg-destructive py-0 text-xs text-destructive-foreground', menu.dueReminders < 10 ? 'px-0' : 'px-1.5')}>{menu.dueReminders}</Badge>)}
+          : <NotificationCount count={menu.dueReminders} className="ml-auto" />)}
       </Button>
       <Button variant="ghost" tooltip={hint('Recent updates')} tooltipSide="right" aria-current={page === PAGE.HISTORY ? 'page' : undefined} className={item(PAGE.HISTORY)} onClick={() => onPage(PAGE.HISTORY)}>
         <ClockCounterClockwise /> {label('Recent updates')}
