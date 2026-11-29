@@ -140,7 +140,7 @@ function PinnedCard({ path, dir, found, services, files, canMove, onTakeOut, onR
   return (
     <NoteCard
       ref={setNodeRef}
-      path={path} text={dir || !found ? undefined : services.notes[path]} files={files} menu={menu} detail={detail} progress={false}
+      path={path} text={dir || !found ? undefined : services.notes[path]} files={files} menu={menu} detail={detail} progress="open"
       dir={dir}
       location={location}
       style={{ transform: CSS.Translate.toString(transform), transition }}
