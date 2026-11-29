@@ -18,7 +18,7 @@ import { DropdownMenuItem } from './ui/dropdown-menu.jsx'
 import ImageHandle from './ImageHandle.jsx'
 import TableColumn from './TableColumn.jsx'
 import TableCell from './TableCell.jsx'
-import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, cellValues, checkboxText, movedInOrder, reorderTableRows, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
+import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, cellValues, checkboxText, movedInOrder, reorderTableRows, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
 import { toast } from 'sonner'
 import { useTablesContext } from '../hooks/useTables.js'
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core'
@@ -37,7 +37,7 @@ function caretAt(x, y) {
 // Two taps within this time and distance count as a double tap
 export const DOUBLE_TAP_MS = 350
 // What in the preview handles its own taps (a link, an accordion's summary, a grip, a table's menus): never a double tap
-export const OWN_CLICKS = 'a, img, summary, .link-spot, .list-grip, .block-grip, .item-menu, .row-grip, .image-handle, .table-column, .table-cell, .table-filter-empty'
+export const OWN_CLICKS = 'a, img, summary, .link-spot, .list-grip, .block-grip, .item-menu, .row-grip, .row-menu, .image-handle, .table-column, .table-cell, .table-filter-empty'
 const DOUBLE_TAP_PX = 30
 
 const LONG_WORD = /(\S{16,})/
@@ -132,16 +132,16 @@ function rowGrips(root, tables) {
   root.querySelectorAll('table').forEach((table, t) => {
     if (!tables[t]?.edit) return
     const block = table.closest('[data-src]')
-    for (const tr of table.tBodies[0].rows) block.insertAdjacentHTML('beforeend', `<span class="row-grip" data-table="${t}" data-row="${tr.dataset.row}"></span>`)
+    for (const tr of table.tBodies[0].rows) block.insertAdjacentHTML('beforeend', `<span class="row-grip" data-table="${t}" data-row="${tr.dataset.row}"></span><span class="row-menu" data-table="${t}" data-row="${tr.dataset.row}"></span>`)
   })
 }
 
-// The row a `.row-grip` spot drags
+// The row a `.row-grip` spot drags, or a `.row-menu` spot's ⋯ acts on
 const rowOf = spot => spot.parentElement.querySelector(`tbody > tr[data-row="${spot.dataset.row}"]`)
 
 // Each row grip level with its row, as tall as it; none for a row a filter hides or while the table is shown sorted
 function placeRowGrips(root) {
-  for (const spot of root.querySelectorAll('.row-grip')) {
+  for (const spot of root.querySelectorAll('.row-grip, .row-menu')) {
     const tr = rowOf(spot)
     spot.hidden = !tr || tr.hidden || Boolean(tr.closest('table.table-filtered'))
     if (spot.hidden) continue
@@ -217,7 +217,7 @@ const upAndDown = ({ transform }) => ({ ...transform, x: 0 })
 function ghostHtml(item) {
   const copy = item.cloneNode(true)
   copy.classList.remove('list-drop-before', 'list-drop-after')
-  copy.querySelectorAll('.block-grip, .list-grip, .item-menu, .row-grip').forEach(g => g.remove()) // its handles stay behind
+  copy.querySelectorAll('.block-grip, .list-grip, .item-menu, .row-grip, .row-menu').forEach(g => g.remove()) // its handles stay behind
   if (item.tagName === 'TR') return `<table><tbody>${copy.outerHTML}</tbody></table>`
   if (item.tagName !== 'LI') return copy.outerHTML
   const list = item.parentElement
@@ -312,6 +312,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   const [ghost, setGhost] = useState(null) // the dragged item's HTML, for its copy under the pointer
   const [blockSpots, setBlockSpots] = useState([]) // block spots for ListGrip
   const [rowSpots, setRowSpots] = useState([]) // table rows' spots for ListGrip
+  const [rowMenuSpots, setRowMenuSpots] = useState([]) // table rows' spots for their ⋯ (BlockMenu)
   const [menuSpots, setMenuSpots] = useState([]) // list items' and blocks' spots for BlockMenu
   const [tagSpots, setTagSpots] = useState([]) // the Important item's spot for its tag
   const [handles, setHandles] = useState([]) // image spots for ImageHandle
@@ -434,6 +435,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     setGrips([...ref.current.querySelectorAll('.list-grip')])
     setBlockSpots([...ref.current.querySelectorAll('.block-grip')])
     setRowSpots([...ref.current.querySelectorAll('.row-grip')])
+    setRowMenuSpots([...ref.current.querySelectorAll('.row-menu')])
     setMenuSpots([...ref.current.querySelectorAll('.item-menu')])
     setTagSpots([...ref.current.querySelectorAll('.important-spot')])
     setHandles([...ref.current.querySelectorAll('.image-handle')])
@@ -513,13 +515,13 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   // With a mouse a row's grip shows while the row (or the grip) is hovered (`data-hover`, App.css)
   const hovered = useRef(null)
   function hoverRow(e) {
-    if (e.target.closest?.('.row-grip')) return
+    if (e.target.closest?.('.row-grip, .row-menu')) return
     const tr = e.target.closest?.('tbody > tr[data-row]')
-    const spot = tr && [...tr.closest('[data-src]').querySelectorAll('.row-grip')].find(g => g.dataset.row === tr.dataset.row)
-    if (spot === hovered.current) return
-    hovered.current?.removeAttribute('data-hover')
-    spot?.setAttribute('data-hover', '')
-    hovered.current = spot ?? null
+    const spots = tr ? [...tr.closest('[data-src]').querySelectorAll('.row-grip, .row-menu')].filter(g => g.dataset.row === tr.dataset.row) : []
+    if (spots[0] === hovered.current?.[0]) return
+    hovered.current?.forEach(g => g.removeAttribute('data-hover'))
+    spots.forEach(g => g.setAttribute('data-hover', ''))
+    hovered.current = spots.length ? spots : null
   }
 
   // `content` with a table's cells written (`edits`: [{ row, col, text }])
@@ -662,7 +664,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
         onClick={handleClick}
         onPointerOver={hoverRow}
         onCopy={copyPlainSpaces}
-        onPointerLeave={() => { hovered.current?.removeAttribute('data-hover'); hovered.current = null }}
+        onPointerLeave={() => { hovered.current?.forEach(g => g.removeAttribute('data-hover')); hovered.current = null }}
         dangerouslySetInnerHTML={{ __html: withImages || '<p class="text-muted-foreground italic">Nothing to preview yet.</p>' }}
       />
       {carets.map((spot, i) => createPortal(<CaretRight />, spot, i))}
@@ -723,6 +725,13 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
               : <DropdownMenuItem disabled={importantFull(content)} onSelect={() => onChange(withImportant(content, target.start))}><Flag /> {importantFull(content) ? 'Important is full (3)' : 'Flag as “Important”'}</DropdownMenuItem>}
             onRemove={() => onChange(removeListItem(content, lists, [Number(list), Number(item)]))}
           />, spot, `menu-${list}-${item}`)
+      })}
+      {rowMenuSpots.map(spot => {
+        const { table: t, row } = spot.dataset
+        if (!tables[t]?.edit) return null
+        return createPortal(
+          <BlockMenu noun="row" onRemove={() => { const now = latest.current; const edit = now.tables[t]?.edit; if (edit) now.onChange(now.content.slice(0, edit.start) + withoutRow(edit.raw, Number(row)) + now.content.slice(edit.start + edit.raw.length)) }} />,
+          spot, `menu-row-${t}-${row}`)
       })}
       {tagSpots.map((spot, i) => createPortal(<Badge tone="var(--destructive)" className="mr-space-xs h-5 whitespace-nowrap px-1.5 py-0 align-baseline text-xs relative -top-0.5">Important</Badge>, spot, `important-${i}`))}
       {columnSpots.map(spot => {

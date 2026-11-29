@@ -291,6 +291,17 @@ export function reorderTableRows(raw, order) {
   return raw.slice(0, rows[0].start) + order.map((r, i) => lines[r] + (breaks[i] ?? '')).join('') + raw.slice(rows.at(-1).end)
 }
 
+// `raw` (one table) without body row `row` (its line and the break after it, or before it for the last line); nothing
+// changes when `raw` isn't a plain table or has no such row
+export function withoutRow(raw, row) {
+  const target = tableRows(raw)?.[row]
+  if (!target) return raw
+  const next = raw.indexOf('\n', target.end)
+  if (next !== -1) return raw.slice(0, target.start) + raw.slice(next + 1)
+  const prev = raw.lastIndexOf('\n', target.start - 1)
+  return raw.slice(0, raw[prev - 1] === '\r' ? prev - 1 : prev) + raw.slice(target.end)
+}
+
 // The order that puts back rows reordered by `order` (reorderTableRows)
 export const undoneOrder = order => order.reduce((back, r, i) => { back[r] = i; return back }, [])
 

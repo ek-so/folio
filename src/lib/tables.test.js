@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, undoneOrder, withTableSort, sortOf, headerKey, tableKeys } from './tables.js'
+import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, withoutRow, undoneOrder, withTableSort, sortOf, headerKey, tableKeys } from './tables.js'
 
 const cells = texts => texts.map(text => ({ text, link: false }))
 
@@ -106,5 +106,19 @@ describe('tableKeys', () => {
   it('tells tables with the same header apart, and names never run together', () => {
     expect(tableKeys([['Title', 'Author'], null, ['Title', 'Author'], ['A']])).toEqual(['Title | Author', null, 'Title | Author #2', 'A'])
     expect(tableKeys([['a | b'], ['a', 'b']])).toEqual(['a \\| b', 'a | b'])
+  })
+})
+
+describe('withoutRow', () => {
+  const raw = '| a | b |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |\n| 5 | 6 |'
+  it('takes out a row with its line break, first, middle or last', () => {
+    expect(withoutRow(raw, 0)).toBe('| a | b |\n| - | - |\n| 3 | 4 |\n| 5 | 6 |')
+    expect(withoutRow(raw, 1)).toBe('| a | b |\n| - | - |\n| 1 | 2 |\n| 5 | 6 |')
+    expect(withoutRow(raw, 2)).toBe('| a | b |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |')
+    expect(withoutRow(`${raw}\n\n`, 2)).toBe('| a | b |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |\n\n')
+  })
+  it('leaves the header when the last row goes, and changes nothing for a row that is not there', () => {
+    expect(withoutRow('| a |\n| - |\n| 1 |', 0)).toBe('| a |\n| - |')
+    expect(withoutRow(raw, 9)).toBe(raw)
   })
 })
