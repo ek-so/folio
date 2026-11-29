@@ -12,7 +12,7 @@ import { Dot } from './dot.jsx'
 // chevron), `trailing` after it (⋯, a badge…). `active`: the open or selected item, accent-colored like every selection (`SELECTED`);
 // `dimmed`: a hidden file or symlink, its icon and text faded (not the row's
 // hover or ⋯); `changed`: the accent dot of local changes after the title;
-// `disabled`: can't be opened; `tooltip`: on the whole row (ui/tooltip.jsx). `compact`: 40px even with a ⋯ (4px around
+// `disabled`: can't be opened, so the row doesn't light up on hover (only its trailing buttons do); `tooltip`: on the whole row (ui/tooltip.jsx). `compact`: 40px even with a ⋯ (4px around
 // it, not 8px: the folder tree's rows).
 // `className` and `rowProps` (drag and drop) go on the row itself.
 // A selected item (the open page in the rail, the open item in a list): light accent fill, accent text
@@ -25,7 +25,8 @@ export function ListRow({ icon, title, description, bigDescription, leading, tra
     <div
       {...rowProps}
       className={cn(
-        'group @container flex min-h-control items-center rounded-sm transition-colors hover:bg-secondary/60 has-[[data-state=open]]:bg-secondary/60',
+        'group @container flex min-h-control items-center rounded-sm transition-colors has-[[data-state=open]]:bg-secondary/60',
+        !disabled && 'hover:bg-secondary/60',
         active && cn(SELECTED, 'has-[[data-state=open]]:bg-primary/20'),
         className,
       )}
