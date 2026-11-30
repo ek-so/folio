@@ -100,11 +100,11 @@
 .editor-preview hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
 .editor-preview strong { font-weight: 600; }
 .editor-preview em { font-style: italic; }
-/* A table is at least as wide as the page and a wider one scrolls inside its box (`.table-scroll`), never the page; a column is at least 10rem wide; cells wrap at words, long words get <wbr> break points (MarkdownPreview) */
+/* A table is at least as wide as the page and a wider one scrolls inside its box (`.table-scroll`), never the page; a column is as wide as its content needs (the table is as wide as its columns together, `max-content`), at most 20rem: longer text wraps; cells wrap at words, long words get <wbr> break points (MarkdownPreview) */
 .editor-preview .table-scroll { overflow-x: auto; margin: 0 0 14px; }
-.editor-preview table { min-width: 100%; border-collapse: collapse; font-size: 14px; }
+.editor-preview table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 14px; }
 .editor-preview { --cell-pad: 6px; }
-.editor-preview th, .editor-preview td { padding: var(--cell-pad) 8px; min-width: 10rem; border: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.editor-preview th, .editor-preview td { padding: var(--cell-pad) 8px; min-width: 3rem; max-width: 20rem; border: 1px solid var(--border); text-align: left; vertical-align: middle; }
 /* A row's drag handle (ListGrip, `.row-grip`) in the note's left gutter, as a block's, level with its row and centred on
    it (MarkdownPreview places it): with a mouse shown while the row or the grip is hovered (`data-hover`), on touch always,
    faint; none while a filter is on in its table. Its drop line: the accent along the top or
