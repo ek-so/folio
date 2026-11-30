@@ -9,8 +9,8 @@ import { cn } from '@/lib/utils'
 // `inline`: a badge written inside a line of text (a date, a link, a tag), one layout for all: as tall as the line less 2px
 // (`1lh`, the line's height wherever it is, so it just fits), its content (in a span of its own, so the badge's height
 // follows the line, not the smaller text) `0.875em` of the text around it with icons (`INLINE_ICON`, 1em of that), the same
-// padding and place on the line; only content and color differ
-const INLINE_BADGE = 'h-[calc(1lh-2px)] px-2 py-0 align-middle text-[length:inherit]'
+// padding and place on the line (hung from the line's top, 1px down, so it never makes its line taller); only content and color differ
+const INLINE_BADGE = 'mt-px h-[calc(1lh-2px)] px-2 py-0 align-top text-[length:inherit]'
 export const INLINE_ICON = 'size-[1em] shrink-0'
 
 export const Badge = React.forwardRef(function Badge({ as: Tag = 'span', tone, hoverable, inline, className, style, children, ...props }, ref) {
