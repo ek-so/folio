@@ -41,6 +41,7 @@ import { useLocks } from './hooks/useLocks.js'
 import { useIcons, IconsContext } from './hooks/useIcons.js'
 import { ItemActionsContext } from './components/ItemMenu.jsx'
 import { emojiNamed } from './lib/icons.js'
+import { withOldFlagRenamed } from './lib/markdown.js'
 import ViewPage from './components/ViewPage.jsx'
 import RenameModal from './components/RenameModal.jsx'
 import DeleteModal from './components/DeleteModal.jsx'
@@ -293,6 +294,15 @@ export default function App() {
     })
     followTrails(moves.reduce((t, [from, to]) => movedTrails(t, from, to), trails))
     toast.success(`Moved ${plural(moves.length, 'emoji')} from names to icons`)
+  }
+
+  // The notes still flagging items with the old name, "==Up next==" (before it was Important): Settings offers to rename
+  // them all at once (`withOldFlagRenamed`), as local changes until Sync
+  const oldFlags = useMemo(() => Object.entries(links.notes).filter(([, text]) => withOldFlagRenamed(text) !== text).map(([path]) => path), [links.notes])
+  function renameOldFlags() {
+    window.dispatchEvent(new Event('folio:flush'))
+    update(guarded(ch => oldFlags.reduce((c, p) => editNote(c, repo.remote?.files ?? {}, p, withOldFlagRenamed, links.remoteText), ch)))
+    toast.success(`Renamed “Up next” to “Important” in ${plural(oldFlags.length, 'note')}`)
   }
 
   // Rename or move `item` to path `to`; the open folder / note follows it
@@ -923,6 +933,7 @@ export default function App() {
             login={auth.user.login} avatar={auth.user.avatar}
             repo={auth.repo} repos={auth.repos} syncing={repo.syncing} onSwitchRepo={switchRepo}
             theme={theme} onTheme={setTheme} emojiNames={icons.canEdit && emojiNames.length ? { count: emojiNames.length, onMove: moveEmojisToIcons } : null}
+            oldFlags={oldFlags.length ? { count: oldFlags.length, onRename: renameOldFlags } : null}
             onSignOut={() => { setProfileOpen(false); setConfirmSignOut(true) }}
             onBack={profileFrom === 'menu' ? () => { setProfileOpen(false); setMenuOpen(true) } : undefined}
             onClose={() => setProfileOpen(false)}

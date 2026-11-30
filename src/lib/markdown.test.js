@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 // Date badges leave out this year (dateLabel): the tests' dates are read as of another year, so they keep theirs
 beforeAll(() => { vi.useFakeTimers({ now: new Date(2030, 0, 1), toFake: ['Date'] }) })
 afterAll(() => { vi.useRealTimers() })
-import { renderBlocks, keptSpaces, tapOffset, taskOffsets, taskProgress, linkSpans, linkMarkdown, replaceLink, repoLink, listsIn, moveListItem, moveBlock, continueList, highlightMarkdown, keyLines, renderInline, splitImageAlt, imageSpans, withImageWidth, dateSpans, withImportant, withTick, isImportant, importantTexts, importantFull, removeListItem, removeBlock } from './markdown.js'
+import { withOldFlagRenamed, renderBlocks, keptSpaces, tapOffset, taskOffsets, taskProgress, linkSpans, linkMarkdown, replaceLink, repoLink, listsIn, moveListItem, moveBlock, continueList, highlightMarkdown, keyLines, renderInline, splitImageAlt, imageSpans, withImageWidth, dateSpans, withImportant, withTick, isImportant, importantTexts, importantFull, removeListItem, removeBlock } from './markdown.js'
 
 describe('markdown', () => {
   it('tags each block with its source range', () => {
@@ -302,5 +302,13 @@ describe('removing', () => {
     expect(removeBlock(t, blocks, 0)).toBe('# C\n\nlast')
     expect(removeBlock(t, blocks, 2)).toBe('# A\n\ntext\n\n# C\n\nlast')
     expect(removeBlock(t, blocks, 5)).toBe('# A\n\ntext\n\n## B\n\nmore\n\n# C')
+  })
+})
+
+describe('withOldFlagRenamed', () => {
+  it('renames the old flag on list items, not in code or front matter, and keeps the rest', () => {
+    const text = '---\ntitle: - ==Up next== x\n---\n- ==Up next== plan\n  - [ ] ==Up next== sub\n- plain ==Up next== mid\n\n```\n- ==Up next== code\n```\n'
+    expect(withOldFlagRenamed(text)).toBe('---\ntitle: - ==Up next== x\n---\n- ==Important== plan\n  - [ ] ==Important== sub\n- plain ==Up next== mid\n\n```\n- ==Up next== code\n```\n')
+    expect(withOldFlagRenamed('- ==Important== a')).toBe('- ==Important== a')
   })
 })

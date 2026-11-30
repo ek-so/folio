@@ -595,6 +595,15 @@ export function withImportant(text, at) {
   return lead ? text.slice(0, at + lead[0].length) + '==Important== ' + text.slice(at + lead[0].length) : text
 }
 
+// `text` with the flag's old name ("==Up next==", before it was called Important) on list items renamed to the new one,
+// outside the front matter and code fences; the same text when it has none. Settings offers it once for a repo's notes
+const OLD_FLAGGED_LINE = new RegExp(`^(${ITEM_LEAD})==Up next==`)
+export function withOldFlagRenamed(text) {
+  const plain = blankFrontMatter(text).replace(FENCE, m => m.replace(/[^\n]/g, ' ')) // same length: front matter and code blanked
+  const lines = plain.split('\n')
+  return text.split('\n').map((line, i) => OLD_FLAGGED_LINE.test(lines[i]) ? line.replace(OLD_FLAGGED_LINE, '$1==Important==') : line).join('\n')
+}
+
 // Whether a note has all its Important flags in use
 export const importantFull = text => flaggedLines(text).length >= IMPORTANT_MAX
 

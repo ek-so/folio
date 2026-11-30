@@ -21,10 +21,10 @@ import ProfileAvatar from './ProfileAvatar.jsx'
 // ← back to the sheet it was opened from (the phone's menu); none from the rail. Settings (a step, ←): the theme
 // (`theme`, `onTheme`) and the emoji in names (`emojiNames`, { count, onMove }, null while icons can't be saved or no name
 // has one, so it shows only while there's something to move: how many files and folders start their name with an emoji; Move to icons, confirmed in a step of its own, takes it out of their
-// names and makes it their icon, lib/icons.js) and Notifications (whether this browser lets Folio notify, with Turn on).
+// names and makes it their icon, lib/icons.js) and, while some notes still use the old flag name, `oldFlags` ({ count, onRename }: Rename to Important, `withOldFlagRenamed` in lib/markdown.js; to be removed once every repo is migrated), and Notifications (whether this browser lets Folio notify, with Turn on).
 const THEMES = [['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'System', Monitor]]
 
-export default function ProfileSheet({ login, avatar, repo, repos = [], syncing, onSwitchRepo, theme, onTheme, emojiNames, onSignOut, onBack, onClose }) {
+export default function ProfileSheet({ login, avatar, repo, repos = [], syncing, onSwitchRepo, theme, onTheme, emojiNames, oldFlags, onSignOut, onBack, onClose }) {
   const notify = useNotifyPermission()
   const inputRef = useRef()
   const [step, setStep] = useState('main')
@@ -87,6 +87,16 @@ export default function ProfileSheet({ login, avatar, repo, repos = [], syncing,
           </p>
           {notify.state === 'default' && <Button variant="secondary" onClick={notify.ask}>Turn on</Button>}
         </div>
+        {oldFlags && <>
+          <Separator />
+          <div className="flex flex-col items-start gap-space-sm">
+            <Label>Flag renamed</Label>
+            <p className="text-sm text-muted-foreground">
+              {`${plural(oldFlags.count, 'note')} still flag${oldFlags.count === 1 ? 's' : ''} items as “Up next”, which is now “Important”. Rename it in them.`}
+            </p>
+            <Button variant="secondary" onClick={oldFlags.onRename}>Rename to Important</Button>
+          </div>
+        </>}
         {emojiNames && <>
           <Separator />
           <div className="flex flex-col items-start gap-space-sm">
