@@ -4,7 +4,7 @@ import CopyLinkItem from './CopyLinkItem.jsx'
 import MiddleCut from './MiddleCut.jsx'
 import { menuSections } from './MoreMenu.jsx'
 import { cn, own } from '@/lib/utils.js'
-import { Badge } from './ui/badge.jsx'
+import { Badge, INLINE_BADGE, INLINE_ICON } from './ui/badge.jsx'
 import { Button } from './ui/button.jsx'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './ui/dropdown-menu.jsx'
 import { useSingleOpen } from '../hooks/useSingleOpen.jsx'
@@ -18,8 +18,8 @@ function Favicon({ href }) {
   const [failed, setFailed] = useState(false)
   let host = ''
   try { host = new URL(href).hostname } catch { /* not a web address */ }
-  if (!host || failed) return <Globe className="size-4 shrink-0 text-muted-foreground" />
-  return <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`} alt="" className="size-4 shrink-0 rounded-[3px]" onError={() => setFailed(true)} />
+  if (!host || failed) return <Globe className={cn(INLINE_ICON, 'text-muted-foreground')} />
+  return <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`} alt="" className={cn(INLINE_ICON, 'rounded-[3px]')} onError={() => setFailed(true)} />
 }
 
 // A link in the note preview or a description (InlineMarkdown): a badge with the site's favicon, or what
@@ -37,13 +37,13 @@ export default function LinkBadge({ href, text, kind, path, onEdit, onRemove }) 
   const emoji = useIconsContext().iconOf(path && kind !== 'missing' ? path : '') // a note's or folder's emoji in place of its icon
   return (
     <span className="link-badge inline-flex max-w-[min(420px,100%)] gap-px align-middle">
-      <Badge as="a" href={href} data-badge className={cn('gap-1.5 rounded-r-none py-0 pl-space-sm', kind === 'missing' ? 'text-muted-foreground' : 'text-foreground/75')}>
-        {emoji ? <span aria-hidden className="flex size-4 shrink-0 items-center justify-center text-sm leading-none">{emoji}</span> : Icon ? <Icon className={cn('size-4 shrink-0', kind === 'missing' ? 'text-muted-foreground' : 'text-primary')} /> : <Favicon href={href} />}
+      <Badge as="a" href={href} data-badge className={cn(INLINE_BADGE, 'rounded-r-none', kind === 'missing' ? 'text-muted-foreground' : 'text-foreground/75')}>
+        {emoji ? <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center text-xs leading-none">{emoji}</span> : Icon ? <Icon className={cn(INLINE_ICON, kind === 'missing' ? 'text-muted-foreground' : 'text-primary')} /> : <Favicon href={href} />}
         <MiddleCut text={text} />
       </Badge>
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
-          <Button variant="secondary" size="icon" aria-label="Link actions" {...own} className="size-control-sm shrink-0 rounded-l-none rounded-r-full text-muted-foreground">
+          <Button variant="secondary" size="icon" aria-label="Link actions" {...own} className="size-5 rounded-l-none rounded-r-full text-muted-foreground [&_svg]:size-3.5">
             <DotsThree weight="bold" />
           </Button>
         </DropdownMenuTrigger>

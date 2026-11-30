@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 // Date badges leave out this year (dateLabel): the tests' dates are read as of another year, so they keep theirs
 beforeAll(() => { vi.useFakeTimers({ now: new Date(2030, 0, 1), toFake: ['Date'] }) })
 afterAll(() => { vi.useRealTimers() })
-import { withOldFlagRenamed, renderBlocks, keptSpaces, tapOffset, taskOffsets, taskProgress, linkSpans, linkMarkdown, replaceLink, repoLink, listsIn, moveListItem, moveBlock, continueList, highlightMarkdown, keyLines, renderInline, splitImageAlt, imageSpans, withImageWidth, dateSpans, withImportant, withTick, isImportant, importantTexts, taggedTexts, importantFull, removeListItem, removeBlock } from './markdown.js'
+import { withOldFlagRenamed, renderBlocks, keptSpaces, tapOffset, taskOffsets, taskProgress, linkSpans, linkMarkdown, replaceLink, repoLink, listsIn, moveListItem, moveBlock, continueList, highlightMarkdown, keyLines, renderInline, splitImageAlt, imageSpans, withImageWidth, dateSpans, withItemTag, itemTag, noteTags, withTick, importantTexts, taggedTexts, removeListItem, removeBlock } from './markdown.js'
 
 describe('markdown', () => {
   it('tags each block with its source range', () => {
@@ -259,17 +259,19 @@ describe('moveBlock', () => {
 
 describe('Important', () => {
   const note = '- [ ] one\n- [ ] ==Important== two\n- three'
-  it('flags up to three items; a flagged one is unflagged', () => {
-    expect(withImportant(note, 0)).toBe('- [ ] ==Important== one\n- [ ] ==Important== two\n- three')
-    expect(withImportant(note, note.indexOf('- [ ] ==Im'))).toBe('- [ ] one\n- [ ] two\n- three')
-    const full = '- ==Important== a\n- ==Important== b\n- ==Important== c\n- d'
-    expect(importantFull(full)).toBe(true)
-    expect(withImportant(full, full.indexOf('- d'))).toBe(full)
-    expect(withImportant(full, 0)).toBe('- a\n- ==Important== b\n- ==Important== c\n- d')
+  it('tags an item, replaces its tag, and takes it off when picked again', () => {
+    expect(withItemTag(note, 0, 'Important')).toBe('- [ ] ==Important== one\n- [ ] ==Important== two\n- three')
+    expect(withItemTag(note, note.indexOf('- [ ] ==Im'), 'Important')).toBe('- [ ] one\n- [ ] two\n- three')
+    expect(withItemTag(note, note.indexOf('- [ ] ==Im'), 'Later')).toBe('- [ ] one\n- [ ] ==Later== two\n- three')
+    expect(withItemTag(note, note.indexOf('- three'), ' N/A ')).toBe('- [ ] one\n- [ ] ==Important== two\n- ==N/A== three')
+    expect(withItemTag(note, 0, null)).toBe(note)
+  })
+  it('knows an item\'s tag and the tags a note uses, Important first', () => {
+    expect(itemTag(note, note.indexOf('- [ ] ==Im'))).toBe('Important')
+    expect(itemTag(note, 0)).toBe(null)
+    expect(noteTags('- ==Later== a\n- b ==Done== ==Later==\n- ==Important== c\n```\n==Code==\n```')).toEqual(['Important', 'Later', 'Done'])
   })
   it('knows the flagged items and their texts, in the note\'s order', () => {
-    expect(isImportant(note, note.indexOf('- [ ] ==Im'))).toBe(true)
-    expect(isImportant(note, 0)).toBe(false)
     expect(importantTexts(note)).toEqual(['two'])
     expect(importantTexts('- ==Important== x\n- [ ] y\n- [x] ==Important== z')).toEqual(['x', 'z'])
     expect(importantTexts('- [ ] one')).toEqual([])

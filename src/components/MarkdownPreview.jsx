@@ -1,20 +1,20 @@
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react'
 import { safeHtml } from '../lib/sanitize.js'
 import { withoutTitleHeading, titleHeadingSpan } from '../lib/frontmatter.js'
-import { renderBlocks, keptSpaces, tapOffset, taskOffsets, resolveImage, linkSpans, splitImageAlt, imageSpans, withImageWidth, listsIn, moveListItem, moveBlock, firstWord, removeListItem, removeBlock, withTick, withImportant, isImportant, importantFull } from '../lib/markdown.js'
+import { renderBlocks, keptSpaces, tapOffset, taskOffsets, resolveImage, linkSpans, splitImageAlt, imageSpans, withImageWidth, listsIn, moveListItem, moveBlock, firstWord, removeListItem, removeBlock, withTick, itemTag, withItemTag, noteTags } from '../lib/markdown.js'
 import { useRepoImages } from '../hooks/useRepoImages.js'
 import { linkSpots, openLink } from '../lib/previewLinks.js'
 import { cn, isPortaled } from '../lib/utils.js'
-import { CaretRight, Flag, MinusCircle } from '@phosphor-icons/react'
+import { CaretRight } from '@phosphor-icons/react'
 import { createPortal } from 'react-dom'
 import LinkBadge from './LinkBadge.jsx'
 import { DateField } from './DateBadge.jsx'
 import { useDateEdits } from '../hooks/useDateEdits.js'
 import { useLinkEdits } from '../hooks/useLinkEdits.jsx'
 import ListGrip from './ListGrip.jsx'
+import TagSubmenu from './TagSubmenu.jsx'
 import BlockMenu from './BlockMenu.jsx'
-import { Badge } from './ui/badge.jsx'
-import { DropdownMenuItem } from './ui/dropdown-menu.jsx'
+import { Badge, INLINE_BADGE } from './ui/badge.jsx'
 import ImageHandle from './ImageHandle.jsx'
 import TableColumn from './TableColumn.jsx'
 import TableCell from './TableCell.jsx'
@@ -730,13 +730,10 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
         }
         const target = lists[list]?.items[item]
         if (!target) return null
-        const flagged = isImportant(content, target.start)
         return createPortal(
           <BlockMenu
             noun="item" removes={spot.parentElement.querySelector('ul, ol') ? 'Its sub-items go with it.' : undefined}
-            extra={flagged
-              ? <DropdownMenuItem onSelect={() => onChange(withImportant(content, target.start))}><MinusCircle /> Take off “Important”</DropdownMenuItem>
-              : <DropdownMenuItem disabled={importantFull(content)} onSelect={() => onChange(withImportant(content, target.start))}><Flag /> {importantFull(content) ? 'Important is full (3)' : 'Flag as “Important”'}</DropdownMenuItem>}
+            extra={<TagSubmenu tags={noteTags(content)} current={itemTag(content, target.start)} onSelect={tag => onChange(withItemTag(content, target.start, tag))} />}
             onRemove={() => onChange(removeListItem(content, lists, [Number(list), Number(item)]))}
           />, spot, `menu-${list}-${item}`)
       })}
@@ -747,7 +744,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           <BlockMenu noun="row" onRemove={() => { const now = latest.current; const edit = now.tables[t]?.edit; if (edit) now.onChange(now.content.slice(0, edit.start) + withoutRow(edit.raw, Number(row)) + now.content.slice(edit.start + edit.raw.length)) }} />,
           spot, `menu-row-${t}-${row}`)
       })}
-      {tagSpots.map((spot, i) => createPortal(<Badge tone={spot.dataset.tag === 'Important' ? 'var(--destructive)' : 'var(--success)'} className="mr-space-xs h-5 whitespace-nowrap px-1.5 py-0 align-baseline text-xs relative -top-0.5">{spot.dataset.tag}</Badge>, spot, `tag-${i}`))}
+      {tagSpots.map((spot, i) => createPortal(<Badge tone={spot.dataset.tag === 'Important' ? 'var(--destructive)' : 'var(--success)'} className={cn(INLINE_BADGE, 'mr-space-xs')}>{spot.dataset.tag}</Badge>, spot, `tag-${i}`))}
       {columnSpots.map(spot => {
         const { table: t, col: c } = spot.dataset
         const col = tables[t]?.columns[c]

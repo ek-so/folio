@@ -33,7 +33,7 @@ export const cardClick = (path, files, onOpen, onOpenFolder) => e => {
 // the note's title, `detail` (a muted line under it, where a description sits and like one: how much a pinned folder holds), its description, the chosen `properties`'
 // values, then `location` (a last line, lighter still, after a folder-tree icon: where a pinned note or folder is) (`overdue`: a planner's late card, its title faded and its date red; `locked`: a small lock before its title) and its
 // checklist progress (`progress`: true, whenever it has tasks; 'open', only while some aren't ticked: a Pinned widget's card;
-// false, never), and with `progress` true the note's Important items (`importantTexts`, up to three), a line each like the description under it, each after a small red dot. Stretched taller (a grid's row), its last badges sit at the bottom. A div, not a button: the badges in it are buttons
+// false, never), and with `progress` true the note's Important items (`importantTexts`), a line each like the description under it, each after a small red dot. Stretched taller (a grid's row), its last badges sit at the bottom. A div, not a button: the badges in it are buttons
 const NoteCard = forwardRef(function NoteCard({ path, text, dir, properties = [], detail, location, progress = true, always = [], scopeName, files, menu, onChange, options, onRemoveValue, valueCount, chosen, onEditValue, dateKeys, badges, overdue, locked, className, ...props }, ref) {
   const fm = text === undefined ? [] : frontMatter(text)?.props ?? []
   // With `always` (a planner's date and repeat): the description first, then those in that order (shown empty when the

@@ -124,11 +124,12 @@ marked.use({
   }],
 })
 
-// The Important flag: up to three of a note's tasks or items the board card shows under its description. It is written in the item,
+// Tags: a note's tasks or items can open with a ==tag== (from their ⋯: Flag as ▸); Important's items the board card shows under its description. It is written in the item,
 // first in its text (after the list marker and the checkbox), so it stays with the item and the note carries its meaning
-const IMPORTANT_START = /^==Important==[ \t]*/
+const TAG_START = /^==[^=\n]+?==[ \t]*/
 const ITEM_LEAD = String.raw`[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?`
 const FLAGGED_LINE = new RegExp(`^(${ITEM_LEAD})==Important==[ \\t]*`)
+const TAG_LINE = new RegExp(`^(${ITEM_LEAD})==([^=\\n]+?)==[ \\t]*`)
 
 const escapeAttr = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -425,7 +426,7 @@ export function listsIn(raw) {
         stack.push(top)
       }
       top.content = indent + Math.max(m[0].length - m[1].length, m[2].length + 1) // where its text starts
-      const item = { start: at, end: raw.length, word: firstWord(line.slice(m[0].length).replace(/^\[[ xX]\][ \t]*/, '').replace(IMPORTANT_START, '')) }
+      const item = { start: at, end: raw.length, word: firstWord(line.slice(m[0].length).replace(/^\[[ xX]\][ \t]*/, '').replace(TAG_START, '')) }
       top.list.items.push(item)
       for (const prev of marks) if (prev.item.end === raw.length && prev.item !== item && indent < prev.content) prev.item.end = at
       marks.push({ item, content: top.content })
@@ -574,24 +575,25 @@ export function withTick(text, offset, checked) {
   return m ? out.slice(0, start + m[1].length) + out.slice(start + m[0].length) : out
 }
 
-// Whether the list item starting at `at` is flagged Important
-export const isImportant = (text, at) => FLAGGED_LINE.test(text.slice(at).split('\n', 1)[0])
+// The tag an item opens with (`- [ ] ==Important== Write it up`: Important), or null: the list item starting at `at`
+export const itemTag = (text, at) => TAG_LINE.exec(text.slice(at).split('\n', 1)[0])?.[2] ?? null
 
-// How many items a note can have flagged Important
-export const IMPORTANT_MAX = 3
-
-// The lines of a note's Important items, outside its front matter and code fences
-const flaggedLines = text => blankFrontMatter(text).replace(FENCE, '').split('\n').filter(l => FLAGGED_LINE.test(l))
-
-// `text` with the list item starting at `at` flagged Important, or, when it has the flag, without it; unchanged when it
-// has none and the note already has `IMPORTANT_MAX`
-export function withImportant(text, at) {
+// `text` with the list item starting at `at` opening with `tag` (in place of the one it has); when it has that one
+// already, or `tag` is null, without a tag
+export function withItemTag(text, at, tag) {
   const line = text.slice(at).split('\n', 1)[0]
-  const flagged = FLAGGED_LINE.exec(line)
-  if (flagged) return text.slice(0, at + flagged[1].length) + text.slice(at + flagged[0].length)
-  if (flaggedLines(text).length >= IMPORTANT_MAX) return text
-  const lead = new RegExp(`^${ITEM_LEAD}`).exec(line)
-  return lead ? text.slice(0, at + lead[0].length) + '==Important== ' + text.slice(at + lead[0].length) : text
+  const had = TAG_LINE.exec(line)
+  const lead = had ? had[1] : new RegExp(`^${ITEM_LEAD}`).exec(line)?.[0]
+  if (lead === undefined) return text
+  const end = at + (had ? had[0].length : lead.length)
+  const name = tag?.trim()
+  return text.slice(0, at + lead.length) + (name && name !== had?.[2] ? `==${name}== ` : '') + text.slice(end)
+}
+
+// The tags a note uses, outside its front matter and code fences, Important first when it's among them, the rest in the order they appear
+export function noteTags(text) {
+  const found = [...new Set([...blankFrontMatter(text).replace(FENCE, '').matchAll(/==([^=\n]+?)==/g)].map(m => m[1]))]
+  return found.includes('Important') ? ['Important', ...found.filter(t => t !== 'Important')] : found
 }
 
 // `text` with the flag's old name ("==Up next==", before it was called Important) on list items renamed to the new one,
@@ -603,8 +605,8 @@ export function withOldFlagRenamed(text) {
   return text.split('\n').map((line, i) => OLD_FLAGGED_LINE.test(lines[i]) ? line.replace(OLD_FLAGGED_LINE, '$1==Important==') : line).join('\n')
 }
 
-// Whether a note has all its Important flags in use
-export const importantFull = text => flaggedLines(text).length >= IMPORTANT_MAX
+// The lines of a note's Important items, outside its front matter and code fences
+const flaggedLines = text => blankFrontMatter(text).replace(FENCE, '').split('\n').filter(l => FLAGGED_LINE.test(l))
 
 // The texts of a note's Important items (each its first line, after its marker and checkbox) in the note's order; a board card shows them
 export const importantTexts = text => flaggedLines(text).map(l => l.replace(FLAGGED_LINE, '').trim()).filter(Boolean)

@@ -1,7 +1,7 @@
 import { forwardRef } from 'react'
 import { CalendarBlank, Clock, BellSimple } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils.js'
-import { Badge } from './ui/badge.jsx'
+import { Badge, INLINE_BADGE, INLINE_ICON } from './ui/badge.jsx'
 import DatePicker from './DatePicker.jsx'
 import { Dot } from '@/components/ui/dot.jsx'
 
@@ -15,8 +15,8 @@ const TIME_ONLY = /^\d{2}:\d{2}$/
 
 const DateBadge = forwardRef(function DateBadge({ label, inline, reminded, rang, className, ...props }, ref) {
   return (
-    <Badge ref={ref} {...props} className={cn('whitespace-nowrap', !props.tone && 'text-muted-foreground', inline ? 'h-5 gap-space-xs px-1.5 py-0 align-[-0.15em] text-xs' : 'gap-1.5', className)}>
-      {TIME_ONLY.test(label) ? <Clock className={cn('shrink-0', inline ? 'size-3.5' : 'size-4')} /> : <CalendarBlank className={cn('shrink-0', inline ? 'size-3.5' : 'size-4')} />}
+    <Badge ref={ref} {...props} className={cn('whitespace-nowrap', !props.tone && 'text-muted-foreground', inline ? INLINE_BADGE : 'gap-1.5', className)}>
+      {TIME_ONLY.test(label) ? <Clock className={inline ? INLINE_ICON : 'size-4 shrink-0'} /> : <CalendarBlank className={inline ? INLINE_ICON : 'size-4 shrink-0'} />}
       {label}
       {reminded && (
         <span className="relative flex shrink-0">
