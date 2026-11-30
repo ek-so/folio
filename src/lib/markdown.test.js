@@ -286,7 +286,7 @@ describe('Important', () => {
   it('shows any ==tag== as a spot, anywhere in the text, and the card lists items opening with another one', () => {
     expect(renderBlocks('- ==N/A== Tanya\n- a ==Done== b')).toContain('<span class="tag-spot" data-tag="N/A"></span>Tanya')
     expect(renderBlocks('- a ==Done== b')).toContain('a <span class="tag-spot" data-tag="Done"></span>b')
-    expect(taggedTexts('- ==N/A== Tanya\n- ==Important== x\n- plain ==Done==')).toEqual(['N/A Tanya'])
+    expect(taggedTexts('- ==N/A== Tanya\n- ==Important== x\n- plain ==Done==\n- [ ] ==Up next== Do it ==now==\n- ==Empty==')).toEqual(['Tanya', 'Do it now'])
   })
 })
 

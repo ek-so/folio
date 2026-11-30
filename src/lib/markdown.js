@@ -716,7 +716,7 @@ export function highlightMarkdown(text, locked = []) {
 }
 
 // The lines of a note's items that open with another tag (`- ==N/A== Tanya`), outside its front matter and code fences, as
-// the card shows them: the tags' `==` taken off
+// the card shows them: the opening tag itself left off (like Important's), other tags' `==` taken off; none for an item with nothing after its tag
 const TAGGED_LINE = new RegExp(`^(${ITEM_LEAD})==(?!Important==)[^=\\n]+==`)
 export const taggedTexts = text => blankFrontMatter(text).replace(FENCE, '').split('\n').filter(l => TAGGED_LINE.test(l))
-  .map(l => l.replace(new RegExp(`^${ITEM_LEAD}`), '').replace(/==([^=\n]+?)==/g, '$1').trim())
+  .map(l => l.replace(TAG_LINE, '').replace(/==([^=\n]+?)==/g, '$1').trim()).filter(Boolean)
