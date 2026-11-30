@@ -1,7 +1,7 @@
 import { forwardRef } from 'react'
 import { CalendarBlank, Clock, BellSimple } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils.js'
-import { Badge, INLINE_BADGE, INLINE_ICON } from './ui/badge.jsx'
+import { Badge, INLINE_ICON } from './ui/badge.jsx'
 import DatePicker from './DatePicker.jsx'
 import { Dot } from '@/components/ui/dot.jsx'
 
@@ -15,7 +15,7 @@ const TIME_ONLY = /^\d{2}:\d{2}$/
 
 const DateBadge = forwardRef(function DateBadge({ label, inline, reminded, rang, className, ...props }, ref) {
   return (
-    <Badge ref={ref} {...props} className={cn('whitespace-nowrap', !props.tone && 'text-muted-foreground', inline ? INLINE_BADGE : 'gap-1.5', className)}>
+    <Badge ref={ref} {...props} inline={inline} className={cn('whitespace-nowrap', !props.tone && 'text-muted-foreground', !inline && 'gap-1.5', className)}>
       {TIME_ONLY.test(label) ? <Clock className={inline ? INLINE_ICON : 'size-4 shrink-0'} /> : <CalendarBlank className={inline ? INLINE_ICON : 'size-4 shrink-0'} />}
       {label}
       {reminded && (

@@ -4,7 +4,7 @@ import CopyLinkItem from './CopyLinkItem.jsx'
 import MiddleCut from './MiddleCut.jsx'
 import { menuSections } from './MoreMenu.jsx'
 import { cn, own } from '@/lib/utils.js'
-import { Badge, INLINE_BADGE, INLINE_ICON } from './ui/badge.jsx'
+import { Badge, INLINE_ICON } from './ui/badge.jsx'
 import { Button } from './ui/button.jsx'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './ui/dropdown-menu.jsx'
 import { useSingleOpen } from '../hooks/useSingleOpen.jsx'
@@ -37,8 +37,8 @@ export default function LinkBadge({ href, text, kind, path, onEdit, onRemove }) 
   const emoji = useIconsContext().iconOf(path && kind !== 'missing' ? path : '') // a note's or folder's emoji in place of its icon
   return (
     <span className="link-badge inline-flex h-[calc(1lh-2px)] max-w-[min(420px,100%)] gap-px align-middle">
-      <Badge as="a" href={href} data-badge className={cn(INLINE_BADGE, 'h-full rounded-r-none', kind === 'missing' ? 'text-muted-foreground' : 'text-foreground/75')}>
-        {emoji ? <span aria-hidden className="flex size-[1em] shrink-0 items-center justify-center text-[length:inherit] leading-none">{emoji}</span> : Icon ? <Icon className={cn(INLINE_ICON, kind === 'missing' ? 'text-muted-foreground' : 'text-primary')} /> : <Favicon href={href} />}
+      <Badge as="a" inline href={href} data-badge className={cn('h-full rounded-r-none', kind === 'missing' ? 'text-muted-foreground' : 'text-foreground/75')}>
+        {emoji ? <span aria-hidden className="flex size-[1em] shrink-0 items-center justify-center leading-none">{emoji}</span> : Icon ? <Icon className={cn(INLINE_ICON, kind === 'missing' ? 'text-muted-foreground' : 'text-primary')} /> : <Favicon href={href} />}
         <MiddleCut text={text} />
       </Badge>
       <DropdownMenu open={open} onOpenChange={setOpen}>

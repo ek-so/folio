@@ -14,7 +14,7 @@ import { useLinkEdits } from '../hooks/useLinkEdits.jsx'
 import ListGrip from './ListGrip.jsx'
 import TagSubmenu from './TagSubmenu.jsx'
 import BlockMenu from './BlockMenu.jsx'
-import { Badge, INLINE_BADGE } from './ui/badge.jsx'
+import { Badge } from './ui/badge.jsx'
 import ImageHandle from './ImageHandle.jsx'
 import TableColumn from './TableColumn.jsx'
 import TableCell from './TableCell.jsx'
@@ -744,7 +744,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           <BlockMenu noun="row" onRemove={() => { const now = latest.current; const edit = now.tables[t]?.edit; if (edit) now.onChange(now.content.slice(0, edit.start) + withoutRow(edit.raw, Number(row)) + now.content.slice(edit.start + edit.raw.length)) }} />,
           spot, `menu-row-${t}-${row}`)
       })}
-      {tagSpots.map((spot, i) => createPortal(<Badge tone={spot.dataset.tag === 'Important' ? 'var(--destructive)' : 'var(--success)'} className={cn(INLINE_BADGE, 'mr-space-xs')}>{spot.dataset.tag}</Badge>, spot, `tag-${i}`))}
+      {tagSpots.map((spot, i) => createPortal(<Badge inline tone={spot.dataset.tag === 'Important' ? 'var(--destructive)' : 'var(--success)'} className="mr-space-xs">{spot.dataset.tag}</Badge>, spot, `tag-${i}`))}
       {columnSpots.map(spot => {
         const { table: t, col: c } = spot.dataset
         const col = tables[t]?.columns[c]
