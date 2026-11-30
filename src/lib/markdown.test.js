@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 // Date badges leave out this year (dateLabel): the tests' dates are read as of another year, so they keep theirs
 beforeAll(() => { vi.useFakeTimers({ now: new Date(2030, 0, 1), toFake: ['Date'] }) })
 afterAll(() => { vi.useRealTimers() })
-import { withOldFlagRenamed, renderBlocks, keptSpaces, tapOffset, taskOffsets, taskProgress, linkSpans, linkMarkdown, replaceLink, repoLink, listsIn, moveListItem, moveBlock, continueList, highlightMarkdown, keyLines, renderInline, splitImageAlt, imageSpans, withImageWidth, dateSpans, withImportant, withTick, isImportant, importantTexts, importantFull, removeListItem, removeBlock } from './markdown.js'
+import { withOldFlagRenamed, renderBlocks, keptSpaces, tapOffset, taskOffsets, taskProgress, linkSpans, linkMarkdown, replaceLink, repoLink, listsIn, moveListItem, moveBlock, continueList, highlightMarkdown, keyLines, renderInline, splitImageAlt, imageSpans, withImageWidth, dateSpans, withImportant, withTick, isImportant, importantTexts, taggedTexts, importantFull, removeListItem, removeBlock } from './markdown.js'
 
 describe('markdown', () => {
   it('tags each block with its source range', () => {
@@ -279,7 +279,12 @@ describe('Important', () => {
     expect(withTick(note, 3, true)).toBe('- [ ] one'.replace('[ ]', '[x]') + '\n- [ ] ==Important== two\n- three')
   })
   it('shows as a tag spot before the text', () => {
-    expect(renderBlocks(note)).toContain('<span class="important-spot"></span>two')
+    expect(renderBlocks(note)).toContain('<span class="tag-spot" data-tag="Important"></span>two')
+  })
+  it('shows any ==tag== as a spot, anywhere in the text, and the card lists items opening with another one', () => {
+    expect(renderBlocks('- ==N/A== Tanya\n- a ==Done== b')).toContain('<span class="tag-spot" data-tag="N/A"></span>Tanya')
+    expect(renderBlocks('- a ==Done== b')).toContain('a <span class="tag-spot" data-tag="Done"></span>b')
+    expect(taggedTexts('- ==N/A== Tanya\n- ==Important== x\n- plain ==Done==')).toEqual(['N/A Tanya'])
   })
 })
 

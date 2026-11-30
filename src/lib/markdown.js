@@ -201,21 +201,20 @@ export function valueDate(value, now = new Date()) {
 // One line of markdown as HTML (a property's value, such as a description), its dates as date spots
 export const renderInline = text => marked.Parser.parseInline(withDates(marked.Lexer.lexInline(text)))
 
-// A list item opening with the Important marker has it as a token of its own: an empty <span class="important-spot"> the
-// preview fills with a tag
-marked.use({ extensions: [{ name: 'important', renderer: () => '<span class="important-spot"></span>' }] })
-const markImportant = token => {
-  const inline = token.type === 'list_item' && ['text', 'paragraph'].includes(token.tokens?.[0]?.type) ? token.tokens[0].tokens : null
-  const first = inline?.[0]
-  const m = first?.type === 'text' && IMPORTANT_START.exec(first.text)
-  if (!m) return
-  const rest = first.text.slice(m[0].length)
-  inline.splice(0, 1, { type: 'important', raw: m[0] }, ...(rest ? [{ ...first, raw: rest, text: rest }] : []))
-}
+// A ==tag== anywhere in the text (and the spaces after it) is a token of its own: an empty <span class="tag-spot"> the
+// preview fills with a tag (red for Important, green for any other)
+marked.use({ extensions: [{
+  name: 'tag', level: 'inline',
+  start: src => src.indexOf('=='),
+  tokenizer(src) {
+    const m = /^==([^=\n]+?)==[ \t]*/.exec(src)
+    return m ? { type: 'tag', raw: m[0], text: m[1] } : undefined
+  },
+  renderer: token => `<span class="tag-spot" data-tag="${escapeAttr(token.text)}"></span>`,
+}] })
 
 // Run on the lexed tokens (renderBlocks lexes and parses separately, so marked's own walkTokens doesn't run)
 const addDates = token => {
-  markImportant(token)
   if (token.type === 'table') for (const cell of [...token.header, ...token.rows.flat()]) cell.tokens = withDates(cell.tokens)
   else if (token.tokens && ['paragraph', 'heading', 'text'].includes(token.type)) token.tokens = withDates(token.tokens)
 }
@@ -713,3 +712,9 @@ export function highlightMarkdown(text, locked = []) {
   // A trailing space keeps a final empty line as tall as in the textarea
   return lines.join('\n') + ' '
 }
+
+// The lines of a note's items that open with another tag (`- ==N/A== Tanya`), outside its front matter and code fences, as
+// the card shows them: the tags' `==` taken off
+const TAGGED_LINE = new RegExp(`^(${ITEM_LEAD})==(?!Important==)[^=\\n]+==`)
+export const taggedTexts = text => blankFrontMatter(text).replace(FENCE, '').split('\n').filter(l => TAGGED_LINE.test(l))
+  .map(l => l.replace(new RegExp(`^${ITEM_LEAD}`), '').replace(/==([^=\n]+?)==/g, '$1').trim())

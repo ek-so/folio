@@ -6,7 +6,7 @@ import InlineMarkdown from './InlineMarkdown.jsx'
 import { Dot } from './ui/dot.jsx'
 import { fileName } from '@/lib/files.js'
 import { frontMatter, noteTitle, DESCRIPTION } from '@/lib/frontmatter.js'
-import { taskProgress, importantTexts } from '@/lib/markdown.js'
+import { taskProgress, importantTexts, taggedTexts } from '@/lib/markdown.js'
 import LockMark from './LockMark.jsx'
 import { TreeView } from '@phosphor-icons/react'
 import FileIcon from './FileIcon.jsx'
@@ -42,7 +42,7 @@ const NoteCard = forwardRef(function NoteCard({ path, text, dir, properties = []
   const first = text === undefined ? [] : always.map(key => fm.find(p => p.key === key) ?? { key, value: '' })
   const rest = fm.filter(p => !always.includes(p.key) && !description.includes(p) && (p.key === DESCRIPTION || properties.includes(p.key)))
   const shown = [...description, ...first, ...rest]
-  const important = progress === true && text !== undefined ? importantTexts(text) : []
+  const important = progress === true && text !== undefined ? [...importantTexts(text).map(line => ({ line, tone: 'destructive' })), ...taggedTexts(text).map(line => ({ line, tone: 'success' }))] : []
   const tasks = progress && text !== undefined ? taskProgress(text) : null
   return (
     <div
@@ -64,9 +64,9 @@ const NoteCard = forwardRef(function NoteCard({ path, text, dir, properties = []
       {detail && <p className="break-words pt-space-xs text-sm text-muted-foreground">{detail}</p>}
       <PropertyBadges afterDescription={important.length > 0 && (
         <div key="important" className="flex flex-col gap-space-xs">
-          {important.map((line, i) => (
+          {important.map(({ line, tone }, i) => (
             <div key={i} className="flex items-start gap-space-sm pl-0.5">
-              <span className="flex h-5 shrink-0 items-center"><Dot tone="destructive" /></span>
+              <span className="flex h-5 shrink-0 items-center"><Dot tone={tone} /></span>
               <InlineMarkdown text={line} path={path} files={files} className="min-w-0 break-words text-sm text-muted-foreground line-clamp-3" />
             </div>
           ))}

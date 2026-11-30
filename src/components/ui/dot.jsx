@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 // (muted). Custom: shadcn has no dot. Every dot in the app is this one, so they differ only in color and size.
 //   size "sm" (6px): beside what it marks, in its line (a file's name, a date's bell)
 //   size "md" (8px): on an icon button's top-right corner (`corner`), the button itself `relative`
-const TONES = { primary: 'bg-primary', destructive: 'bg-destructive', muted: 'bg-muted-foreground' }
+const TONES = { primary: 'bg-primary', destructive: 'bg-destructive', success: 'bg-success', muted: 'bg-muted-foreground' }
 const SIZES = { sm: 'size-1.5', md: 'size-2' }
 
 export function Dot({ tone = 'primary', size = 'sm', corner, className, ...props }) {

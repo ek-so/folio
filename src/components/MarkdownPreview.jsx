@@ -84,7 +84,7 @@ function itemWord(li) {
   copy.querySelectorAll('ul, ol').forEach(l => l.remove())
   copy.querySelectorAll('.link-spot').forEach(s => s.replaceWith(s.dataset.text))
   copy.querySelectorAll('.date-spot').forEach(s => s.replaceWith(s.dataset.raw))
-  copy.querySelectorAll('.important-spot').forEach(s => s.remove())
+  copy.querySelectorAll('.tag-spot').forEach(s => s.remove())
   return firstWord(copy.textContent)
 }
 
@@ -328,7 +328,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   const [rowSpots, setRowSpots] = useState([]) // table rows' spots for ListGrip
   const [rowMenuSpots, setRowMenuSpots] = useState([]) // table rows' spots for their ⋯ (BlockMenu)
   const [menuSpots, setMenuSpots] = useState([]) // list items' and blocks' spots for BlockMenu
-  const [tagSpots, setTagSpots] = useState([]) // the Important item's spot for its tag
+  const [tagSpots, setTagSpots] = useState([]) // each ==tag=='s spot
   const [handles, setHandles] = useState([]) // image spots for ImageHandle
   const [columnSpots, setColumnSpots] = useState([]) // table header spots for TableColumn
   const [cellSpots, setCellSpots] = useState([]) // table cell spots for TableCell
@@ -451,7 +451,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     setRowSpots([...ref.current.querySelectorAll('.row-grip')])
     setRowMenuSpots([...ref.current.querySelectorAll('.row-menu')])
     setMenuSpots([...ref.current.querySelectorAll('.item-menu')])
-    setTagSpots([...ref.current.querySelectorAll('.important-spot')])
+    setTagSpots([...ref.current.querySelectorAll('.tag-spot')])
     setHandles([...ref.current.querySelectorAll('.image-handle')])
     setColumnSpots([...ref.current.querySelectorAll('.table-column')])
     setCellSpots([...ref.current.querySelectorAll('.table-cell')])
@@ -506,7 +506,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   // Link badges and tags size themselves once drawn (a long link is cut in the middle): the ⋯ follows them
   useLayoutEffect(() => {
     const resizes = new ResizeObserver(() => placeMenus(ref.current))
-    ref.current.querySelectorAll('.link-badge, .important-spot').forEach(el => resizes.observe(el))
+    ref.current.querySelectorAll('.link-badge, .tag-spot').forEach(el => resizes.observe(el))
     return () => resizes.disconnect()
   }, [links, tagSpots])
   // Rows grow and shrink with the preview's width: their grips follow
@@ -747,7 +747,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           <BlockMenu noun="row" onRemove={() => { const now = latest.current; const edit = now.tables[t]?.edit; if (edit) now.onChange(now.content.slice(0, edit.start) + withoutRow(edit.raw, Number(row)) + now.content.slice(edit.start + edit.raw.length)) }} />,
           spot, `menu-row-${t}-${row}`)
       })}
-      {tagSpots.map((spot, i) => createPortal(<Badge tone="var(--destructive)" className="mr-space-xs h-5 whitespace-nowrap px-1.5 py-0 align-baseline text-xs relative -top-0.5">Important</Badge>, spot, `important-${i}`))}
+      {tagSpots.map((spot, i) => createPortal(<Badge tone={spot.dataset.tag === 'Important' ? 'var(--destructive)' : 'var(--success)'} className="mr-space-xs h-5 whitespace-nowrap px-1.5 py-0 align-baseline text-xs relative -top-0.5">{spot.dataset.tag}</Badge>, spot, `tag-${i}`))}
       {columnSpots.map(spot => {
         const { table: t, col: c } = spot.dataset
         const col = tables[t]?.columns[c]
