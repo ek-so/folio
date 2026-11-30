@@ -36,14 +36,14 @@ export default function LinkBadge({ href, text, kind, path, onEdit, onRemove }) 
   const Icon = REPO_ICONS[kind]
   const emoji = useIconsContext().iconOf(path && kind !== 'missing' ? path : '') // a note's or folder's emoji in place of its icon
   return (
-    <span className="link-badge inline-flex max-w-[min(420px,100%)] gap-px align-middle">
-      <Badge as="a" href={href} data-badge className={cn(INLINE_BADGE, 'rounded-r-none', kind === 'missing' ? 'text-muted-foreground' : 'text-foreground/75')}>
-        {emoji ? <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center text-xs leading-none">{emoji}</span> : Icon ? <Icon className={cn(INLINE_ICON, kind === 'missing' ? 'text-muted-foreground' : 'text-primary')} /> : <Favicon href={href} />}
+    <span className="link-badge inline-flex h-[calc(1lh-2px)] max-w-[min(420px,100%)] gap-px align-middle">
+      <Badge as="a" href={href} data-badge className={cn(INLINE_BADGE, 'h-full rounded-r-none', kind === 'missing' ? 'text-muted-foreground' : 'text-foreground/75')}>
+        {emoji ? <span aria-hidden className="flex size-[1em] shrink-0 items-center justify-center text-[length:inherit] leading-none">{emoji}</span> : Icon ? <Icon className={cn(INLINE_ICON, kind === 'missing' ? 'text-muted-foreground' : 'text-primary')} /> : <Favicon href={href} />}
         <MiddleCut text={text} />
       </Badge>
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
-          <Button variant="secondary" size="icon" aria-label="Link actions" {...own} className="size-5 rounded-l-none rounded-r-full text-muted-foreground [&_svg]:size-3.5">
+          <Button variant="secondary" size="icon" aria-label="Link actions" {...own} className="size-auto h-full shrink-0 aspect-square rounded-l-none rounded-r-full text-muted-foreground [&_svg]:size-[1em]">
             <DotsThree weight="bold" />
           </Button>
         </DropdownMenuTrigger>

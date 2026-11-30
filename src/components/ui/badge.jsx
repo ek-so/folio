@@ -6,10 +6,11 @@ import { cn } from '@/lib/utils'
 // Every colored badge is this one: `tone` (a color: `var(--tag-3)` for a value, `var(--destructive)` for a late date,
 // `var(--primary)` for a repeat) tints it against the card (--tag-tint) and gives its text and icons the same hue mixed
 // toward the text color (--ink), like all colored text. Without a tone it's grey. `hoverable`: a bit stronger on hover.
-// The one layout of every badge written inside a line of text (a date, a link, a tag): 20px tall, small text, 16px-ish
-// icons (`size-3.5`), the same padding and place on the line; only their content and color differ
-export const INLINE_BADGE = 'h-5 gap-space-xs whitespace-nowrap px-1.5 py-0 align-middle text-xs'
-export const INLINE_ICON = 'size-3.5 shrink-0'
+// The one layout of every badge written inside a line of text (a date, a link, a tag): as tall as the line less 2px
+// (`1lh`: the line's height, wherever it is, so it just fits), the text and icons (1em) the size of the text around it, the same padding and
+// place on the line; only their content and color differ
+export const INLINE_BADGE = 'h-[calc(1lh-2px)] gap-space-xs whitespace-nowrap px-2 py-0 align-middle text-[length:inherit]'
+export const INLINE_ICON = 'size-[1em] shrink-0'
 
 export const Badge = React.forwardRef(function Badge({ as: Tag = 'span', tone, hoverable, className, style, children, ...props }, ref) {
   return (

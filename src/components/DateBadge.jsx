@@ -20,7 +20,7 @@ const DateBadge = forwardRef(function DateBadge({ label, inline, reminded, rang,
       {label}
       {reminded && (
         <span className="relative flex shrink-0">
-          <BellSimple aria-label={rang ? 'Reminder came due' : 'Reminder set'} className={inline ? 'size-3.5' : 'size-4'} />
+          <BellSimple aria-label={rang ? 'Reminder came due' : 'Reminder set'} className={inline ? INLINE_ICON : 'size-4'} />
           {rang && <Dot tone="destructive" className="absolute -right-0.5 -top-0.5" />}
         </span>
       )}
