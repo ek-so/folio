@@ -191,7 +191,10 @@ function placeMenus(root) {
     // the text's last line: what sits level with its lowest box (a link badge wrapped onto a line of its own counts whole)
     // (the range lists a selected element's own box only, not its children's: an inline link badge lives in them)
     const inside = [...range.commonAncestorContainer.querySelectorAll('*')].filter(el => range.intersectsNode(el) && !el.closest('.item-menu, .list-grip') && !nested?.contains(el))
-    const rects = [...range.getClientRects(), ...inside.flatMap(el => [...el.getClientRects()])].filter(r => r.width)
+    // a link badge cuts its text short (`truncate`) but the text's own box still runs past it: cut to the badge
+    const badges = inside.filter(el => el.matches('.link-badge')).map(el => el.getBoundingClientRect())
+    const clip = r => { const b = badges.find(b => r.left >= b.left - 1 && r.left < b.right && r.top >= b.top - 1 && r.bottom <= b.bottom + 1); return b && r.right > b.right ? { top: r.top, bottom: r.bottom, height: r.height, width: r.width, right: b.right } : r }
+    const rects = [...range.getClientRects(), ...inside.flatMap(el => [...el.getClientRects()])].filter(r => r.width).map(clip)
     const lowest = rects.reduce((a, r) => !a || r.bottom > a.bottom ? r : a, null)
     const line = lowest && rects.filter(r => (r.top + r.bottom) / 2 > lowest.top && (r.top + r.bottom) / 2 < lowest.bottom)
     const last = lowest && { right: Math.max(...line.map(r => r.right)), top: lowest.top, height: lowest.height }
