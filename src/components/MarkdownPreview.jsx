@@ -737,6 +737,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           <BlockMenu
             noun="item" removes={spot.parentElement.querySelector('ul, ol') ? 'Its sub-items go with it.' : undefined}
             extra={<TagSubmenu tags={noteTags(content)} current={itemTag(content, target.start)} onSelect={tag => onChange(withItemTag(content, target.start, tag))} />}
+            onUnflag={itemTag(content, target.start) ? () => onChange(withItemTag(content, target.start, null)) : undefined}
             onRemove={() => onChange(removeListItem(content, lists, [Number(list), Number(item)]))}
           />, spot, `menu-${list}-${item}`)
       })}
