@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Trash } from '@phosphor-icons/react'
+import { Trash, X } from '@phosphor-icons/react'
 import MoreMenu from './MoreMenu.jsx'
 import ConfirmModal from './ConfirmModal.jsx'
 import { DropdownMenuItem } from './ui/dropdown-menu.jsx'
@@ -19,7 +19,7 @@ export default function BlockMenu({ noun, removes, extra, onUnflag, onRemove }) 
       <span {...own} className="contents">
         <MoreMenu
           small label={`More actions for this ${noun}`} open={open} onOpenChange={setOpen}
-          sections={[<>{extra}{onUnflag && <DropdownMenuItem variant="destructive" onSelect={() => setUnflagging(true)}><Trash /> Remove flag</DropdownMenuItem>}</>, <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash /> Remove</DropdownMenuItem>]}
+          sections={[<>{extra}{onUnflag && <DropdownMenuItem onSelect={() => setUnflagging(true)}><X /> Remove flag</DropdownMenuItem>}</>, <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(true)}><Trash /> Remove</DropdownMenuItem>]}
         />
       </span>
       {removing && (
