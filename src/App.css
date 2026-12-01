@@ -75,7 +75,7 @@
 /* Content indented to line up with the title text (caret 16px + gap 8px). The caret is centred on the title's first
    line: as tall as a line in the title's size (a heading's when it starts with one, h1–h3 above) */
 .editor-preview details { margin: 0 0 14px; padding-left: 24px; }
-.editor-preview summary { margin-left: -24px; display: flex; align-items: flex-start; gap: 8px; cursor: pointer; list-style: none; font-weight: 500; }
+.editor-preview summary { margin-left: -24px; display: flex; align-items: flex-start; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; }
 .editor-preview summary::-webkit-details-marker { display: none; }
 .editor-preview .summary-title { flex: 1; min-width: 0; }
 .editor-preview .summary-title > :is(h1, h2, h3, h4, h5, h6, p) { margin: 0; }
