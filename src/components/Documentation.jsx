@@ -35,6 +35,7 @@ const MARKDOWN_DOCS = [
   ['Task list', '- [ ] task\n- [x] done'],
   ['Table', '| Column | Column |\n| --- | --- |\n| text | text |'],
   ['Divider', '---'],
+  ['Accordion', '<details>\n<summary>Title</summary>\n\ntext\n\n</details>'],
 ]
 
 const TABS = [['markdown', 'Markdown'], ['app', 'Application']]
