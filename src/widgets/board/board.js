@@ -28,6 +28,12 @@ export const STATUS = 'status'
 export const MANUAL = 'manual'
 const isSort = s => typeof s === 'string' && (s === MANUAL || sortKey(s) !== null)
 
+// The properties a card shows: the chosen ones, then the one the board sorts by (not the grouping one) when it isn't chosen
+export function cardProperties(board) {
+  const key = sortKey(board.sort)
+  return key === null || key === board.group || board.properties.includes(key) ? board.properties : [...board.properties, key]
+}
+
 const strings = list => Array.isArray(list) ? list.filter(s => typeof s === 'string') : []
 const layout = data => {
   const cards = {}

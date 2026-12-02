@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseBoard, serializeBoard, newBoard, boardColumns, movedBoard, placeCard, moveColumn, cardStatus, groupedBy, looseName, columnNameError, addedColumn, renamedColumn, removedColumn, renamedSort, removedSort, restoredSort, LOOSE } from './board.js'
+import { parseBoard, serializeBoard, newBoard, boardColumns, movedBoard, placeCard, moveColumn, cardStatus, groupedBy, looseName, cardProperties, columnNameError, addedColumn, renamedColumn, removedColumn, renamedSort, removedSort, restoredSort, LOOSE } from './board.js'
 
 const note = status => `---\nstatus: ${status}\n---\n# N\n`
 const files = ['T/b.md', 'T/a.md', 'T/old.md', 'T/loose.md', 'T/pic.png', 'T/sub/deep.md', 'T/.gitkeep', 'T/_index.md', 'T/_assets/x.md', 'T/sub/.x.md', 'Other/x.md']
@@ -120,5 +120,15 @@ describe('board', () => {
     expect(moved).toMatchObject({ sorted: true, status: null, board: { sort: 'manual', cards: { Todo: ['a.md', 'b.md'], Done: ['c.md'] } } })
     expect(restoredSort(moved.board, board)).toMatchObject({ sort: 'property:priority', cards: {} })
     expect(placeCard(board, data, 'T/b.md', 'Done', 0)).toMatchObject({ sorted: false, status: 'Done', board: { sort: 'property:priority' } })
+  })
+})
+
+describe('cardProperties', () => {
+  const base = { ...newBoard('f'), group: 'status', properties: ['project'] }
+  it('adds the sorted property', () => expect(cardProperties({ ...base, sort: 'property:priority' })).toEqual(['project', 'priority']))
+  it('adds nothing for manual, a chosen or the grouping one', () => {
+    expect(cardProperties(base)).toEqual(['project'])
+    expect(cardProperties({ ...base, sort: 'property:project' })).toEqual(['project'])
+    expect(cardProperties({ ...base, sort: 'property:status' })).toEqual(['project'])
   })
 })
