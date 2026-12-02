@@ -1,7 +1,8 @@
+import { orderedValues, renamedValue } from '@/lib/propertySort.js'
 import { CalendarDots } from '@phosphor-icons/react'
 import { later } from '@/lib/later.js'
 import { BADGES } from './RecurrenceField.jsx'
-import { plannerPath, plannerTitle, parsePlanner, serializePlanner, movedPlanner, placeText, FIXED, ORDER, VIEWS } from './planner.js'
+import { plannerPath, plannerTitle, parsePlanner, serializePlanner, movedPlanner, renamedProperty, placeText, FIXED, ORDER, VIEWS } from './planner.js'
 import { storage } from '@/lib/storage.js'
 import { isTechnical } from '@/lib/folderNotes.js'
 import { displayName } from '@/lib/files.js'
@@ -47,7 +48,16 @@ export default {
     const planner = file.ready && file.text !== undefined ? parsePlanner(file.text) : null
     const prefix = planner?.folder ? planner.folder + '/' : ''
     const inPlanner = p => p.startsWith(prefix) && !isTechnical(p.slice(prefix.length))
-    return planner && inPlanner(path) ? { name: 'this planner', includes: inPlanner, required: FIXED, locked: FIXED, order: ORDER, badges: BADGES } : null
+    if (!planner || !inPlanner(path)) return null
+    const write = next => services.config.write(plannerPath(id), serializePlanner(next))
+    return {
+      name: 'this planner', includes: inPlanner, required: FIXED, locked: FIXED, order: ORDER, badges: BADGES,
+      valueOrder: planner.valueOrder ?? {},
+      reorderValues: (key, values) => services.update(write(orderedValues(planner, key, values))),
+      renameSettings: (from, to) => write(renamedProperty(planner, from, to)),
+      valueSettings: (key, from, to) => write(renamedValue(planner, key, from, to)),
+      renameError: (from, to) => FIXED.includes(from) || FIXED.includes(to) ? 'The planner requires its date and repeat properties.' : null,
+    }
   },
   removed: (ch, id, { config }) => config.erase(plannerPath(id))(ch),
   // Where it starts before its page's address names its place (planner.js `placeText`): this device's view and the day

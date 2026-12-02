@@ -1,7 +1,7 @@
 import { properties, noteTitle, withKeys, withKeysFirst, DESCRIPTION } from '@/lib/frontmatter.js'
 import { valueDate } from '@/lib/markdown.js'
 import { parseRecurrence, nextOccurrence } from './recurrence.js'
-import { PROPERTY_SORT, sortValue, byValue } from '@/lib/propertySort.js'
+import { PROPERTY_SORT, sortKey, sortValue, byValue, byOrder, readValueOrder, renamedValueOrder } from '@/lib/propertySort.js'
 
 // A planner widget: a folder whose notes are cards, each on the day of its `date`
 // property, shown on a ribbon of days. Each planner's settings live in the repo, beside the views:
@@ -60,15 +60,16 @@ export function parsePlanner(text) {
     const data = JSON.parse(text)
     if (typeof data?.folder !== 'string') return null
     // an older one's "view" is left out
-    return { folder: data.folder, properties: strings(data.properties), sort: isSort(data.sort) ? data.sort : DEFAULT_SORT, order: orders(data.order) }
+    const valueOrder = readValueOrder(data.valueOrder)
+    return { folder: data.folder, properties: strings(data.properties), sort: isSort(data.sort) ? data.sort : DEFAULT_SORT, order: orders(data.order), ...(Object.keys(valueOrder).length && { valueOrder }) }
   } catch {
     return null
   }
 }
 
 // The default sort and an empty order aren't written, so a planner that never used them keeps its file as it was
-export function serializePlanner({ sort, order, ...rest }) {
-  const data = { ...rest, ...(sort !== DEFAULT_SORT && { sort }), ...(Object.keys(order).length > 0 && { order }) }
+export function serializePlanner({ sort, order, valueOrder = {}, ...rest }) {
+  const data = { ...rest, ...(Object.keys(valueOrder).length && { valueOrder }), ...(sort !== DEFAULT_SORT && { sort }), ...(Object.keys(order).length > 0 && { order }) }
   return JSON.stringify(data, null, 2) + '\n'
 }
 
@@ -111,14 +112,14 @@ export function restoredDay(planner, before, key) {
 
 // `planner` after its notes' property `from` was renamed `to`: shown and sorted by under its new name
 export const renamedProperty = (planner, from, to) => ({
-  ...planner,
+  ...renamedValueOrder(planner, from, to),
   properties: planner.properties.map(k => k === from ? to : k),
   sort: planner.sort === PROPERTY_SORT + from ? PROPERTY_SORT + to : planner.sort,
 })
 
 // `planner` after its notes' property `key` was removed: no longer shown, nor sorted by (back to the default)
 export const removedProperty = (planner, key) => ({
-  ...planner,
+  ...renamedValueOrder(planner, key, null),
   properties: planner.properties.filter(k => k !== key),
   sort: planner.sort === PROPERTY_SORT + key ? DEFAULT_SORT : planner.sort,
 })
@@ -240,12 +241,13 @@ export function listed(cards, today) {
 // How two cards of a day ({ path, time, title, value }) compare under `sort`; `at(path)`: a card's place in the day's
 // manual order (Infinity when it has none). Ties, and cards without a manual place, go by time, then title; a property
 // sort puts cards without a value last and compares numbers as numbers
-export function dayOrder(sort, at) {
+export function dayOrder(sort, at, valueOrder) {
   const byTime = (a, b) => a.time.localeCompare(b.time) || a.title.localeCompare(b.title)
   if (sort === 'title') return (a, b) => a.title.localeCompare(b.title) || a.time.localeCompare(b.time)
   if (sort === 'manual') return (a, b) => (at(a.path) - at(b.path)) || byTime(a, b)
   if (sort.startsWith(PROPERTY_SORT)) {
-    return (a, b) => byValue(a.value, b.value) || byTime(a, b)
+    const compare = valueOrder ? byOrder(valueOrder) : byValue
+    return (a, b) => compare(a.value, b.value) || byTime(a, b)
   }
   return byTime
 }
@@ -257,7 +259,7 @@ export function dayOrder(sort, at) {
 // that is. Each day is worked out once.
 export function plan(cards, today, planner = newPlanner('')) {
   const { sort } = planner
-  const property = sort.startsWith(PROPERTY_SORT) ? sort.slice(PROPERTY_SORT.length) : null
+  const property = sortKey(sort)
   const dated = new Map() // key → [{ path, time, title }]
   const loose = [] // without a date
   const past = [] // dated before today
@@ -275,7 +277,7 @@ export function plan(cards, today, planner = newPlanner('')) {
   const on = key => {
     if (!days.has(key)) {
       const saved = new Map((planner.order[key] ?? []).map((k, i) => [planner.folder ? `${planner.folder}/${k}` : k, i]))
-      const order = dayOrder(sort, path => saved.get(path) ?? Infinity)
+      const order = dayOrder(sort, path => saved.get(path) ?? Infinity, planner.valueOrder?.[property])
       const own = (dated.get(key) ?? []).map(e => ({ ...e, overdue: false, undated: false }))
       const extra = key === today ? [...loose.map(e => ({ ...e, overdue: false, undated: true })), ...past.map(e => ({ ...e, overdue: true, undated: false }))] : []
       days.set(key, [...own, ...extra].sort(order).map(({ path, overdue, undated }) => ({ path, overdue, undated })))

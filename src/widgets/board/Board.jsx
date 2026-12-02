@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { toast } from 'sonner'
-import { Trash, PencilSimple, Tag, Check, FolderOpen, SortAscending } from '@phosphor-icons/react'
+import { Trash, PencilSimple, Tag, Rows, FolderOpen, SortAscending } from '@phosphor-icons/react'
 import { DndContext, DragOverlay, closestCenter, closestCorners, pointerWithin } from '@dnd-kit/core'
 import { useDragSensors } from '@/hooks/useDragSensors.js'
 import { SortableContext, useSortable, arrayMove, horizontalListSortingStrategy, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -8,16 +8,16 @@ import { CSS } from '@dnd-kit/utilities'
 import { cn } from '@/lib/utils.js'
 import { Tray, TrayTitle, TrayFooter } from '@/components/ui/tray.jsx'
 import { shownCards, hiddenCards } from '@/lib/trayCards.js'
-import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu.jsx'
-import RenameModal from '@/components/RenameModal.jsx'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import ConfirmModal from '@/components/ConfirmModal.jsx'
 import PropertiesDialog from '@/components/PropertiesDialog.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import CardMenu, { cardActions } from '@/components/CardMenu.jsx'
 import NoteCard, { NO_CALLOUT, ownListeners, cardClick } from '@/components/NoteCard.jsx'
-import GroupByMenu from './GroupByMenu.jsx'
+import PropertyPicker from '@/components/PropertyPicker.jsx'
+import WidgetPropertyEditor from '@/components/WidgetPropertyEditor.jsx'
 import { LOOSE, MANUAL, looseName, cardProperties } from './board.js'
-import { PROPERTY_SORT, sortKey } from '@/lib/propertySort.js'
+import { PROPERTY_SORT } from '@/lib/propertySort.js'
 import { KEEP_DAYS } from '@/lib/archive.js'
 import { useBoard } from './useBoard.js'
 import { plural } from '@/lib/plural.js'
@@ -54,30 +54,17 @@ export default function Board({ id, services, onRemove }) {
   const files = useMemo(() => Object.fromEntries(services.files.map(f => [f, true])), [services.files]) // as the preview's links want them
   const sensors = useDragSensors()
   const [drag, setDrag] = useState(null) // { id, type, items } while dragging: each column's cards as shown meanwhile
-  const [renaming, setRenaming] = useState(null) // the column whose Rename / Remove sheet is open
+  const [columnValue, setColumnValue] = useState(undefined)
   const [deleting, setDeleting] = useState(null) // the column whose Remove is being confirmed
   const [expanded, setExpanded] = useState(() => new Set()) // keys of the columns showing all their cards
   const [choosing, setChoosing] = useState(null) // the open sheet: 'properties'
+  const [property, setProperty] = useState(null)
   const off = !canEdit || !board || data?.missing
 
   const menu = <>
     <DropdownMenuItem disabled={off} onSelect={() => setChoosing('properties')}><Tag /> Properties</DropdownMenuItem>
-    {board && !data?.missing && <GroupByMenu board={board} data={data} act={act} disabled={off} onDelete={name => setDeleting(data.columns.find(c => c.name === name))} />}
-    {/* How a column's cards are ordered: as dragged, or by a property (one of the notes' keys); the current one ticked. The grouping one is listed, disabled: a column's cards all share its value */}
-    {board && !data?.missing && (
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger disabled={off}><SortAscending /> Sort by</DropdownMenuSubTrigger>
-        <DropdownMenuSubContent>
-          {[MANUAL, null, ...act.groupKeys().map(k => PROPERTY_SORT + k)].map((sort, i) => sort === null
-            ? <DropdownMenuSeparator key={i} />
-            : (
-              <DropdownMenuItem key={sort} disabled={sortKey(sort) === board.group} onSelect={() => act.setSort(sort)}>
-                {board.sort === sort ? <Check /> : <span className="size-4" />} {sort === MANUAL ? 'Manual' : sortKey(sort)}
-              </DropdownMenuItem>
-            ))}
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
-    )}
+    <DropdownMenuItem disabled={off} onSelect={() => setChoosing('group')}><Rows /> Group by</DropdownMenuItem>
+    <DropdownMenuItem disabled={off} onSelect={() => setChoosing('sort')}><SortAscending /> Sort by</DropdownMenuItem>
     <DropdownMenuItem disabled={!board || data?.missing} onSelect={() => services.revealFolder(board.folder)}><FolderOpen /> Show folder</DropdownMenuItem>
   </>
 
@@ -151,12 +138,12 @@ export default function Board({ id, services, onRemove }) {
                 more={expanded.has(c.key) ? 0 : hiddenCards(items[c.key], drag?.path).length}
                 onShowMore={() => setExpanded(e => new Set(e).add(c.key))}
                 onNewCard={() => act.newCard(c.key)}
-                onRename={() => setRenaming(c)} onDelete={() => setDeleting(c)}
+                onRename={() => { setColumnValue(c.name); setProperty(board.group) }} onDelete={() => setDeleting(c)}
               >
                 <SortableContext items={shownCards(items[c.key], expanded.has(c.key), drag?.path).map(cardId)} strategy={verticalListSortingStrategy}>
                   {shownCards(items[c.key], expanded.has(c.key), drag?.path).map(path => {
                     const still = off || services.locked(path) // a locked card: no value changes, no dragging
-                    return <Card key={path} path={path} locked={services.locked(path)} menu={cardMenu(path)} text={notes[path]} board={board} files={files} onOpen={openFile} onOpenFolder={openFolder} onChange={still ? undefined : act.setProperty} options={act.valuesOf} onRemoveValue={still ? undefined : act.removeValue} valueCount={act.valueCount} chosen={services.tagColors.colors} onEditValue={still || !services.tagColors.canEdit ? undefined : act.editValue} onReorderValues={still ? undefined : act.reorderValues} />
+                    return <Card key={path} path={path} locked={services.locked(path)} menu={cardMenu(path)} text={notes[path]} board={board} files={files} onOpen={openFile} onOpenFolder={openFolder} onChange={still ? undefined : act.setProperty} options={act.valuesOf} onRemoveValue={still ? undefined : act.removeValue} valueCount={act.valueCount} chosen={services.tagColors.colors} onEditValue={still ? undefined : act.editValue} onRenameProperty={still ? undefined : act.renameProperty} canColor={services.tagColors.canEdit} onReorderValues={still ? undefined : act.reorderValues} />
                   })}
                 </SortableContext>
               </Column>
@@ -183,21 +170,42 @@ export default function Board({ id, services, onRemove }) {
       onRemove={onRemove} canEdit={canEdit} ready={ready} readable={!!board}
       folder={board && { name: board.folder, missing: data.missing, folders: ['', ...services.folders], sheetTitle: 'Board from folder…', sheetText: 'Its files, in subfolders too, become the cards, in a column per status.', onPick: act.setFolder }}
     >{() => body}</WidgetFrame>
-      {renaming && (
-        <RenameModal
-          kind="column"
-          item={{ name: renaming.name, path: renaming.name, type: 'dir' }}
-          onRename={name => {
-            const err = act.renameColumn(renaming, name)
-            if (!err) setRenaming(null)
-            return err
+      {!off && (choosing === 'group' || choosing === 'sort') && !property && (
+        <PropertyPicker
+          title={choosing === 'group' ? 'Group by' : 'Sort by'}
+          selected={choosing === 'group' ? board.group : board.sort}
+          choices={[
+            ...(choosing === 'sort' ? [{ id: MANUAL, label: 'Manual' }] : []),
+            ...act.groupKeys().map(key => ({
+              id: choosing === 'group' ? key : PROPERTY_SORT + key, label: key, property: key,
+              disabled: choosing === 'sort' && key === board.group,
+            })),
+          ]}
+          onSelect={key => { if (choosing === 'group') act.groupBy(key); else act.setSort(key); setChoosing(null) }}
+          onEdit={setProperty}
+          onClose={() => setChoosing(null)}
+        />
+      )}
+      {!off && property && (
+        <WidgetPropertyEditor
+          act={act} name={property} scopeName="this board" colors={services.tagColors.colors} canColor={services.tagColors.canEdit}
+          onRename={next => {
+            const error = act.renameProperty(property, next)
+            if (!error) setProperty(next)
+            return error
           }}
-          onClose={() => setRenaming(null)}
+          group={property === board.group ? {
+            values: [...new Set([...data.columns.map(c => c.name), ...act.valuesOf(property)])], hidden: board.hidden, onAdd: act.addColumn,
+            onToggle: name => act.toggleColumn(name),
+          } : undefined}
+          initialValue={columnValue}
+          onBack={choosing && (() => setProperty(null))}
+          onClose={() => { setProperty(null); setChoosing(null); setColumnValue(undefined) }}
         />
       )}
       {board && (
         <PropertiesDialog
-          open={choosing === 'properties'} noun="board" shown={board.properties} locked={[board.group]} act={act}
+          open={choosing === 'properties'} noun="board" shown={board.properties} locked={[board.group]} act={act} tagColors={services.tagColors}
           description={`Their values show on the cards, without names. The description always shows. The columns are grouped by ${board.group}, so cards don't repeat it.`}
           lockedDescription="Grouped by: its values are the columns"
           onClose={() => setChoosing(null)}
@@ -250,7 +258,7 @@ function Column({ column, canEdit, count, more, onShowMore, onNewCard, onRename,
               inRow label={`Actions for ${column.name}`} disabled={!canEdit}
               reveal="md:pointer-fine:opacity-0 md:pointer-fine:group-hover/title:opacity-100 md:pointer-fine:focus-visible:opacity-100 md:pointer-fine:data-[state=open]:opacity-100"
               sections={[
-                <DropdownMenuItem key="rename" onSelect={onRename}><PencilSimple /> Rename</DropdownMenuItem>,
+                <DropdownMenuItem key="rename" onSelect={onRename}><PencilSimple /> Edit value</DropdownMenuItem>,
                 <DropdownMenuItem key="remove" variant="destructive" onSelect={onDelete}><Trash /> Remove</DropdownMenuItem>,
               ]}
             />
@@ -264,7 +272,7 @@ function Column({ column, canEdit, count, more, onShowMore, onNewCard, onRename,
 }
 
 // `locked` (lib/locks.js): it can't be dragged to another column (that changes its status)
-function Card({ menu, path, locked, text, board, files, onOpen, onOpenFolder, onChange, options, onRemoveValue, valueCount, chosen, onEditValue, onReorderValues }) {
+function Card({ menu, path, locked, text, board, files, onOpen, onOpenFolder, onChange, options, onRemoveValue, valueCount, chosen, onEditValue, onReorderValues, onRenameProperty, canColor }) {
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: cardId(path),
     data: { type: 'card', path },
@@ -274,7 +282,7 @@ function Card({ menu, path, locked, text, board, files, onOpen, onOpenFolder, on
     <NoteCard
       ref={setNodeRef}
       path={path} locked={locked} text={text} properties={cardProperties(board)} scopeName="this board" files={files} menu={menu}
-      onChange={onChange && ((key, value) => onChange(path, key, value))} options={options} onRemoveValue={onRemoveValue} valueCount={valueCount} chosen={chosen} onEditValue={onEditValue} onReorderValues={onReorderValues}
+      onChange={onChange && ((key, value) => onChange(path, key, value))} options={options} onRemoveValue={onRemoveValue} valueCount={valueCount} chosen={chosen} onEditValue={onEditValue} onReorderValues={onReorderValues} onRenameProperty={onRenameProperty} canColor={canColor}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(isDragging && 'opacity-40')}
       onClick={cardClick(path, files, onOpen, onOpenFolder)}

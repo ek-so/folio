@@ -1,8 +1,8 @@
-import { isReminderOf } from '../lib/reminders.js'
+import { isReminderOf, renameNoteProperty, notePropertyRenameError } from '../lib/reminders.js'
 import { useMemo } from 'react'
 import { isTechnical, editNotes, withNoteKeys } from '@/lib/folderNotes.js'
 import { editNote } from '@/lib/changes.js'
-import { DESCRIPTION, frontMatter, withoutKeys, renameKey, keyNameError, withValue, valueActions } from '@/lib/frontmatter.js'
+import { DESCRIPTION, frontMatter, withoutKeys, keyNameError, withValue, valueActions } from '@/lib/frontmatter.js'
 
 // What a widget (board, planner) does with the notes of its `folder` (null: it
 // has none, e.g. its settings can't be read), through the app's `services`; every
@@ -52,9 +52,12 @@ export function useFolderNotes(services, folder) {
     removeValue: values.removeValue,
     // The property `from` renamed `to` in every note (and on its cards), together with `first`; refused when a note already has `to`
     renameProperty(from, to, first) {
-      const error = keyError(to) ?? (noteKeys.some(keys => keys.includes(from) && keys.includes(to)) ? `Some notes already have “${to}”.` : null)
+      if (entries.some(([path], index) => noteKeys[index].includes(from) && services.locked(path))) {
+        return 'Unlock notes with this property before renaming it.'
+      }
+      const error = notePropertyRenameError(texts, from, to)
       if (error) return error
-      editAll(t => renameKey(t, from, to), first)
+      editAll(t => renameNoteProperty(t, from, to), first)
       return null
     },
     // The properties its cards show set to `keys` (from `shown`), together with `first` (its settings written): a newly

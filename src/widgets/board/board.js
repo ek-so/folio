@@ -1,6 +1,6 @@
 import { isTechnical } from '@/lib/folderNotes.js'
 import { properties, valueList } from '@/lib/frontmatter.js'
-import { PROPERTY_SORT, sortKey, sortValue, byValue, byOrder } from '@/lib/propertySort.js'
+import { renamedValueOrder, renamedValue, orderedValues, PROPERTY_SORT, sortKey, sortValue, byValue, byOrder } from '@/lib/propertySort.js'
 
 // A board widget (Kanban): the files in a folder, at any depth, are its cards,
 // grouped into columns by one of their properties, `group` (`status` unless
@@ -126,7 +126,7 @@ export function boardColumns(board, files, notes) {
     groups.get(status).push({ key: keyOf(board, path), path })
   }
   const names = [...board.columns, ...[...groups.keys()].filter(n => n !== LOOSE && !board.columns.includes(n))]
-  const columns = ordered([...new Set(names)].map(name => ({ key: name, name, path: name })), board.columns)
+  const columns = ordered([...new Set(names)].map(name => ({ key: name, name, path: name })), board.valueOrder?.[board.group] ?? board.columns)
     .map(({ key, name }) => ({ key, name, cards: arranged(board, notes, groups.get(name) ?? [], board.cards[name]) }))
   const missing = board.folder !== '' && !files.some(p => p.startsWith(prefixOf(board)))
   return { columns, loose: arranged(board, notes, groups.get(LOOSE) ?? [], board.cards[LOOSE]), missing }
@@ -180,7 +180,7 @@ export function columnNameError(data, name, from) {
 }
 
 // `board` with a new column `name` at the end of the order the board shows (`data`)
-export const addedColumn = (board, data, name) => ({ ...board, columns: [...data.columns.map(c => c.name), name] })
+export const addedColumn = (board, data, name) => orderedBoardValues(board, board.group, [...data.columns.map(c => c.name), name])
 
 // `board` with column `from` named `to`: its place, hidden state and card order are kept
 export function renamedColumn(board, data, from, to) {
@@ -206,21 +206,26 @@ export const renamedSort = (board, from, to) => board.sort === PROPERTY_SORT + f
 // `board` after its notes' property `key` was removed: no longer sorted by (back to manual)
 export const removedSort = (board, key) => board.sort === PROPERTY_SORT + key ? { ...board, sort: MANUAL } : board
 
-// `board` with the values of `key` ordered as `values` (the Edit values dialog): its sort by `key` follows; an empty list drops the order
-export function orderedValues(board, key, values) {
-  const rest = Object.fromEntries(Object.entries(board.valueOrder ?? {}).filter(([k]) => k !== key))
-  return { ...board, valueOrder: values.length ? { ...rest, [key]: values } : rest }
+export { orderedValues, renamedValue, renamedValueOrder } from '@/lib/propertySort.js'
+
+// Keep the grouping layout, shown properties and sort attached to the renamed key.
+export function renamedBoardProperty(board, from, to) {
+  const { [from]: layout, ...groups } = board.groups
+  return renamedSort(renamedValueOrder({
+    ...board,
+    group: board.group === from ? to : board.group,
+    properties: board.properties.map(k => k === from ? to : k),
+    groups: layout ? { ...groups, [to]: layout } : groups,
+  }, from, to), from, to)
 }
 
-// `board` after its notes' value `from` of `key` was renamed `to` (in the order, at the same place), or removed (`to` null)
-export function renamedValue(board, key, from, to) {
-  const order = board.valueOrder?.[key]
-  if (!order?.includes(from)) return board
-  return orderedValues(board, key, order.map(v => v === from ? to : v).filter((v, i, all) => v !== null && all.indexOf(v) === i))
+export function orderedBoardValues(board, key, values) {
+  return orderedValues(key === board.group ? { ...board, columns: values } : board, key, values)
 }
 
-// `board` after its notes' property `from` was renamed `to` (`to` null: removed): its value order follows
-export function renamedValueOrder(board, from, to) {
-  const { [from]: order, ...rest } = board.valueOrder ?? {}
-  return order ? { ...board, valueOrder: to === null ? rest : { ...rest, [to]: order } } : board
+export function changedBoardValue(board, data, key, from, to) {
+  const next = renamedValue(board, key, from, to)
+  if (key !== board.group) return next
+  if (to === null) return removedColumn(next, from)
+  return data.columns.some(c => c.name === from) ? renamedColumn(next, data, from, to) : next
 }

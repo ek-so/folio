@@ -1,7 +1,5 @@
-import { useState } from 'react'
 import { FolderOpen, Trash, PencilSimple } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button.jsx'
-import InlineRename from './InlineRename.jsx'
 import { ListRow, ListBox } from '@/components/ui/list-row.jsx'
 import { Checkbox } from '@/components/ui/checkbox.jsx'
 import BottomSheet, { SheetActions } from '@/components/BottomSheet.jsx'
@@ -14,21 +12,10 @@ import { focusQuietly } from '@/lib/utils.js'
 // board's status; `lockedDescription`: a muted line under each, why), `selected` the ticked ones; ticking calls
 // `onChange(selected)`, in the order they were ticked. `addLabel` and `onAdd(name)`:
 // a field to add a name (returns an error message, or null). At the end of each
-// row: `onOpen(item)` a folder button (`openLabel` its label), `onRename(item,
-// name)` a pencil that turns the row into a name field (returns an error message,
-// or null), `onDelete(item)` a trash button (confirmed by the caller). `empty`:
+// row: `onOpen(item)` a folder button (`openLabel` its label), `onEdit(item)` a pencil,
+// and `onDelete(item)` a trash button (confirmed by the caller). `empty`:
 // the text when there's nothing to list.
-export default function CheckListModal({ title, description, items, locked = [], lockedDescription, selected, onChange, addLabel, onAdd, onOpen, openLabel, onRename, onDelete, empty, onClose }) {
-  const [editing, setEditing] = useState(null) // { item, name, error } while a row is renamed
-
-  function saveName(e) {
-    e.preventDefault()
-    const next = editing.name.trim()
-    if (!next || next === editing.item) { setEditing(null); return }
-    const err = onRename(editing.item, next)
-    if (err) setEditing({ ...editing, error: err })
-    else setEditing(null)
-  }
+export default function CheckListModal({ title, description, items, locked = [], lockedDescription, selected, onChange, addLabel, onAdd, onOpen, openLabel, onEdit, onDelete, empty, onClose }) {
   const toggle = item => onChange(selected.includes(item) ? selected.filter(k => k !== item) : [...selected, item])
 
   return (
@@ -41,30 +28,20 @@ export default function CheckListModal({ title, description, items, locked = [],
               <ListRow icon={<Checkbox checked disabled />} title={item} description={lockedDescription} disabled />
             </li>
           ))}
-          {items.map(item => editing?.item === item ? (
-            <li key={item}>
-              <InlineRename
-                value={editing.name} onChange={name => setEditing({ ...editing, name, error: '' })}
-                onSubmit={saveName} onCancel={() => setEditing(null)}
-                label={`New name for ${item}`} autoCapitalize="none"
-              >
-                {editing.error && <p className="text-destructive-ink text-xs">{editing.error}</p>}
-              </InlineRename>
-            </li>
-          ) : (
+          {items.map(item => (
             <li key={item}>
               <ListRow
                 icon={<Checkbox checked={selected.includes(item)} />}
                 title={item}
                 onClick={() => toggle(item)}
-                trailing={(onOpen || onRename || onDelete) && <>
+                trailing={(onOpen || onEdit || onDelete) && <>
                   {onOpen && (
                     <Button variant="ghost-quiet" size="icon-md" aria-label={`${openLabel} ${item}`} tooltip={openLabel} onClick={() => onOpen(item)}>
                       <FolderOpen />
                     </Button>
                   )}
-                  {onRename && (
-                    <Button variant="ghost-quiet" size="icon-md" aria-label={`Rename ${item}`} tooltip="Rename" onClick={() => setEditing({ item, name: item, error: '' })}>
+                  {onEdit && (
+                    <Button variant="ghost-quiet" size="icon-md" aria-label={`Edit property ${item}`} tooltip="Edit property" onClick={() => onEdit(item)}>
                       <PencilSimple />
                     </Button>
                   )}

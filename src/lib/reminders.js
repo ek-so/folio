@@ -1,4 +1,4 @@
-import { frontMatter, noteTitle, REMINDER_SUFFIX } from './frontmatter.js'
+import { frontMatter, noteTitle, REMINDER_SUFFIX, renameKey, propertyRenameError } from './frontmatter.js'
 import { valueDate } from './markdown.js'
 
 // A date property's reminder: how long before its date and time to remind. Kept in the note, beside the date, as a
@@ -31,6 +31,22 @@ export const reminderDateKey = key => key.slice(0, -SUFFIX.length)
 // `follow-reminder: ask Bob` is a property like any other
 export const isReminderOf = (props, key) => isReminderKey(key) && props.some(p => p.key === reminderDateKey(key))
   && Boolean(parseReminder(props.find(p => p.key === key)?.value))
+
+// A property rename keeps an associated date reminder attached to the date.
+export function renameNoteProperty(text, from, to) {
+  const props = frontMatter(text)?.props ?? []
+  const renamed = renameKey(text, from, to)
+  return isReminderOf(props, reminderKey(from)) ? renameKey(renamed, reminderKey(from), reminderKey(to)) : renamed
+}
+
+export function notePropertyRenameError(texts, from, to) {
+  const error = propertyRenameError(texts, from, to)
+  if (error) return error
+  return texts.some(text => {
+    const props = frontMatter(text)?.props ?? []
+    return isReminderOf(props, reminderKey(from)) && props.some(p => p.key === reminderKey(to))
+  }) ? `Some notes already have “${reminderKey(to)}”.` : null
+}
 
 // Whether a note at `path` can remind: not one in a hidden folder (the archive, .folio, .github)
 export const canRemind = path => !path.split('/').slice(0, -1).some(folder => folder.startsWith('.'))

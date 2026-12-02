@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 import { Fragment, useState, useMemo, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
-import { Tag, Plus, CalendarBlank, CrosshairSimple, CalendarDots, ListBullets, ArrowsClockwise, SortAscending, Check, FolderOpen, BellSimple } from '@phosphor-icons/react'
+import { Tag, Plus, CalendarBlank, CrosshairSimple, CalendarDots, ListBullets, ArrowsClockwise, SortAscending, FolderOpen, BellSimple } from '@phosphor-icons/react'
 import { DndContext, DragOverlay, useDroppable, pointerWithin } from '@dnd-kit/core'
 import { SortableContext, useSortable, arrayMove, rectSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -11,11 +11,13 @@ import { Separator } from '@/components/ui/separator.jsx'
 import { Segmented } from '@/components/ui/segmented.jsx'
 import { ListRow } from '@/components/ui/list-row.jsx'
 import { Tray, TrayTitle, TrayFooter, TRAY_ROW } from '@/components/ui/tray.jsx'
-import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu.jsx'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import NoteCard, { NO_CALLOUT, ownListeners, cardClick } from '@/components/NoteCard.jsx'
 import FileIcon from '@/components/FileIcon.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import CardMenu, { cardActions } from '@/components/CardMenu.jsx'
+import PropertyPicker from '@/components/PropertyPicker.jsx'
+import WidgetPropertyEditor from '@/components/WidgetPropertyEditor.jsx'
 import PropertiesDialog from '@/components/PropertiesDialog.jsx'
 import DatePicker from '@/components/DatePicker.jsx'
 import { shownCards, hiddenCards, shownLimit } from '@/lib/trayCards.js'
@@ -85,6 +87,8 @@ export default function Planner({ id, services, onRemove }) {
   const [grid, setGrid] = useState(null) // the selected day's grid of cards, whose columns are counted
   const columns = useGridColumns(grid)
   const limit = shownLimit(columns) // its cards shown before Show more: whole rows on desktop
+  const [sorting, setSorting] = useState(false)
+  const [property, setProperty] = useState(null)
   const [choosing, setChoosing] = useState(false) // the Properties sheet
   const { view, setView: pickView } = act // calendar or list, this device's choice
   const [jumping, setJumping] = useState(null) // a day picked in the calendar, scrolled to once the ribbon has it
@@ -171,18 +175,7 @@ export default function Planner({ id, services, onRemove }) {
     <DropdownMenuItem disabled={off} onSelect={() => setChoosing(true)}><Tag /> Properties</DropdownMenuItem>
     {/* How a day's cards are ordered: the calendar's (the list goes by date); the current one ticked */}
     {view === 'calendar' && planner && !missing && (
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger disabled={off}><SortAscending /> Sort by</DropdownMenuSubTrigger>
-        <DropdownMenuSubContent>
-          {[...SORTS, null, ...act.propertyKeys().filter(k => k !== DATE && k !== 'title').map(k => PROPERTY_SORT + k)].map((sort, i) => sort === null
-            ? <DropdownMenuSeparator key={i} />
-            : (
-              <DropdownMenuItem key={sort} onSelect={() => act.setSort(sort)}>
-                {planner.sort === sort ? <Check /> : <span className="size-4" />} {sortLabel(sort)}
-              </DropdownMenuItem>
-            ))}
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
+      <DropdownMenuItem disabled={off} onSelect={() => setSorting(true)}><SortAscending /> Sort by</DropdownMenuItem>
     )}
     <DropdownMenuItem disabled={!planner || missing} onSelect={() => services.revealFolder(planner.folder)}><FolderOpen /> Show folder</DropdownMenuItem>
   </>
@@ -222,7 +215,8 @@ export default function Planner({ id, services, onRemove }) {
         path, text: notes[path], properties: shown, always: FIXED, dateKeys: [DATE], badges: BADGES, scopeName: 'this planner', files,
         onChange: still ? undefined : (key, value) => key === DATE ? reschedule(path, value) : act.setProperty(path, key, value), options: act.valuesOf,
         onRemoveValue: still ? undefined : act.removeValue, valueCount: act.valueCount,
-        chosen: services.tagColors.colors, onEditValue: still || !services.tagColors.canEdit ? undefined : act.editValue,
+        chosen: services.tagColors.colors, onEditValue: still ? undefined : act.editValue, canColor: services.tagColors.canEdit, fixedKeys: FIXED,
+        onRenameProperty: still ? undefined : act.renameProperty, onReorderValues: still ? undefined : act.reorderValues,
       }
     }
     // A card dropped on another card of the day takes its place: the day's cards in that order. When that isn't
@@ -334,9 +328,35 @@ export default function Planner({ id, services, onRemove }) {
       onRemove={onRemove} canEdit={canEdit} ready={ready} readable={!!planner}
       folder={planner && { name: planner.folder, missing, folders: ['', ...services.folders], sheetTitle: 'Planner from folder…', sheetText: 'Its notes become cards, each on the day of its date.', onPick: act.setFolder }}
     >{() => body}</WidgetFrame>
+      {!off && planner && !missing && sorting && !property && (
+        <PropertyPicker
+          title="Sort by" selected={planner.sort}
+          choices={[
+            ...SORTS.map(id => ({ id, label: sortLabel(id) })),
+            ...act.propertyKeys().filter(key => key !== DATE && key !== 'title').map(key => ({
+              id: PROPERTY_SORT + key, label: key, property: key, fixed: FIXED.includes(key),
+            })),
+          ]}
+          onSelect={sort => { act.setSort(sort); setSorting(false) }}
+          onEdit={setProperty}
+          onClose={() => setSorting(false)}
+        />
+      )}
+      {!off && planner && !missing && property && (
+        <WidgetPropertyEditor
+          act={act} name={property} scopeName="this planner" colors={services.tagColors.colors} canColor={services.tagColors.canEdit}
+          onRename={next => {
+            const error = act.renameProperty(property, next)
+            if (!error) setProperty(next)
+            return error
+          }}
+          onBack={() => setProperty(null)}
+          onClose={() => { setProperty(null); setSorting(false) }}
+        />
+      )}
       {planner && (
         <PropertiesDialog
-          open={choosing} noun="planner" shown={planner.properties} locked={FIXED} act={act}
+          open={choosing} noun="planner" shown={planner.properties} locked={FIXED} act={act} tagColors={services.tagColors}
           description="Their values show on the cards, without names. The date, repeat and description always show."
           lockedDescription="Every card has it; it comes back if removed"
           lockedError={key => FIXED.includes(key) ? `The ${key} is always shown.` : null}

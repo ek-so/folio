@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import WidgetPropertyEditor from './WidgetPropertyEditor.jsx'
 import CheckListModal from './CheckListModal.jsx'
 import { EMPTY } from './EmptyState.jsx'
 import ConfirmModal from './ConfirmModal.jsx'
@@ -9,10 +10,11 @@ import { plural } from '../lib/plural.js'
 // why) and `lockedError(key)` refuses a new or renamed one that would clash with them. Removing one closes the sheet
 // and asks first ("Remove property …?", it's taken out of every note of the `noun`'s folder). `act`: the widget's
 // actions (useFolderNotes and its own setProperties, renameProperty, removeProperty, keyError). `onClose` closes the sheet.
-export default function PropertiesDialog({ open, noun, description, shown, locked, lockedDescription, lockedError = () => null, act, onClose }) {
+export default function PropertiesDialog({ open, noun, description, shown, locked, lockedDescription, lockedError = () => null, act, tagColors, onClose }) {
   const [dropping, setDropping] = useState(null) // the property whose removal is being confirmed
+  const [editing, setEditing] = useState(null)
   return <>
-    {open && (
+    {open && editing === null && (
       <CheckListModal
         title="Properties"
         description={description}
@@ -28,10 +30,22 @@ export default function PropertiesDialog({ open, noun, description, shown, locke
           if (!shown.includes(key)) act.setProperties([...shown, key])
           return null
         }}
-        onRename={(from, to) => lockedError(to) ?? act.renameProperty(from, to)}
+        onEdit={setEditing}
         onDelete={key => { onClose(); setDropping(key) }}
         empty={{ emoji: EMPTY.list, text: 'Its notes have no other properties yet.' }}
         onClose={onClose}
+      />
+    )}
+    {open && editing !== null && (
+      <WidgetPropertyEditor
+        act={act} name={editing} scopeName={`this ${noun}`} colors={tagColors.colors} canColor={tagColors.canEdit}
+        onRename={next => {
+          const error = lockedError(next) ?? act.renameProperty(editing, next)
+          if (!error) setEditing(next)
+          return error
+        }}
+        onBack={() => setEditing(null)}
+        onClose={() => { setEditing(null); onClose() }}
       />
     )}
     {dropping && (

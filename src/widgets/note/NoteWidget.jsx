@@ -11,6 +11,9 @@ import RenameModal from '@/components/RenameModal.jsx'
 import { ItemActionsContext } from '@/components/ItemMenu.jsx'
 import { fileItem } from '@/lib/folderNotes.js'
 import MarkdownPreview, { DOUBLE_TAP_MS, OWN_CLICKS } from '@/components/MarkdownPreview.jsx'
+import PropertyBadges from '@/components/PropertyBadges.jsx'
+import { frontMatter, withValue } from '@/lib/frontmatter.js'
+import { notePropertyActions } from '@/lib/noteProperties.js'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import { EmptyMessage } from '@/components/EmptyState.jsx'
 import { useOverflows } from '@/hooks/useOverflows.js'
@@ -88,7 +91,14 @@ function NotePreviewCard({ path, height, services, onReplace }) {
   useEffect(() => () => clearTimeout(timer.current), [])
   const found = services.files.includes(path)
   const text = services.notes[path]
-  const locked = services.locked(path)
+  const locked = !services.canEdit || services.locked(path)
+  const props = text === undefined ? [] : frontMatter(text)?.props ?? []
+  const editPaths = (paths, edit, first = ch => ch) => services.update(ch => paths.reduce(
+    (next, path) => editNote(next, services.remoteFiles, path, edit, services.remoteText), first(ch)))
+  const propertyActions = props.length > 0 && notePropertyActions({
+    notes: services.notes, path, text, scope: services.scopeFor(path), tagColors: services.tagColors,
+    locked, isLocked: services.locked, edit: editPaths,
+  })
 
   const edit = (offset = 0) => {
     clearTimeout(timer.current)
@@ -125,7 +135,13 @@ function NotePreviewCard({ path, height, services, onReplace }) {
           onDoubleTap={edit}
           onChange={locked ? undefined : next => services.update(ch => editNote(ch, services.remoteFiles, path, () => next, services.remoteText))}
           onOpenFile={services.openFile} onNavigate={services.openFolder}
-        />
+        >
+          {props.length > 0 && <PropertyBadges
+            props={props} path={path} files={services.entries} withReminders title="Properties" className="px-space pt-space"
+            onChange={locked ? undefined : (key, value) => editPaths([path], note => withValue(note, key, value))}
+            {...propertyActions}
+          />}
+        </MarkdownPreview>
       )}
       {overflows && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-card to-transparent" />}
     </div>

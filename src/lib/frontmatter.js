@@ -227,8 +227,11 @@ export function valueActions(texts, editAll, setColor, cache = new Map()) {
       return cache.get(key)
     },
     count: (key, value) => countValue(texts, key, value),
-    removeValue: (key, value) => editAll(t => withoutValue(t, key, value)),
-    editValue: (key, from, to, color) => editAll(t => renameValue(t, key, from, to), setColor(key, to, color)),
+    removeValue: (key, value, first) => editAll(t => withoutValue(t, key, value), first),
+    editValue: (key, from, to, color, first) => {
+      const recolor = setColor(key, to, color)
+      return editAll(t => renameValue(t, key, from, to), first ? ch => recolor(first(ch)) : recolor)
+    },
   }
 }
 
@@ -317,4 +320,15 @@ export function titleHeadingSpan(text) {
   const title = frontMatter(text)?.props.find(p => p.key === 'title')?.value
   const heading = !(typeof title === 'string' && title.trim()) && titleHeading(text)
   return heading ? { start: heading.start, end: heading.end } : null
+}
+
+
+export function propertyRenameError(texts, from, to) {
+  if (from === to) return null
+  const invalid = keyNameError(to) ?? (to === DESCRIPTION ? 'The description is always shown.' : null)
+  if (invalid) return invalid
+  return texts.some(text => {
+    const keys = frontMatter(text)?.props ?? []
+    return keys.some(p => p.key === from) && keys.some(p => p.key === to)
+  }) ? `Some notes already have “${to}”.` : null
 }

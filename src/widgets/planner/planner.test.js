@@ -62,6 +62,9 @@ describe('planner', () => {
     expect(day(newPlanner('T'))).toEqual(['T/b.md', 'T/a.md', 'T/c.md']) // time; no time last
     expect(day({ ...newPlanner('T'), sort: 'title' })).toEqual(['T/a.md', 'T/b.md', 'T/c.md'])
     expect(day({ ...newPlanner('T'), sort: 'property:priority' })).toEqual(['T/a.md', 'T/b.md', 'T/c.md']) // 2 before 10; none last
+    const custom = parsePlanner(serializePlanner({ ...newPlanner('T'), sort: 'property:priority', valueOrder: { priority: ['10', '2'] } }))
+    expect(day(custom)).toEqual(['T/b.md', 'T/a.md', 'T/c.md'])
+    expect(renamedProperty(custom, 'priority', 'rank').valueOrder).toEqual({ rank: ['10', '2'] })
     expect(day(orderedDay(newPlanner('T'), '2026-11-06', ['T/c.md', 'T/a.md'], '2026-11-06', []))).toEqual(['T/c.md', 'T/a.md', 'T/b.md']) // unplaced by time
   })
 

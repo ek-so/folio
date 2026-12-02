@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
-import { plannerPath, parsePlanner, serializePlanner, readPlace, placeText, keyDay, droppedDate, doneNext, asCard, orderedDay, restoredDay, renamedProperty, removedProperty, DATE, REPEAT, ORDER, VIEWS } from './planner.js'
+import { plannerPath, parsePlanner, serializePlanner, readPlace, placeText, keyDay, droppedDate, doneNext, asCard, orderedDay, restoredDay, renamedProperty, removedProperty, DATE, REPEAT, ORDER, FIXED, VIEWS } from './planner.js'
 import { storage } from '@/lib/storage.js'
 import { ONE_TIME } from './recurrence.js'
 import { formatDate } from '@/lib/dates.js'
+import { inOrder, orderedValues, renamedValue } from '@/lib/propertySort.js'
 import { properties } from '@/lib/frontmatter.js'
 import { markedDone } from '@/lib/archive.js'
 import { editNotes } from '@/lib/folderNotes.js'
@@ -38,6 +39,10 @@ export function usePlanner(id, services) {
     planner,
     missing: !!planner && planner.folder !== '' && !folders.includes(planner.folder),
     ...notes,
+    valuesOf: key => inOrder(notes.valuesOf(key), planner.valueOrder?.[key]),
+    reorderValues: (key, values) => change(now => orderedValues(now, key, values)),
+    editValue: (key, from, to, color) => notes.editValue(key, from, to, color, from === to ? undefined : write(renamedValue(planner, key, from, to))),
+    removeValue: (key, value) => notes.removeValue(key, value, write(renamedValue(planner, key, value, null))),
     cards,
     // A new card on the day `key`: its description (empty), date (that day) and repeat (one-time), then the planner's properties, empty; the planner stays open
     // A new card on the day `key`; `pickDate`: the sheet also asks for its date, starting on that day
@@ -77,7 +82,7 @@ export function usePlanner(id, services) {
     // The properties cards show besides the date; a newly chosen one is added, empty, to the notes that lack it
     setProperties: keys => notes.showProperties(keys, planner.properties, write({ ...planner, properties: keys })),
     // The property `from` renamed `to` in every note of the folder (and in its settings, its sort too); refused when a note already has `to`
-    renameProperty: (from, to) => notes.renameProperty(from, to,
+    renameProperty: (from, to) => FIXED.includes(from) || FIXED.includes(to) ? 'The planner requires its date and repeat properties.' : notes.renameProperty(from, to,
       write(renamedProperty(planner, from, to))),
     // The property `key`, with its value, out of every note of the folder (confirmed first); sorted by it, back to time
     removeProperty: key => notes.removeProperty(key, write(removedProperty(planner, key))),

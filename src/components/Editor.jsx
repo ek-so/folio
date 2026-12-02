@@ -13,8 +13,8 @@ import MarkdownEditor from './MarkdownEditor.jsx'
 import { useNote } from '../hooks/useNote.js'
 import { useUndo } from '../hooks/useUndo.js'
 import { displayName } from '../lib/files.js'
-import { frontMatter, withValue, valueActions } from '../lib/frontmatter.js'
-import { inOrder } from '../lib/propertySort.js'
+import { frontMatter, withValue } from '../lib/frontmatter.js'
+import { notePropertyActions } from '../lib/noteProperties.js'
 import PropertyBadges from './PropertyBadges.jsx'
 import { EmptyMessage } from './EmptyState.jsx'
 
@@ -36,7 +36,7 @@ const LOAD_ERRORS = {
   failed: "Couldn't open this note: GitHub didn't send it. Try again later.",
 }
 
-export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes, onEditNotes, tagColors, edited, onEdit, onNavigate, onOpenFile, columns, valueScope, backlinks, locked, onToggleLock, editAt, onEditAtDone }) {
+export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes, onEditNotes, tagColors, edited, onEdit, onNavigate, onOpenFile, columns, valueScope, backlinks, locked, isLocked, onToggleLock, editAt, onEditAtDone }) {
   const { content, change, loading, loadError, beginEdit, endEdit } = useNote(entry, edited, onEdit, valueScope?.required, valueScope?.order)
   // A property's change made on the text as it is after the one just before it, so two in one tap (a date and its
   // reminder) both stay
@@ -75,19 +75,14 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
     setMode('preview')
   }
 
-  // The notes right next to this one, or all of `valueScope`'s ({ name, includes(path) }: a board it's a card of),
-  // this one as it is now: what they have as a property is what the badges offer
-  const dir = path.slice(0, path.lastIndexOf('/') + 1)
-  const inScope = valueScope?.includes ?? (p => p.startsWith(dir) && !p.slice(dir.length).includes('/'))
-  const nearby = Object.keys(notes).filter(inScope)
-  const nearbyTexts = nearby.map(p => p === path ? content : notes[p])
-  // Their values' actions (lib/frontmatter.js `valueActions`): this note as an edit (its text may have typing
-  // not saved yet), the others and the color through the app in one step
-  const values = valueActions(nearbyTexts, (edit, first) => {
-    const edited = edit(content)
-    if (edited !== content) change(edited)
-    onEditNotes(nearby.filter(p => p !== path), edit, first)
-  }, tagColors.set)
+  const propertyActions = valueScope && !loading && !loadError && notePropertyActions({
+    notes, path, text: content, scope: valueScope, tagColors, locked, isLocked,
+    edit: (paths, transform, first) => {
+      const next = transform(latest.current)
+      if (next !== latest.current) { latest.current = next; change(next) }
+      onEditNotes(paths.filter(p => p !== path), transform, first)
+    },
+  })
 
   // Locked while editing (from ⋯): back to the preview, its typing saved
   useEffect(() => { if (locked && mode === 'edit') finishEditing() }, [locked])
@@ -154,7 +149,7 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
           onDoubleTap={locked ? (_, at) => setLockedTap(at) : startEditing} onChange={changeUnlocked} onOpenFile={onOpenFile} onNavigate={onNavigate}
           footer={<Backlinks links={backlinks} onOpen={onOpenFile} />}
         >
-          <PropertyBadges props={ordered(frontMatter(content)?.props ?? [], valueScope?.order)} withReminders path={path} files={files} title="Properties" onChange={locked ? undefined : setProperty} options={key => inOrder(values.options(key), valueScope?.valueOrder?.[key])} onRemoveValue={locked ? undefined : values.removeValue} valueCount={values.count} scopeName={valueScope?.name ?? "this folder"} onReorderValues={locked ? undefined : valueScope?.reorderValues} chosen={tagColors.colors} onEditValue={tagColors.canEdit && !locked ? values.editValue : undefined} badges={valueScope?.badges} hiddenValues={valueScope?.hidden} className="px-space pt-space" />
+          <PropertyBadges props={ordered(frontMatter(content)?.props ?? [], valueScope?.order)} withReminders path={path} files={files} title="Properties" onChange={locked ? undefined : setProperty} {...propertyActions} className="px-space pt-space" />
         </MarkdownPreview>
       )}
       <Popover open={Boolean(lockedTap && locked)} onOpenChange={open => { if (!open) setLockedTap(null) }}>

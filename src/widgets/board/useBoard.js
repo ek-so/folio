@@ -1,4 +1,4 @@
-import { boardPath, parseBoard, serializeBoard, boardColumns, placeCard, moveColumn, columnNameError, addedColumn, renamedColumn, removedColumn, groupedBy, renamedSort, removedSort, restoredSort, orderedValues, renamedValue, renamedValueOrder, LOOSE } from './board.js'
+import { boardPath, parseBoard, serializeBoard, boardColumns, placeCard, moveColumn, columnNameError, addedColumn, changedBoardValue, groupedBy, renamedBoardProperty, removedSort, restoredSort, orderedBoardValues, renamedValueOrder, LOOSE } from './board.js'
 import { fileItem, withNoteKeys } from '@/lib/folderNotes.js'
 import { useFolderNotes } from '@/hooks/useFolderNotes.js'
 import { editNote } from '@/lib/changes.js'
@@ -48,25 +48,27 @@ export function useBoard(id, services) {
     placeCard: (path, column, index) => placeCardVia(services, id, board, data, path, column, index),
     // How a column's cards are ordered: 'manual', or a property's "property:<key>" (the saved order is kept for when manual is picked again)
     setSort: sort => save({ ...board, sort }),
-    moveColumn: (name, index) => save(moveColumn(board, data, name, index)),
+    moveColumn: (name, index) => {
+      const next = moveColumn(board, data, name, index)
+      save(orderedBoardValues(next, board.group, next.columns))
+    },
     // The properties cards show; a newly chosen one is added, empty, to the board's notes that lack it
     setProperties: keys => notes.showProperties(keys, board.properties, write({ ...board, properties: keys })),
-    // The columns shown (`shown`: names); the others are hidden (still listed in the Columns sheet)
-    showColumns: shown => save({ ...board, hidden: data.columns.map(c => c.name).filter(n => !shown.includes(n)) }),
+    // Toggle visibility without removing the column or changing its notes.
+    toggleColumn: name => save({ ...board, hidden: board.hidden.includes(name) ? board.hidden.filter(n => n !== name) : [...board.hidden, name] }),
     // What its notes do (hooks/useFolderNotes.js): property keys and values, a card's title, description and removal
     ...notes,
     // The values of the property `key` to choose from, in the board's order (the ones it hasn't placed after, by name)
     valuesOf: key => inOrder(notes.valuesOf(key), board.valueOrder[key]),
     // The values of `key` in this order: the board's cards sort by it, and the lists show it
-    reorderValues: (key, values) => save(orderedValues(board, key, values)),
+    reorderValues: (key, values) => save(orderedBoardValues(board, key, values)),
     editValue(key, from, to, color) {
-      if (from !== to) save(renamedValue(board, key, from, to))
-      notes.editValue(key, from, to, color)
+      const error = key === board.group ? columnNameError(data, to, from) : null
+      if (error) return error
+      const next = from === to ? board : changedBoardValue(board, data, key, from, to)
+      return notes.editValue(key, from, to, color, next !== board ? write(next) : undefined)
     },
-    removeValue(key, value) {
-      save(renamedValue(board, key, value, null))
-      notes.removeValue(key, value)
-    },
+    removeValue: (key, value) => notes.removeValue(key, value, write(changedBoardValue(board, data, key, value, null))),
     // The keys its notes have, besides the description and the grouping one
     propertyKeys: () => notes.propertyKeys().filter(k => k !== board.group),
     keyError: key => key === board.group ? `The columns are grouped by “${key}”.` : notes.keyError(key),
@@ -79,9 +81,8 @@ export function useBoard(id, services) {
     // The property `from` renamed `to` in every note of the board (and on its cards, and in its settings)
     // (its columns, if it was ever grouped by, follow)
     renameProperty(from, to) {
-      if (to === board.group) return `The columns are grouped by “${to}”.`
-      const { [from]: layout, ...groups } = board.groups
-      return notes.renameProperty(from, to, write(renamedSort(renamedValueOrder({ ...board, properties: board.properties.map(k => k === from ? to : k), groups: layout ? { ...groups, [to]: layout } : groups }, from, to), from, to)))
+      if (from !== board.group && to === board.group) return `The columns are grouped by “${to}”.`
+      return notes.renameProperty(from, to, write(renamedBoardProperty(board, from, to)))
     },
     // The property `key`, with its value, out of every note of the board (confirmed first), and its columns
     removeProperty(key) {
@@ -98,19 +99,11 @@ export function useBoard(id, services) {
     newCard: column => services.newNote(board.folder, {
       keys: [board.group, DESCRIPTION, ...board.properties], values: column === LOOSE ? {} : { [board.group]: column }, stay: true,
     }),
-    // The column's name and the grouping property of every card in it (an error message, or null)
-    renameColumn(column, name) {
-      if (name === column.name) return null
-      const error = columnNameError(data, name, column.name)
-      if (error) return error
-      update(ch => withStatus(services, board, column.cards.map(c => c.path), name)(write(renamedColumn(board, data, column.name, name))(ch)))
-      return null
-    },
     // With its cards' files, or after emptying their grouping property (No status)
     deleteColumn(column, keepCards) {
-      if (keepCards) update(ch => withStatus(services, board, column.cards.map(c => c.path), LOOSE)(write(removedColumn(board, column.name))(ch)))
+      if (keepCards) update(ch => withStatus(services, board, column.cards.map(c => c.path), LOOSE)(write(changedBoardValue(board, data, board.group, column.name, null))(ch)))
       else {
-        save(removedColumn(board, column.name))
+        save(changedBoardValue(board, data, board.group, column.name, null))
         services.removeAll(column.cards.map(c => fileItem(c.path)))
       }
     },

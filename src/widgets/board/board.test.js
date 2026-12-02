@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseBoard, serializeBoard, newBoard, boardColumns, movedBoard, placeCard, moveColumn, cardStatus, groupedBy, looseName, cardProperties, orderedValues, renamedValue, renamedValueOrder, columnNameError, addedColumn, renamedColumn, removedColumn, renamedSort, removedSort, restoredSort, LOOSE } from './board.js'
+import { parseBoard, serializeBoard, newBoard, boardColumns, movedBoard, placeCard, moveColumn, cardStatus, groupedBy, looseName, cardProperties, orderedValues, renamedValue, renamedValueOrder, renamedBoardProperty, orderedBoardValues, columnNameError, addedColumn, renamedColumn, removedColumn, renamedSort, removedSort, restoredSort, LOOSE } from './board.js'
 
 const note = status => `---\nstatus: ${status}\n---\n# N\n`
 const files = ['T/b.md', 'T/a.md', 'T/old.md', 'T/loose.md', 'T/pic.png', 'T/sub/deep.md', 'T/.gitkeep', 'T/_index.md', 'T/_assets/x.md', 'T/sub/.x.md', 'Other/x.md']
@@ -141,6 +141,15 @@ describe('value order', () => {
     const notes = { 'f/a.md': note('low'), 'f/b.md': note('zzz'), 'f/c.md': note('high'), 'f/d.md': note(''), 'f/e.md': note('medium') }
     expect(names(boardColumns(board, Object.keys(notes), notes))).toEqual(['c.md', 'e.md', 'a.md', 'b.md', 'd.md'])
   })
+  it('keeps the active grouping layout and custom order when its property is renamed', () => {
+    const grouped = orderedBoardValues({ ...newBoard('f'), hidden: ['Done'], cards: { Todo: ['a.md'] } }, 'status', ['Done', 'Todo'])
+    const renamed = parseBoard(serializeBoard(renamedBoardProperty(grouped, 'status', 'stage')))
+    expect(renamed).toMatchObject({
+      group: 'stage', columns: ['Done', 'Todo'], hidden: ['Done'], cards: { Todo: ['a.md'] },
+      valueOrder: { stage: ['Done', 'Todo'] },
+    })
+  })
+
   it('is saved and read back, and left out when empty', () => {
     expect(parseBoard(serializeBoard(board)).valueOrder).toEqual({ priority: ['high', 'medium', 'low'] })
     expect(serializeBoard(orderedValues(board, 'priority', []))).not.toContain('valueOrder')

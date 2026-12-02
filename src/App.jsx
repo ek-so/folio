@@ -1,3 +1,4 @@
+import { folderPropertyScope } from './lib/propertySort.js'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import Later from './components/Later.jsx'
 import Auth from './components/Auth.jsx'
@@ -393,6 +394,7 @@ export default function App() {
     repoName: auth.repo?.split('/')[1] ?? '',
     config,
     tagColors,
+    scopeFor,
     update: fn => update(guarded(fn)), // a widget never edits a locked note
     // Where widget `id` is (its kind's own text, such as a planner's view and day), kept in the page's address: each
     // change a step Back and Forward go through
@@ -430,17 +432,19 @@ export default function App() {
   // its folder (Editor); with what every widget it's a card of requires of it: the properties that come back when they're
   // taken out (`required`), can't be edited in the markdown (`locked`) and shows its own way (`badges`), and the order of
   // its properties (`order`: the first widget's that has one)
-  const scopes = selectedFile ? widgets.map(w => widgetType(w.type)?.valueScope?.(w.id, selectedFile, widgetServices)).filter(Boolean) : []
-  const valueScope = scopes.length ? {
-    ...scopes[0],
-    required: [...new Set(scopes.flatMap(s => s.required ?? []))],
-    locked: [...new Set(scopes.flatMap(s => s.locked ?? []))],
-    order: scopes.find(s => s.order)?.order ?? [],
-    badges: Object.assign({}, ...scopes.map(s => s.badges)),
-    hidden: Object.assign({}, ...scopes.map(s => s.hidden)),
-    valueOrder: scopes.find(s => s.valueOrder)?.valueOrder,
-    reorderValues: scopes.find(s => s.reorderValues)?.reorderValues,
-  } : undefined
+  function scopeFor(path) {
+    const scopes = widgets.map(w => widgetType(w.type)?.valueScope?.(w.id, path, widgetServices)).filter(Boolean)
+    if (!scopes.length) return folderPropertyScope(path, config, update)
+    return {
+      ...scopes[0],
+      required: [...new Set(scopes.flatMap(s => s.required ?? []))],
+      locked: [...new Set(scopes.flatMap(s => s.locked ?? []))],
+      order: scopes.find(s => s.order)?.order ?? [],
+      badges: Object.assign({}, ...scopes.map(s => s.badges)),
+      hidden: Object.assign({}, ...scopes.map(s => s.hidden)),
+    }
+  }
+  const valueScope = selectedFile ? scopeFor(selectedFile) : undefined
   const fileMoves = selectedFile && views.find(v => v.id === page)?.widgets
     ?.map(w => widgetType(w.type)?.fileMoves?.(w.id, selectedFile, widgetServices)).find(Boolean)
 
@@ -856,6 +860,7 @@ export default function App() {
               onOpenFile={setSelectedFile}
               columns={fileMoves}
               valueScope={valueScope}
+              isLocked={widgetServices.locked}
               backlinks={links.index.backlinks[selectedFile]}
               locked={locks.isLocked(selectedFile)}
               editAt={editAt?.path === selectedFile ? editAt : null}

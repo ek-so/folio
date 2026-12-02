@@ -1,7 +1,7 @@
 import { Kanban, Columns } from '@phosphor-icons/react'
 import { displayName } from '@/lib/files.js'
 import { later } from '@/lib/later.js'
-import { boardPath, boardTitle, parseBoard, serializeBoard, movedBoard, boardColumns, isCard, orderedValues, looseName, LOOSE } from './board.js'
+import { boardPath, boardTitle, parseBoard, serializeBoard, movedBoard, boardColumns, isCard, orderedBoardValues, renamedBoardProperty, changedBoardValue, columnNameError, looseName, LOOSE } from './board.js'
 import { placeCardVia } from './useBoard.js'
 
 // The board widget (Kanban): see board.js. Its settings are .folio/boards/<id>.json.
@@ -59,10 +59,19 @@ export default {
     const file = services.config.read(boardPath(id))
     const board = file.ready && file.text !== undefined ? parseBoard(file.text) : null
     const inBoard = p => isCard(board, p)
-    return board && inBoard(path) ? {
+    if (!board || !inBoard(path)) return null
+    const data = boardColumns(board, services.files, services.notes)
+    const write = next => services.config.write(boardPath(id), serializeBoard(next))
+    return {
       name: 'this board', includes: inBoard, required: [board.group], hidden: { [board.group]: board.hidden },
-      valueOrder: board.valueOrder, reorderValues: (key, values) => services.update(services.config.write(boardPath(id), serializeBoard(orderedValues(board, key, values)))),
-    } : null
+      valueOrder: { ...board.valueOrder, [board.group]: data.columns.map(c => c.name) },
+      availableValues: { [board.group]: data.columns.map(c => c.name) },
+      reorderValues: (key, values) => services.update(write(orderedBoardValues(board, key, values))),
+      renameSettings: (from, to) => write(renamedBoardProperty(board, from, to)),
+      valueSettings: (key, from, to) => write(changedBoardValue(board, data, key, from, to)),
+      renameError: (from, to) => from !== board.group && to === board.group ? `The columns are grouped by “${to}”.` : null,
+      valueError: (key, from, to) => key === board.group ? columnNameError(data, to, from) : null,
+    }
   },
   removed: (ch, id, { config }) => config.erase(boardPath(id))(ch),
 }

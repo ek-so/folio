@@ -4,13 +4,14 @@ import { EmptyMessage, EMPTY } from './EmptyState.jsx'
 import { cn, own } from '@/lib/utils'
 import { reminderKey, isReminderOf, parseReminder, reminderText } from '@/lib/reminders.js'
 import { PLACEHOLDER } from './ui/placeholder.jsx'
+import { Button } from './ui/button.jsx'
 import { Badge } from './ui/badge.jsx'
 import { Input } from './ui/input.jsx'
 import { ListRow } from './ui/list-row.jsx'
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover.jsx'
 import ConfirmModal from './ConfirmModal.jsx'
 import { Separator } from './ui/separator.jsx'
-import ValuesModal from './ValuesModal.jsx'
+import PropertyEditor from './PropertyEditor.jsx'
 import { useSingleOpen } from '../hooks/useSingleOpen.jsx'
 import { valueList, valueColors, DESCRIPTION } from '../lib/frontmatter.js'
 import InlineMarkdown from './InlineMarkdown.jsx'
@@ -38,10 +39,10 @@ const toneOf = color => color === undefined ? undefined : `var(--tag-${color})`
 // (`options(key)`: the values to choose from) and an empty property shows its
 // name as a badge to fill; without it they're plain and empty ones aren't shown.
 // With `onRemoveValue(key, value)` and `onEditValue(key, from, to, color)` the popover has a
-// menu point Edit values under the popover's list that opens a dialog (`ValuesModal`) with every value
+// menu point Edit property under the popover's list that opens a dialog (`PropertyEditor`) with every value
 // of the property: to add one, edit one (name and color, for that value everywhere in the same
 // scope) or remove it (a 🗑 that asks first, then empties that value everywhere it's used);
-// `onReorderValues(key, values)`: the dialog's rows can be dragged into order (a board's sort by the property follows);
+// `onReorderValues(key, values)`: the dialog's rows can be dragged into order (a widget's sort by the property follows);
 // `valueCount(key, value)`: in how many notes; `scopeName`: where, "this folder";
 // `chosen` ({ key: { value: color } }, lib/tagColors.js) are the colors picked so far.
 // `dateKeys`: properties that are always dates (a planner's date), a calendar even while none has a value yet, reading "No date" while empty or not a day;
@@ -49,9 +50,10 @@ const toneOf = color => color === undefined ? undefined : `var(--tag-${color})`
 // `badges` ({ key: Component }): properties a widget shows its own way (a planner's type: widgets/planner/RecurrenceField.jsx),
 // one badge for the property, given `prop`, all `props` and `onChange`. `unit`: what has the values in the dialogs' words
 // ('note'; a table's cell: 'row'). `afterDescription`: an element (with its key) shown under the description, or first without one.
-export default function PropertyBadges({ props, all = props, withReminders, path, files, clamp, title, className, onChange, options, onRemoveValue, valueCount, scopeName, onEditValue, onReorderValues, chosen, dateKeys, badges, overdue, hiddenValues, afterDescription, unit = 'note' }) {
+export default function PropertyBadges({ props, all = props, withReminders, path, files, clamp, title, className, onChange, options, onRemoveValue, valueCount, scopeName, onEditValue, onReorderValues, onRenameProperty, canColor, fixedKeys = [], chosen, dateKeys, badges, overdue, hiddenValues, afterDescription, unit = 'note' }) {
   const [removing, setRemoving] = useState(null) // { key, value } being confirmed
   const [managing, setManaging] = useState(null) // the key whose values are in the dialog
+  const canManage = key => !fixedKeys.includes(key) && (onEditValue || onRemoveValue || onRenameProperty || onReorderValues)
   const parts = [] // [{ text }] or [{ badges: [{ id, prop, label }] }], in order
   for (const prop of props) {
     if (isReminderOf(all, prop.key)) continue // a date's reminder: shown on its date (a bell), set in its date picker
@@ -73,9 +75,12 @@ export default function PropertyBadges({ props, all = props, withReminders, path
         {part.badges.map(({ id, prop, label }) => badges?.[prop.key]
           ? <Custom key={id} as={badges[prop.key]} prop={prop} props={props} onChange={onChange} />
           : isDateProp(prop, options, dateKeys)
-          ? <DateValue key={id} prop={prop} path={path} reminder={all.find(p => p.key === reminderKey(prop.key))?.value} withReminder={withReminders} onChange={onChange} emptyLabel={dateKeys?.includes(prop.key) ? 'No date' : prop.key} late={overdue && dateKeys?.includes(prop.key)} />
+          ? <div key={id} className="flex items-center gap-space-xs">
+              <DateValue prop={prop} path={path} reminder={all.find(p => p.key === reminderKey(prop.key))?.value} withReminder={withReminders} onChange={onChange} emptyLabel={dateKeys?.includes(prop.key) ? 'No date' : prop.key} late={overdue && dateKeys?.includes(prop.key)} />
+              {onChange && canManage(prop.key) && <Button {...own} variant="ghost-quiet" size="icon-md" aria-label={`Edit property ${prop.key}`} tooltip="Edit property" onClick={() => setManaging(prop.key)}><PencilSimple /></Button>}
+            </div>
           : onChange
-          ? <EditableBadge key={id} prop={prop} label={label} color={colors[prop.key].get(label)} options={options} hidden={hiddenValues?.[prop.key]} onChange={onChange} onManage={(onEditValue || onRemoveValue) && (() => setManaging(prop.key))} />
+          ? <EditableBadge key={id} prop={prop} label={label} color={colors[prop.key].get(label)} options={options} hidden={hiddenValues?.[prop.key]} onChange={onChange} onManage={canManage(prop.key) && (() => setManaging(prop.key))} />
           : (
             <Badge key={id} tone={toneOf(colors[prop.key].get(label))}><span className="truncate">{label}</span></Badge>
           ))}
@@ -92,9 +97,15 @@ export default function PropertyBadges({ props, all = props, withReminders, path
   )
   const managed = managing && props.find(p => p.key === managing)
   const manage = managed && (
-    <ValuesModal
+    <PropertyEditor
       name={managing}
-      values={[...new Set([...(options?.(managing) ?? []), ...valueList(managed.value)])]}
+      canColor={canColor}
+      onRename={onRenameProperty && (next => {
+        const error = onRenameProperty(managing, next)
+        if (!error) setManaging(next)
+        return error
+      })}
+      values={[...new Set([...(options?.(managing) ?? []), ...valueList(managed.value), ...(hiddenValues?.[managing] ?? [])])]}
       colors={colors[managing]}
       count={value => valueCount(managing, value)}
       scopeName={scopeName}
@@ -194,7 +205,7 @@ function EditableBadge({ prop, label, color, options, hidden, onChange, onManage
 // The values to choose from (what other notes nearby have, plus what this one
 // has), a field to type a new one. A property with a list of values toggles them
 // and stays open; one with a single value takes the chosen one (choosing it
-// again empties it) and closes. The field shows from 10 values (or with none, or without Edit values, which
+// again empties it) and closes. The field shows from 10 values (or with none, or without Edit property, which
 // adds too); under that the list is short enough to scan.
 const FIND_FROM = 10
 function ValueChooser({ prop, options, hidden = [], onChange, onManage, close }) {
@@ -240,7 +251,7 @@ function ValueChooser({ prop, options, hidden = [], onChange, onManage, close })
       </div>
       {onManage && <>
         <Separator className="-mx-space-sm my-space-xs data-[orientation=horizontal]:w-auto" />
-        <ListRow title="Edit values" icon={<PencilSimple />} onClick={onManage} />
+        <ListRow title="Edit property" icon={<PencilSimple />} onClick={onManage} />
       </>}
     </div>
   )
