@@ -1,22 +1,21 @@
 import { useState, useMemo } from 'react'
 import { toast } from 'sonner'
-import { Trash, PencilSimple, Tag, Columns, Check, CaretDown, Rows, FolderOpen, SortAscending } from '@phosphor-icons/react'
+import { Trash, PencilSimple, Tag, Check, FolderOpen, SortAscending } from '@phosphor-icons/react'
 import { DndContext, DragOverlay, closestCenter, closestCorners, pointerWithin } from '@dnd-kit/core'
 import { useDragSensors } from '@/hooks/useDragSensors.js'
 import { SortableContext, useSortable, arrayMove, horizontalListSortingStrategy, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { cn } from '@/lib/utils.js'
-import { Button } from '@/components/ui/button.jsx'
 import { Tray, TrayTitle, TrayFooter } from '@/components/ui/tray.jsx'
 import { shownCards, hiddenCards } from '@/lib/trayCards.js'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu.jsx'
+import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu.jsx'
 import RenameModal from '@/components/RenameModal.jsx'
 import ConfirmModal from '@/components/ConfirmModal.jsx'
-import CheckListModal from '@/components/CheckListModal.jsx'
 import PropertiesDialog from '@/components/PropertiesDialog.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import CardMenu, { cardActions } from '@/components/CardMenu.jsx'
 import NoteCard, { NO_CALLOUT, ownListeners, cardClick } from '@/components/NoteCard.jsx'
+import GroupByMenu from './GroupByMenu.jsx'
 import { LOOSE, MANUAL, looseName, cardProperties } from './board.js'
 import { PROPERTY_SORT, sortKey } from '@/lib/propertySort.js'
 import { KEEP_DAYS } from '@/lib/archive.js'
@@ -58,12 +57,12 @@ export default function Board({ id, services, onRemove }) {
   const [renaming, setRenaming] = useState(null) // the column whose Rename / Remove sheet is open
   const [deleting, setDeleting] = useState(null) // the column whose Remove is being confirmed
   const [expanded, setExpanded] = useState(() => new Set()) // keys of the columns showing all their cards
-  const [choosing, setChoosing] = useState(null) // the open checklist: 'columns' | 'properties'
+  const [choosing, setChoosing] = useState(null) // the open sheet: 'properties'
   const off = !canEdit || !board || data?.missing
 
   const menu = <>
-    <DropdownMenuItem disabled={off} onSelect={() => setChoosing('columns')}><Columns /> Columns</DropdownMenuItem>
     <DropdownMenuItem disabled={off} onSelect={() => setChoosing('properties')}><Tag /> Properties</DropdownMenuItem>
+    {board && !data?.missing && <GroupByMenu board={board} data={data} act={act} disabled={off} onDelete={name => setDeleting(data.columns.find(c => c.name === name))} />}
     {/* How a column's cards are ordered: as dragged, or by a property (one of the notes' keys); the current one ticked. The grouping one is listed, disabled: a column's cards all share its value */}
     {board && !data?.missing && (
       <DropdownMenuSub>
@@ -131,7 +130,6 @@ export default function Board({ id, services, onRemove }) {
         {...cardActions(path, notes[path], act, services)}
         columns={services.locked(path) ? undefined : moveTargets} column={columnOf(path) ?? moveTargets.find(c => c.cards.some(card => card.path === path))?.key}
         onMove={key => moveToColumn(path, key)}
-        onEditColumns={() => setChoosing('columns')}
       />
     )
     const byPath = Object.fromEntries(columns.flatMap(c => c.cards.map(card => [card.path, card])))
@@ -197,21 +195,6 @@ export default function Board({ id, services, onRemove }) {
           onClose={() => setRenaming(null)}
         />
       )}
-      {choosing === 'columns' && board && (
-        <CheckListModal
-          title="Columns"
-          description={`Tick the columns to show. Each one is a ${board.group} its cards have.`}
-          header={<GroupBy group={board.group} keys={act.groupKeys()} onSelect={act.groupBy} />}
-          items={data.columns.map(c => c.name)}
-          onDelete={name => { setChoosing(null); setDeleting(data.columns.find(c => c.name === name)) }}
-          addLabel="New column"
-          onAdd={act.addColumn}
-          selected={data.columns.map(c => c.name).filter(n => !board.hidden.includes(n))}
-          onChange={act.showColumns}
-          empty={{ emoji: EMPTY.list, text: `No columns yet: each ${board.group} its notes have becomes a column.` }}
-          onClose={() => setChoosing(null)}
-        />
-      )}
       {board && (
         <PropertiesDialog
           open={choosing === 'properties'} noun="board" shown={board.properties} locked={[board.group]} act={act}
@@ -233,29 +216,6 @@ export default function Board({ id, services, onRemove }) {
         />
       )}
   </>
-}
-
-// The Columns sheet's Group by: the property the columns come from; it opens a dropdown under it, as wide, of
-// the notes' properties (a new one is added in Properties first), the current one ticked
-function GroupBy({ group, keys, onSelect }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="w-full justify-start gap-3 font-normal">
-          <Rows /> Group by
-          <span className="ml-auto truncate text-muted-foreground">{group}</span>
-          <CaretDown className="text-muted-foreground" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="bottom" align="start" className="w-(--radix-dropdown-menu-trigger-width)" onCloseAutoFocus={e => e.preventDefault()}>
-        {keys.map(k => (
-          <DropdownMenuItem key={k} disabled={k === group} onSelect={() => onSelect(k)}>
-            {k === group ? <Check /> : <span className="size-4" />} {k}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
 }
 
 // A column: a drop target for cards; its title moves it (not No status, which stays first).

@@ -17,8 +17,8 @@ import { focusQuietly } from '@/lib/utils.js'
 // row: `onOpen(item)` a folder button (`openLabel` its label), `onRename(item,
 // name)` a pencil that turns the row into a name field (returns an error message,
 // or null), `onDelete(item)` a trash button (confirmed by the caller). `empty`:
-// the text when there's nothing to list. `header`: what sits above the list (a board's Group by).
-export default function CheckListModal({ title, description, header, items, locked = [], lockedDescription, selected, onChange, addLabel, onAdd, onOpen, openLabel, onRename, onDelete, empty, onClose }) {
+// the text when there's nothing to list.
+export default function CheckListModal({ title, description, items, locked = [], lockedDescription, selected, onChange, addLabel, onAdd, onOpen, openLabel, onRename, onDelete, empty, onClose }) {
   const [editing, setEditing] = useState(null) // { item, name, error } while a row is renamed
 
   function saveName(e) {
@@ -35,7 +35,6 @@ export default function CheckListModal({ title, description, header, items, lock
     // Focus goes to the sheet itself, not its first row, so no row opens lit up
     <BottomSheet title={title} description={description} onClose={onClose} onOpenAutoFocus={e => { e.preventDefault(); focusQuietly(e.currentTarget) }}>
       <div className="flex min-h-0 flex-1 flex-col gap-3">
-        {header}
         <ListBox fill>
           {locked.map(item => (
             <li key={item}>

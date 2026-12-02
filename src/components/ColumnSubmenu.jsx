@@ -4,8 +4,8 @@ import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenu
 // The "Move to column" submenu of a card's ⋯ and of an open card's file menu (only
 // when it's opened from a board, `widgets/index.js` `fileMoves`): the board's
 // columns, [{ key, name, hidden }] (a hidden one has an eye-slash), the card's own (`column`) ticked and disabled; choosing
-// another calls `onSelect(key)`. `children`: more rows at the end (the card's menu adds Edit columns…).
-export default function ColumnSubmenu({ columns, column, onSelect, children }) {
+// another calls `onSelect(key)`.
+export default function ColumnSubmenu({ columns, column, onSelect }) {
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger><Columns /> Move to column</DropdownMenuSubTrigger>
@@ -16,7 +16,6 @@ export default function ColumnSubmenu({ columns, column, onSelect, children }) {
             {c.hidden && <EyeSlash className="ml-auto text-muted-foreground" />}
           </DropdownMenuItem>
         ))}
-        {children}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   )

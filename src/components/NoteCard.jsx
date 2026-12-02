@@ -37,11 +37,13 @@ export const cardClick = (path, files, onOpen, onOpenFolder) => e => {
 const NoteCard = forwardRef(function NoteCard({ path, text, dir, properties = [], detail, location, progress = true, always = [], scopeName, files, menu, onChange, options, onRemoveValue, valueCount, chosen, onEditValue, dateKeys, badges, overdue, locked, className, ...props }, ref) {
   const fm = text === undefined ? [] : frontMatter(text)?.props ?? []
   // With `always` (a planner's date and repeat): the description first, then those in that order (shown empty when the
-  // note lacks one), then the rest in the file's order; without, all in the file's order
+  // note lacks one), then the rest in the file's order (then any chosen property the note lacks, empty); without, all in the file's order
   const description = always.length ? fm.filter(p => p.key === DESCRIPTION) : []
   const first = text === undefined ? [] : always.map(key => fm.find(p => p.key === key) ?? { key, value: '' })
   const rest = fm.filter(p => !always.includes(p.key) && !description.includes(p) && (p.key === DESCRIPTION || properties.includes(p.key)))
-  const shown = [...description, ...first, ...rest]
+  // A chosen property the note lacks is shown empty, at the end, like one it has without a value (to fill)
+  const lacking = text === undefined ? [] : properties.filter(key => !always.includes(key) && !fm.some(p => p.key === key)).map(key => ({ key, value: '' }))
+  const shown = [...description, ...first, ...rest, ...lacking]
   const important = progress === true && text !== undefined ? [...importantTexts(text).map(line => ({ line, tone: 'destructive' })), ...taggedTexts(text).map(line => ({ line, tone: 'success' }))] : []
   const tasks = progress && text !== undefined ? taskProgress(text) : null
   return (

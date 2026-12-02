@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Columns, TextAlignLeft, CheckCircle } from '@phosphor-icons/react'
+import { TextAlignLeft, CheckCircle } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
-import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu.jsx'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import ColumnSubmenu from '@/components/ColumnSubmenu.jsx'
 import BottomSheet, { SheetActions } from '@/components/BottomSheet.jsx'
 import { cn, own } from '@/lib/utils.js'
@@ -22,10 +22,9 @@ export const cardActions = (path, text, act, services) => ({
 // A card's ⋯, a board's and a planner's (hidden until the card is hovered with a mouse, always shown on touch): its file's
 // ItemMenu (Open in File manager, the core, Remove) with what only a card offers on top: Mark as done (only with `onDone`, a
 // planner's), Add / Edit description (`description`, its text; only with `onDescription`, a note on this device) and Move
-// to column (only with `columns`, a board's: a submenu of its columns, `column` the card's key, then Edit columns… that
-// opens its Columns dialog; `onMove(key)`). `inRow`: in a list row (a planner's list view), which has its own padding:
+// to column (only with `columns`, a board's: a submenu of its columns, `column` the card's key; `onMove(key)`). `inRow`: in a list row (a planner's list view), which has its own padding:
 // none pulled into the corner. Its dialogs are in a `contents` div so a click in them stays theirs, never the card's.
-export default function CardMenu({ path, description, columns, column, onDone, onDescription, onMove, onEditColumns, inRow }) {
+export default function CardMenu({ path, description, columns, column, onDone, onDescription, onMove, inRow }) {
   const [editing, setEditing] = useState(false) // the description's dialog is open
   return (
     <div className="contents" {...own}>
@@ -34,12 +33,7 @@ export default function CardMenu({ path, description, columns, column, onDone, o
         extra={<>
           {onDone && <DropdownMenuItem onSelect={onDone}><CheckCircle /> Mark as done</DropdownMenuItem>}
           {onDescription && <DropdownMenuItem onSelect={() => setEditing(true)}><TextAlignLeft /> {description ? 'Edit' : 'Add'} description</DropdownMenuItem>}
-          {columns && (
-            <ColumnSubmenu columns={columns} column={column} onSelect={onMove}>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={onEditColumns}><Columns /> Edit columns…</DropdownMenuItem>
-            </ColumnSubmenu>
-          )}
+          {columns && <ColumnSubmenu columns={columns} column={column} onSelect={onMove} />}
         </>}
       />
       {editing && (
