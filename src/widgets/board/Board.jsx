@@ -63,8 +63,23 @@ export default function Board({ id, services, onRemove }) {
 
   const menu = <>
     <DropdownMenuItem disabled={off} onSelect={() => setChoosing('properties')}><Tag /> Properties</DropdownMenuItem>
-    <DropdownMenuItem disabled={off} onSelect={() => setChoosing('group')}><Rows /> Group by</DropdownMenuItem>
-    <DropdownMenuItem disabled={off} onSelect={() => setChoosing('sort')}><SortAscending /> Sort by</DropdownMenuItem>
+    {board && !data?.missing && <>
+      <PropertyPicker
+        title="Group by" icon={Rows} disabled={off} selected={board.group}
+        choices={act.groupKeys().map(key => ({ id: key, label: key, property: key }))}
+        onSelect={act.groupBy} onEdit={setProperty}
+      />
+      <PropertyPicker
+        title="Sort by" icon={SortAscending} disabled={off} selected={board.sort}
+        choices={[
+          { id: MANUAL, label: 'Manual' },
+          ...act.groupKeys().map(key => ({
+            id: PROPERTY_SORT + key, label: key, property: key, disabled: key === board.group,
+          })),
+        ]}
+        onSelect={act.setSort} onEdit={setProperty}
+      />
+    </>}
     <DropdownMenuItem disabled={!board || data?.missing} onSelect={() => services.revealFolder(board.folder)}><FolderOpen /> Show folder</DropdownMenuItem>
   </>
 
@@ -170,22 +185,6 @@ export default function Board({ id, services, onRemove }) {
       onRemove={onRemove} canEdit={canEdit} ready={ready} readable={!!board}
       folder={board && { name: board.folder, missing: data.missing, folders: ['', ...services.folders], sheetTitle: 'Board from folder…', sheetText: 'Its files, in subfolders too, become the cards, in a column per status.', onPick: act.setFolder }}
     >{() => body}</WidgetFrame>
-      {!off && (choosing === 'group' || choosing === 'sort') && !property && (
-        <PropertyPicker
-          title={choosing === 'group' ? 'Group by' : 'Sort by'}
-          selected={choosing === 'group' ? board.group : board.sort}
-          choices={[
-            ...(choosing === 'sort' ? [{ id: MANUAL, label: 'Manual' }] : []),
-            ...act.groupKeys().map(key => ({
-              id: choosing === 'group' ? key : PROPERTY_SORT + key, label: key, property: key,
-              disabled: choosing === 'sort' && key === board.group,
-            })),
-          ]}
-          onSelect={key => { if (choosing === 'group') act.groupBy(key); else act.setSort(key); setChoosing(null) }}
-          onEdit={setProperty}
-          onClose={() => setChoosing(null)}
-        />
-      )}
       {!off && property && (
         <WidgetPropertyEditor
           act={act} name={property} scopeName="this board" colors={services.tagColors.colors} canColor={services.tagColors.canEdit}
@@ -199,8 +198,7 @@ export default function Board({ id, services, onRemove }) {
             onToggle: name => act.toggleColumn(name),
           } : undefined}
           initialValue={columnValue}
-          onBack={choosing && (() => setProperty(null))}
-          onClose={() => { setProperty(null); setChoosing(null); setColumnValue(undefined) }}
+          onClose={() => { setProperty(null); setColumnValue(undefined) }}
         />
       )}
       {board && (

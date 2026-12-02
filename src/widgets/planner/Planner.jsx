@@ -87,7 +87,6 @@ export default function Planner({ id, services, onRemove }) {
   const [grid, setGrid] = useState(null) // the selected day's grid of cards, whose columns are counted
   const columns = useGridColumns(grid)
   const limit = shownLimit(columns) // its cards shown before Show more: whole rows on desktop
-  const [sorting, setSorting] = useState(false)
   const [property, setProperty] = useState(null)
   const [choosing, setChoosing] = useState(false) // the Properties sheet
   const { view, setView: pickView } = act // calendar or list, this device's choice
@@ -175,7 +174,17 @@ export default function Planner({ id, services, onRemove }) {
     <DropdownMenuItem disabled={off} onSelect={() => setChoosing(true)}><Tag /> Properties</DropdownMenuItem>
     {/* How a day's cards are ordered: the calendar's (the list goes by date); the current one ticked */}
     {view === 'calendar' && planner && !missing && (
-      <DropdownMenuItem disabled={off} onSelect={() => setSorting(true)}><SortAscending /> Sort by</DropdownMenuItem>
+      <PropertyPicker
+        title="Sort by" icon={SortAscending} disabled={off} selected={planner.sort}
+        choices={[
+          ...SORTS.map(id => ({ id, label: sortLabel(id) })),
+          ...act.propertyKeys().filter(key => key !== DATE && key !== 'title').map(key => ({
+            id: PROPERTY_SORT + key, label: key, property: key, fixed: FIXED.includes(key),
+          })),
+        ]}
+        onSelect={act.setSort}
+        onEdit={setProperty}
+      />
     )}
     <DropdownMenuItem disabled={!planner || missing} onSelect={() => services.revealFolder(planner.folder)}><FolderOpen /> Show folder</DropdownMenuItem>
   </>
@@ -328,20 +337,6 @@ export default function Planner({ id, services, onRemove }) {
       onRemove={onRemove} canEdit={canEdit} ready={ready} readable={!!planner}
       folder={planner && { name: planner.folder, missing, folders: ['', ...services.folders], sheetTitle: 'Planner from folder…', sheetText: 'Its notes become cards, each on the day of its date.', onPick: act.setFolder }}
     >{() => body}</WidgetFrame>
-      {!off && planner && !missing && sorting && !property && (
-        <PropertyPicker
-          title="Sort by" selected={planner.sort}
-          choices={[
-            ...SORTS.map(id => ({ id, label: sortLabel(id) })),
-            ...act.propertyKeys().filter(key => key !== DATE && key !== 'title').map(key => ({
-              id: PROPERTY_SORT + key, label: key, property: key, fixed: FIXED.includes(key),
-            })),
-          ]}
-          onSelect={sort => { act.setSort(sort); setSorting(false) }}
-          onEdit={setProperty}
-          onClose={() => setSorting(false)}
-        />
-      )}
       {!off && planner && !missing && property && (
         <WidgetPropertyEditor
           act={act} name={property} scopeName="this planner" colors={services.tagColors.colors} canColor={services.tagColors.canEdit}
@@ -350,8 +345,7 @@ export default function Planner({ id, services, onRemove }) {
             if (!error) setProperty(next)
             return error
           }}
-          onBack={() => setProperty(null)}
-          onClose={() => { setProperty(null); setSorting(false) }}
+          onClose={() => setProperty(null)}
         />
       )}
       {planner && (
