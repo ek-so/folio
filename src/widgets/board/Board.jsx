@@ -64,15 +64,15 @@ export default function Board({ id, services, onRemove }) {
   const menu = <>
     <DropdownMenuItem disabled={off} onSelect={() => setChoosing('columns')}><Columns /> Columns</DropdownMenuItem>
     <DropdownMenuItem disabled={off} onSelect={() => setChoosing('properties')}><Tag /> Properties</DropdownMenuItem>
-    {/* How a column's cards are ordered: as dragged, or by a property (one of the notes' keys); the current one ticked */}
+    {/* How a column's cards are ordered: as dragged, or by a property (one of the notes' keys); the current one ticked. The grouping one is listed, disabled: a column's cards all share its value */}
     {board && !data?.missing && (
       <DropdownMenuSub>
         <DropdownMenuSubTrigger disabled={off}><SortAscending /> Sort by</DropdownMenuSubTrigger>
         <DropdownMenuSubContent>
-          {[MANUAL, null, ...act.propertyKeys().map(k => PROPERTY_SORT + k)].map((sort, i) => sort === null
+          {[MANUAL, null, ...act.groupKeys().map(k => PROPERTY_SORT + k)].map((sort, i) => sort === null
             ? <DropdownMenuSeparator key={i} />
             : (
-              <DropdownMenuItem key={sort} onSelect={() => act.setSort(sort)}>
+              <DropdownMenuItem key={sort} disabled={sortKey(sort) === board.group} onSelect={() => act.setSort(sort)}>
                 {board.sort === sort ? <Check /> : <span className="size-4" />} {sort === MANUAL ? 'Manual' : sortKey(sort)}
               </DropdownMenuItem>
             ))}
