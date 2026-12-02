@@ -156,7 +156,7 @@ export default function Board({ id, services, onRemove }) {
                 <SortableContext items={shownCards(items[c.key], expanded.has(c.key), drag?.path).map(cardId)} strategy={verticalListSortingStrategy}>
                   {shownCards(items[c.key], expanded.has(c.key), drag?.path).map(path => {
                     const still = off || services.locked(path) // a locked card: no value changes, no dragging
-                    return <Card key={path} path={path} locked={services.locked(path)} menu={cardMenu(path)} text={notes[path]} board={board} files={files} onOpen={openFile} onOpenFolder={openFolder} onChange={still ? undefined : act.setProperty} options={act.valuesOf} onRemoveValue={still ? undefined : act.removeValue} valueCount={act.valueCount} chosen={services.tagColors.colors} onEditValue={still || !services.tagColors.canEdit ? undefined : act.editValue} />
+                    return <Card key={path} path={path} locked={services.locked(path)} menu={cardMenu(path)} text={notes[path]} board={board} files={files} onOpen={openFile} onOpenFolder={openFolder} onChange={still ? undefined : act.setProperty} options={act.valuesOf} onRemoveValue={still ? undefined : act.removeValue} valueCount={act.valueCount} chosen={services.tagColors.colors} onEditValue={still || !services.tagColors.canEdit ? undefined : act.editValue} onReorderValues={still ? undefined : act.reorderValues} />
                   })}
                 </SortableContext>
               </Column>
@@ -264,7 +264,7 @@ function Column({ column, canEdit, count, more, onShowMore, onNewCard, onRename,
 }
 
 // `locked` (lib/locks.js): it can't be dragged to another column (that changes its status)
-function Card({ menu, path, locked, text, board, files, onOpen, onOpenFolder, onChange, options, onRemoveValue, valueCount, chosen, onEditValue }) {
+function Card({ menu, path, locked, text, board, files, onOpen, onOpenFolder, onChange, options, onRemoveValue, valueCount, chosen, onEditValue, onReorderValues }) {
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: cardId(path),
     data: { type: 'card', path },
@@ -274,7 +274,7 @@ function Card({ menu, path, locked, text, board, files, onOpen, onOpenFolder, on
     <NoteCard
       ref={setNodeRef}
       path={path} locked={locked} text={text} properties={cardProperties(board)} scopeName="this board" files={files} menu={menu}
-      onChange={onChange && ((key, value) => onChange(path, key, value))} options={options} onRemoveValue={onRemoveValue} valueCount={valueCount} chosen={chosen} onEditValue={onEditValue}
+      onChange={onChange && ((key, value) => onChange(path, key, value))} options={options} onRemoveValue={onRemoveValue} valueCount={valueCount} chosen={chosen} onEditValue={onEditValue} onReorderValues={onReorderValues}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(isDragging && 'opacity-40')}
       onClick={cardClick(path, files, onOpen, onOpenFolder)}

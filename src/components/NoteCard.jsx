@@ -34,7 +34,7 @@ export const cardClick = (path, files, onOpen, onOpenFolder) => e => {
 // values, then `location` (a last line, lighter still, after a folder-tree icon: where a pinned note or folder is) (`overdue`: a planner's late card, its title faded and its date red; `locked`: a small lock before its title) and its
 // checklist progress (`progress`: true, whenever it has tasks; 'open', only while some aren't ticked: a Pinned widget's card;
 // false, never), and with `progress` true the note's Important items (`importantTexts`), a line each like the description under it, each after a small red dot. Stretched taller (a grid's row), its last badges sit at the bottom. A div, not a button: the badges in it are buttons
-const NoteCard = forwardRef(function NoteCard({ path, text, dir, properties = [], detail, location, progress = true, always = [], scopeName, files, menu, onChange, options, onRemoveValue, valueCount, chosen, onEditValue, dateKeys, badges, overdue, locked, className, ...props }, ref) {
+const NoteCard = forwardRef(function NoteCard({ path, text, dir, properties = [], detail, location, progress = true, always = [], scopeName, files, menu, onChange, options, onRemoveValue, valueCount, chosen, onEditValue, onReorderValues, dateKeys, badges, overdue, locked, className, ...props }, ref) {
   const fm = text === undefined ? [] : frontMatter(text)?.props ?? []
   // With `always` (a planner's date and repeat): the description first, then those in that order (shown empty when the
   // note lacks one), then the rest in the file's order (then any chosen property the note lacks, empty); without, all in the file's order
@@ -73,7 +73,7 @@ const NoteCard = forwardRef(function NoteCard({ path, text, dir, properties = []
             </div>
           ))}
         </div>
-      )} props={shown} all={fm} withReminders path={path} files={files} clamp className="flex-1 pt-space-xs [&>[data-badges]:last-child]:mt-auto" onChange={onChange} options={options} onRemoveValue={onRemoveValue} valueCount={valueCount} scopeName={scopeName} chosen={chosen} onEditValue={onEditValue} dateKeys={dateKeys} badges={badges} overdue={overdue} />
+      )} props={shown} all={fm} withReminders path={path} files={files} clamp className="flex-1 pt-space-xs [&>[data-badges]:last-child]:mt-auto" onChange={onChange} options={options} onRemoveValue={onRemoveValue} valueCount={valueCount} scopeName={scopeName} chosen={chosen} onEditValue={onEditValue} onReorderValues={onReorderValues} dateKeys={dateKeys} badges={badges} overdue={overdue} />
       {location && <p className={cn('flex items-start gap-space-xs break-words text-sm', PLACEHOLDER)}><TreeView aria-hidden className="size-4 shrink-0 translate-y-0.5" /><span className="min-w-0">{location}</span></p>}
       {tasks && (progress === true || tasks.done < tasks.total) && <TaskProgress {...tasks} />}
     </div>

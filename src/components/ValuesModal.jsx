@@ -1,5 +1,9 @@
 import { useState } from 'react'
-import { Check, PencilSimple, Trash } from '@phosphor-icons/react'
+import { Check, PencilSimple, Trash, DotsSixVertical } from '@phosphor-icons/react'
+import { DndContext, closestCenter } from '@dnd-kit/core'
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { useDragSensors } from '../hooks/useDragSensors.js'
 import { Button } from './ui/button.jsx'
 import { Input } from './ui/input.jsx'
 import { ListRow, ListBox } from './ui/list-row.jsx'
@@ -8,7 +12,7 @@ import BottomSheet, { SheetActions } from './BottomSheet.jsx'
 import ColorPicker from './ColorPicker.jsx'
 import { plural } from '../lib/plural.js'
 import { EmptyMessage, EMPTY } from './EmptyState.jsx'
-import { focusQuietly } from '@/lib/utils.js'
+import { cn, focusQuietly } from '@/lib/utils.js'
 
 // The dialog behind a property popover's Edit values: every value of the property `name`
 // (`values`, each with its color in `colors`, a Map) in one list, a field to add a new one
@@ -17,9 +21,11 @@ import { focusQuietly } from '@/lib/utils.js'
 // value at once (`onEdit(from, to, color)` with the same name). The pencil turns the row into a field for
 // its name (only ✓ and ✕ show on it until you accept or dismiss): Save (✓) renames that value, keeping its color, everywhere in the same scope
 // (`scopeName`; `count(value)`: in how many notes); a name another value has merges them, in that one's color.
+// `onReorder(values)`: the rows drag into order (a board's: it sorts its cards by it), the whole list given in its new order.
 // `replaces`: the value Add replaces on this note (a single-value property), said under the field. Save with
 // nothing changed saves nothing. `unit`: what has the values ('note'; a table's 'row').
-export default function ValuesModal({ name, values, colors, count, scopeName, replaces, onAdd, onEdit, onRemove, onClose, unit = 'note' }) {
+export default function ValuesModal({ name, values, colors, count, scopeName, replaces, onAdd, onEdit, onRemove, onReorder, onClose, unit = 'note' }) {
+  const sensors = useDragSensors()
   const [editing, setEditing] = useState(null) // { value, name } while a row is edited
   const [typed, setTyped] = useState('')
   const query = typed.trim()
@@ -41,6 +47,13 @@ export default function ValuesModal({ name, values, colors, count, scopeName, re
     setEditing(null)
   }
 
+  const onDragEnd = ({ active, over }) => {
+    if (!over || active.id === over.id) return
+    const next = values.filter(v => v !== active.id)
+    next.splice(values.indexOf(over.id), 0, active.id)
+    onReorder(next)
+  }
+
   return (
     // Focus goes to the sheet itself, not the field (the keyboard on a phone)
     <BottomSheet
@@ -60,6 +73,8 @@ export default function ValuesModal({ name, values, colors, count, scopeName, re
           <Button type="submit" variant="success" size="icon" aria-label="Add" tooltip="Add" disabled={!query} className="shrink-0"><Check /></Button>
         </form>
         {replaces && query && query !== replaces && <p className="-mt-space-xs px-space-xs text-xs text-muted-foreground">Adding it replaces “{replaces}” on this {unit}.</p>}
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={values} strategy={verticalListSortingStrategy}>
         <ListBox fill>
           {values.map(v => editing?.value === v ? (
             <li key={v}>
@@ -75,7 +90,7 @@ export default function ValuesModal({ name, values, colors, count, scopeName, re
               </InlineRename>
             </li>
           ) : (
-            <li key={v}>
+            <Row key={v} value={v} sortable={!!onReorder}>
               <ListRow
                 disabled
                 title={v}
@@ -85,12 +100,26 @@ export default function ValuesModal({ name, values, colors, count, scopeName, re
                   {onRemove && <Button variant="ghost-destructive" size="icon-md" aria-label={`Remove ${v}`} tooltip="Remove" onClick={() => onRemove(v)}><Trash /></Button>}
                 </>}
               />
-            </li>
+            </Row>
           ))}
           {!values.length && <EmptyMessage size="sm" emoji={EMPTY.values}>No values yet. Type one to add it.</EmptyMessage>}
         </ListBox>
+        </SortableContext>
+        </DndContext>
         <SheetActions><Button variant="secondary" onClick={onClose}>Done</Button></SheetActions>
       </div>
     </BottomSheet>
+  )
+}
+
+// A value's row: with `sortable` it drags (a grip before it; the whole row, by mouse right away, on touch after holding)
+function Row({ value, sortable, children }) {
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id: value, disabled: !sortable })
+  if (!sortable) return <li>{children}</li>
+  return (
+    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn('flex items-center', isDragging && 'relative z-10 rounded-sm bg-secondary shadow-md')} {...listeners}>
+      <DotsSixVertical className="ml-space-sm size-4 shrink-0 cursor-grab text-foreground/60" />
+      <div className="min-w-0 flex-1 [&_button]:cursor-grab">{children}</div>
+    </li>
   )
 }

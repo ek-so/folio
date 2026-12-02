@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseBoard, serializeBoard, newBoard, boardColumns, movedBoard, placeCard, moveColumn, cardStatus, groupedBy, looseName, cardProperties, columnNameError, addedColumn, renamedColumn, removedColumn, renamedSort, removedSort, restoredSort, LOOSE } from './board.js'
+import { parseBoard, serializeBoard, newBoard, boardColumns, movedBoard, placeCard, moveColumn, cardStatus, groupedBy, looseName, cardProperties, orderedValues, renamedValue, renamedValueOrder, columnNameError, addedColumn, renamedColumn, removedColumn, renamedSort, removedSort, restoredSort, LOOSE } from './board.js'
 
 const note = status => `---\nstatus: ${status}\n---\n# N\n`
 const files = ['T/b.md', 'T/a.md', 'T/old.md', 'T/loose.md', 'T/pic.png', 'T/sub/deep.md', 'T/.gitkeep', 'T/_index.md', 'T/_assets/x.md', 'T/sub/.x.md', 'Other/x.md']
@@ -130,5 +130,25 @@ describe('cardProperties', () => {
     expect(cardProperties(base)).toEqual(['project'])
     expect(cardProperties({ ...base, sort: 'property:project' })).toEqual(['project'])
     expect(cardProperties({ ...base, sort: 'property:status' })).toEqual(['project'])
+  })
+})
+
+describe('value order', () => {
+  const note = priority => `---\npriority: ${priority}\n---\n`
+  const board = orderedValues({ ...newBoard('f'), sort: 'property:priority' }, 'priority', ['high', 'medium', 'low'])
+  const names = data => data.loose.map(c => c.key)
+  it('sorts by the saved order, then the other values by name, empty last', () => {
+    const notes = { 'f/a.md': note('low'), 'f/b.md': note('zzz'), 'f/c.md': note('high'), 'f/d.md': note(''), 'f/e.md': note('medium') }
+    expect(names(boardColumns(board, Object.keys(notes), notes))).toEqual(['c.md', 'e.md', 'a.md', 'b.md', 'd.md'])
+  })
+  it('is saved and read back, and left out when empty', () => {
+    expect(parseBoard(serializeBoard(board)).valueOrder).toEqual({ priority: ['high', 'medium', 'low'] })
+    expect(serializeBoard(orderedValues(board, 'priority', []))).not.toContain('valueOrder')
+  })
+  it('follows a value renamed or removed and a property renamed or removed', () => {
+    expect(renamedValue(board, 'priority', 'medium', 'mid').valueOrder.priority).toEqual(['high', 'mid', 'low'])
+    expect(renamedValue(board, 'priority', 'medium', null).valueOrder.priority).toEqual(['high', 'low'])
+    expect(renamedValueOrder(board, 'priority', 'urgency').valueOrder).toEqual({ urgency: ['high', 'medium', 'low'] })
+    expect(renamedValueOrder(board, 'priority', null).valueOrder).toEqual({})
   })
 })

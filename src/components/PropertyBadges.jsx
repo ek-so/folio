@@ -41,6 +41,7 @@ const toneOf = color => color === undefined ? undefined : `var(--tag-${color})`
 // menu point Edit values under the popover's list that opens a dialog (`ValuesModal`) with every value
 // of the property: to add one, edit one (name and color, for that value everywhere in the same
 // scope) or remove it (a 🗑 that asks first, then empties that value everywhere it's used);
+// `onReorderValues(key, values)`: the dialog's rows can be dragged into order (a board's sort by the property follows);
 // `valueCount(key, value)`: in how many notes; `scopeName`: where, "this folder";
 // `chosen` ({ key: { value: color } }, lib/tagColors.js) are the colors picked so far.
 // `dateKeys`: properties that are always dates (a planner's date), a calendar even while none has a value yet, reading "No date" while empty or not a day;
@@ -48,7 +49,7 @@ const toneOf = color => color === undefined ? undefined : `var(--tag-${color})`
 // `badges` ({ key: Component }): properties a widget shows its own way (a planner's type: widgets/planner/RecurrenceField.jsx),
 // one badge for the property, given `prop`, all `props` and `onChange`. `unit`: what has the values in the dialogs' words
 // ('note'; a table's cell: 'row'). `afterDescription`: an element (with its key) shown under the description, or first without one.
-export default function PropertyBadges({ props, all = props, withReminders, path, files, clamp, title, className, onChange, options, onRemoveValue, valueCount, scopeName, onEditValue, chosen, dateKeys, badges, overdue, hiddenValues, afterDescription, unit = 'note' }) {
+export default function PropertyBadges({ props, all = props, withReminders, path, files, clamp, title, className, onChange, options, onRemoveValue, valueCount, scopeName, onEditValue, onReorderValues, chosen, dateKeys, badges, overdue, hiddenValues, afterDescription, unit = 'note' }) {
   const [removing, setRemoving] = useState(null) // { key, value } being confirmed
   const [managing, setManaging] = useState(null) // the key whose values are in the dialog
   const parts = [] // [{ text }] or [{ badges: [{ id, prop, label }] }], in order
@@ -100,6 +101,7 @@ export default function PropertyBadges({ props, all = props, withReminders, path
       replaces={!Array.isArray(managed.value) && managed.value ? managed.value : null}
       onAdd={value => onChange(managing, addedValue(managed.value, value))}
       onEdit={onEditValue && ((from, to, color) => onEditValue(managing, from, to, color))}
+      onReorder={onReorderValues && (values => onReorderValues(managing, values))}
       onRemove={onRemoveValue && (value => { setManaging(null); setRemoving({ key: managing, value }) })}
       onClose={() => setManaging(null)}
       unit={unit}

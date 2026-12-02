@@ -9,3 +9,12 @@ export const sortValue = value => Array.isArray(value) ? value.join(', ') : type
 
 // Compares two sort values: ones without a value last, numbers as numbers (2 before 10), then by name
 export const byValue = (a, b) => (!a - !b) || a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+
+// The same, with the values in `order` first, in that order (the user's own: high, medium, low); the others after them, as byValue
+export function byOrder(order) {
+  const rank = v => { const i = order.indexOf(v); return i < 0 ? order.length : i }
+  return (a, b) => (!a - !b) || rank(a) - rank(b) || byValue(a, b)
+}
+
+// `values` with the ones in `order` first, in that order, then the rest as they are
+export const inOrder = (values, order = []) => [...order.filter(v => values.includes(v)), ...values.filter(v => !order.includes(v))]

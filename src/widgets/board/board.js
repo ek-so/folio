@@ -1,6 +1,6 @@
 import { isTechnical } from '@/lib/folderNotes.js'
 import { properties, valueList } from '@/lib/frontmatter.js'
-import { PROPERTY_SORT, sortKey, sortValue, byValue } from '@/lib/propertySort.js'
+import { PROPERTY_SORT, sortKey, sortValue, byValue, byOrder } from '@/lib/propertySort.js'
 
 // A board widget (Kanban): the files in a folder, at any depth, are its cards,
 // grouped into columns by one of their properties, `group` (`status` unless
@@ -10,7 +10,7 @@ import { PROPERTY_SORT, sortKey, sortValue, byValue } from '@/lib/propertySort.j
 // is. Each board's settings live in the repo, beside the views:
 // `.folio/boards/<id>.json`,
 //   { "folder", "group": the grouping property, "properties": [keys shown on cards], "sort": how a column's cards are ordered
-//     ("manual", left out, or "property:<key>"),
+//     ("manual", left out, or "property:<key>"), "valueOrder": { property: [its values, in the order the board sorts them] },
 //     "groups": { property: { "columns": [column names, in order], "hidden": [column names not shown],
 //       "cards": { column name: [card keys, in order] } } } }
 // so each property keeps its own columns when another is picked and back. An older file's top-level
@@ -52,19 +52,20 @@ export function parseBoard(text) {
     if (!data.groups) groups[STATUS] = layout(data)
     const own = groups[group] ?? layout(null)
     delete groups[group]
-    return { folder: data.folder, group, properties: strings(data.properties).filter(k => k !== group), sort: isSort(data.sort) ? data.sort : MANUAL, ...own, groups }
+    const valueOrder = Object.fromEntries(Object.entries(data.valueOrder ?? {}).map(([k, v]) => [k, strings(v)]))
+    return { folder: data.folder, group, properties: strings(data.properties).filter(k => k !== group), sort: isSort(data.sort) ? data.sort : MANUAL, valueOrder, ...own, groups }
   } catch {
     return null
   }
 }
 
-export const serializeBoard = ({ folder, group, properties, sort = MANUAL, columns, hidden, cards, groups }) =>
-  JSON.stringify({ folder, group, properties, ...(sort !== MANUAL && { sort }), groups: { ...groups, [group]: { columns, hidden, cards } } }, null, 2) + '\n'
+export const serializeBoard = ({ folder, group, properties, sort = MANUAL, valueOrder = {}, columns, hidden, cards, groups }) =>
+  JSON.stringify({ folder, group, properties, ...(sort !== MANUAL && { sort }), ...(Object.keys(valueOrder).length && { valueOrder }), groups: { ...groups, [group]: { columns, hidden, cards } } }, null, 2) + '\n'
 
 // A board's name: its folder's, or the repo's for the root
 export const boardTitle = (board, repoName) => board.folder.split('/').pop() || repoName
 
-export const newBoard = folder => ({ folder, group: STATUS, properties: [], sort: MANUAL, columns: [], hidden: [], cards: {}, groups: {} })
+export const newBoard = folder => ({ folder, group: STATUS, properties: [], sort: MANUAL, valueOrder: {}, columns: [], hidden: [], cards: {}, groups: {} })
 
 // `board` grouped by the property `key`: its columns are the ones it had for `key` (if it was ever
 // grouped by it), and `key` isn't shown on cards any more; the current group's columns are kept for later
@@ -108,7 +109,8 @@ function arranged(board, notes, items, saved) {
   const key = sortKey(board.sort)
   if (key === null) return first
   const value = ({ path }) => sortValue(properties(notes[path] ?? '')[key])
-  return first.sort((a, b) => byValue(value(a), value(b)))
+  const compare = board.valueOrder?.[key] ? byOrder(board.valueOrder[key]) : byValue
+  return first.sort((a, b) => compare(value(a), value(b)))
 }
 
 // What the board shows, from `files` (paths of the repo's files) and `notes` ({ path: text }):
@@ -203,3 +205,22 @@ export const renamedSort = (board, from, to) => board.sort === PROPERTY_SORT + f
 
 // `board` after its notes' property `key` was removed: no longer sorted by (back to manual)
 export const removedSort = (board, key) => board.sort === PROPERTY_SORT + key ? { ...board, sort: MANUAL } : board
+
+// `board` with the values of `key` ordered as `values` (the Edit values dialog): its sort by `key` follows; an empty list drops the order
+export function orderedValues(board, key, values) {
+  const rest = Object.fromEntries(Object.entries(board.valueOrder ?? {}).filter(([k]) => k !== key))
+  return { ...board, valueOrder: values.length ? { ...rest, [key]: values } : rest }
+}
+
+// `board` after its notes' value `from` of `key` was renamed `to` (in the order, at the same place), or removed (`to` null)
+export function renamedValue(board, key, from, to) {
+  const order = board.valueOrder?.[key]
+  if (!order?.includes(from)) return board
+  return orderedValues(board, key, order.map(v => v === from ? to : v).filter((v, i, all) => v !== null && all.indexOf(v) === i))
+}
+
+// `board` after its notes' property `from` was renamed `to` (`to` null: removed): its value order follows
+export function renamedValueOrder(board, from, to) {
+  const { [from]: order, ...rest } = board.valueOrder ?? {}
+  return order ? { ...board, valueOrder: to === null ? rest : { ...rest, [to]: order } } : board
+}

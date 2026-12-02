@@ -29,7 +29,7 @@
 
 ## Value popover (`ValueChooser`)
 - A field to find or add a value (shown from 10 values, or with none; in between, **Edit values** adds), the values the notes next to it have for that key (the note's folder; on a card, and on the page of a note that is a card of any board, the whole board: `valuesOf`, `valueScope`) with a ✓ on the current ones, on a board's card, the board's hidden columns of its group property are listed too, marked with an eye-slash (`hidden` of `valueScope`); then a separator and **Edit values**.
-- A property with a list toggles values and stays open; a single-value property takes the chosen one (choosing it again empties it) and closes. An empty property shows its name as a badge to fill. Without `onChange` (a card being dragged) badges are plain and empty ones aren't shown.
+- A property with a list toggles values and stays open; a single-value property takes the chosen one (choosing it again empties it) and closes. An empty property shows its name as a badge to fill. A board's Edit values dialog also lets the rows be dragged into order, which sorts its cards (see views-and-boards). Without `onChange` (a card being dragged) badges are plain and empty ones aren't shown.
 - An outside click or Esc closes it.
 
 ## Values dialog (`ValuesModal`, from Edit values)
