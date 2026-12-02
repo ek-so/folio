@@ -37,7 +37,7 @@ const CARD_ROW = 'flex items-start gap-space-xs'
 // values, then `location` (a last line, lighter still, after a folder-tree icon: where a pinned note or folder is) (`overdue`: a planner's late card, its title faded and its date red; `locked`: a small lock before its title) and its
 // checklist progress (`progress`: true, whenever it has tasks; 'open', only while some aren't ticked: a Pinned widget's card;
 // false, never), and with `progress` true the note's Important items (`importantTexts`), a line each like the description under it, each after a small red dot. Stretched taller (a grid's row), its last badges sit at the bottom. A div, not a button: the badges in it are buttons
-const NoteCard = forwardRef(function NoteCard({ path, text, dir, placeholderKeys = [], detail, location, progress = true, always = [], scopeName, files, menu, onChange, options, onRemoveValue, valueCount, chosen, onEditValue, onReorderValues, onRenameProperty, canColor, fixedKeys, dateKeys, badges, overdue, locked, className, ...props }, ref) {
+const NoteCard = forwardRef(function NoteCard({ path, text, dir, placeholderKeys = [], omitProperty, detail, location, progress = true, always = [], scopeName, files, menu, onChange, options, onRemoveValue, valueCount, chosen, onEditValue, onReorderValues, onRenameProperty, canColor, fixedKeys, dateKeys, badges, overdue, locked, className, ...props }, ref) {
   const fm = text === undefined ? [] : frontMatter(text)?.props ?? []
   // With `always` (a planner's date and repeat): the description first, then those in that order (shown empty when the
   // note lacks one), then the rest in the file's order (then any chosen property the note lacks, empty); without, all in the file's order
@@ -46,7 +46,7 @@ const NoteCard = forwardRef(function NoteCard({ path, text, dir, placeholderKeys
   const rest = fm.filter(p => !always.includes(p.key) && !description.includes(p))
   // A chosen property the note lacks is shown empty, at the end, like one it has without a value (to fill)
   const lacking = text === undefined ? [] : placeholderKeys.filter(key => !always.includes(key) && !fm.some(p => p.key === key)).map(key => ({ key, value: '' }))
-  const shown = [...description, ...first, ...rest, ...lacking]
+  const shown = [...description, ...first, ...rest, ...lacking].filter(p => p.key !== omitProperty)
   const important = progress === true && text !== undefined ? [...importantTexts(text).map(line => ({ line, tone: 'destructive' })), ...taggedTexts(text).map(line => ({ line, tone: 'success' }))] : []
   const tasks = progress && text !== undefined ? taskProgress(text) : null
   return (
