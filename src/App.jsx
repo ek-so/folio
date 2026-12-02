@@ -438,6 +438,8 @@ export default function App() {
     order: scopes.find(s => s.order)?.order ?? [],
     badges: Object.assign({}, ...scopes.map(s => s.badges)),
     hidden: Object.assign({}, ...scopes.map(s => s.hidden)),
+    valueOrder: scopes.find(s => s.valueOrder)?.valueOrder,
+    reorderValues: scopes.find(s => s.reorderValues)?.reorderValues,
   } : undefined
   const fileMoves = selectedFile && views.find(v => v.id === page)?.widgets
     ?.map(w => widgetType(w.type)?.fileMoves?.(w.id, selectedFile, widgetServices)).find(Boolean)

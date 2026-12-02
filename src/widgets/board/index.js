@@ -1,7 +1,7 @@
 import { Kanban, Columns } from '@phosphor-icons/react'
 import { displayName } from '@/lib/files.js'
 import { later } from '@/lib/later.js'
-import { boardPath, boardTitle, parseBoard, serializeBoard, movedBoard, boardColumns, isCard, looseName, LOOSE } from './board.js'
+import { boardPath, boardTitle, parseBoard, serializeBoard, movedBoard, boardColumns, isCard, orderedValues, looseName, LOOSE } from './board.js'
 import { placeCardVia } from './useBoard.js'
 
 // The board widget (Kanban): see board.js. Its settings are .folio/boards/<id>.json.
@@ -54,12 +54,15 @@ export default {
   },
   // Where a note's property values come from on its page when it's a card of this board: the whole board
   // ({ name, includes(path) }), so a value used in one column is offered in every other; the property it's grouped by
-  // comes back when the note is saved without it (`required`), and its hidden columns (`hidden`: property → values, offered too, marked); else null
+  // comes back when the note is saved without it (`required`), its hidden columns (`hidden`: property → values, offered too, marked), and the order its values are sorted in (`valueOrder`: property → values; `reorderValues(key, values)` saves it, from Edit values); else null
   valueScope(id, path, services) {
     const file = services.config.read(boardPath(id))
     const board = file.ready && file.text !== undefined ? parseBoard(file.text) : null
     const inBoard = p => isCard(board, p)
-    return board && inBoard(path) ? { name: 'this board', includes: inBoard, required: [board.group], hidden: { [board.group]: board.hidden } } : null
+    return board && inBoard(path) ? {
+      name: 'this board', includes: inBoard, required: [board.group], hidden: { [board.group]: board.hidden },
+      valueOrder: board.valueOrder, reorderValues: (key, values) => services.update(services.config.write(boardPath(id), serializeBoard(orderedValues(board, key, values)))),
+    } : null
   },
   removed: (ch, id, { config }) => config.erase(boardPath(id))(ch),
 }
