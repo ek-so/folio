@@ -1,4 +1,4 @@
-import { boardPath, parseBoard, serializeBoard, boardColumns, placeCard, moveColumn, columnNameError, addedColumn, renamedColumn, removedColumn, groupedBy, LOOSE } from './board.js'
+import { boardPath, parseBoard, serializeBoard, boardColumns, placeCard, moveColumn, columnNameError, addedColumn, renamedColumn, removedColumn, groupedBy, renamedSort, removedSort, restoredSort, LOOSE } from './board.js'
 import { fileItem, withNoteKeys } from '@/lib/folderNotes.js'
 import { useFolderNotes } from '@/hooks/useFolderNotes.js'
 import { editNote } from '@/lib/changes.js'
@@ -10,13 +10,19 @@ const withStatus = (services, board, paths, status) => ch => paths.reduce(
 
 // A card dropped at `index` in `column`: the order is saved, and a card dropped in
 // another column gets that column as its grouping property's value, in the same step. Used by the
-// board's drops and its menus, and by an open card's file menu (index.js).
+// board's drops and its menus, and by an open card's file menu (index.js). Returns undo() when the drop made the board
+// sort manually (it was sorted by a property), which puts back the sort and the order it had, else null.
 export function placeCardVia(services, id, board, data, path, column, index) {
-  const { board: next, status } = placeCard(board, data, path, column, index)
+  const { board: next, status, sorted } = placeCard(board, data, path, column, index)
   services.update(ch => {
     const saved = services.config.write(boardPath(id), serializeBoard(next))(ch)
     return status === null ? saved : withStatus(services, board, [path], status)(saved)
   })
+  return sorted ? () => services.update(ch => {
+    const text = services.config.readIn(ch, boardPath(id))
+    const now = typeof text === 'string' ? parseBoard(text) : null
+    return now ? services.config.write(boardPath(id), serializeBoard(restoredSort(now, board)))(ch) : ch
+  }) : null
 }
 
 // Board `id` as its widget shows and changes it, through the app's `services`:
@@ -39,6 +45,8 @@ export function useBoard(id, services) {
     // A card dropped at `index` in `column`: the order is saved, and a card dropped in
     // another column gets its status
     placeCard: (path, column, index) => placeCardVia(services, id, board, data, path, column, index),
+    // How a column's cards are ordered: 'manual', or a property's "property:<key>" (the saved order is kept for when manual is picked again)
+    setSort: sort => save({ ...board, sort }),
     moveColumn: (name, index) => save(moveColumn(board, data, name, index)),
     // The properties cards show; a newly chosen one is added, empty, to the board's notes that lack it
     setProperties: keys => notes.showProperties(keys, board.properties, write({ ...board, properties: keys })),
@@ -60,12 +68,12 @@ export function useBoard(id, services) {
     renameProperty(from, to) {
       if (to === board.group) return `The columns are grouped by “${to}”.`
       const { [from]: layout, ...groups } = board.groups
-      return notes.renameProperty(from, to, write({ ...board, properties: board.properties.map(k => k === from ? to : k), groups: layout ? { ...groups, [to]: layout } : groups }))
+      return notes.renameProperty(from, to, write(renamedSort({ ...board, properties: board.properties.map(k => k === from ? to : k), groups: layout ? { ...groups, [to]: layout } : groups }, from, to)))
     },
     // The property `key`, with its value, out of every note of the board (confirmed first), and its columns
     removeProperty(key) {
       const groups = Object.fromEntries(Object.entries(board.groups).filter(([k]) => k !== key))
-      notes.removeProperty(key, write({ ...board, properties: board.properties.filter(k => k !== key), groups }))
+      notes.removeProperty(key, write(removedSort({ ...board, properties: board.properties.filter(k => k !== key), groups }, key)))
     },
     // A column named `name`, right away, at the end (an error message, or null)
     addColumn(name) {

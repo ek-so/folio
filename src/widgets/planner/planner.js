@@ -1,6 +1,7 @@
 import { properties, noteTitle, withKeys, withKeysFirst, DESCRIPTION } from '@/lib/frontmatter.js'
 import { valueDate } from '@/lib/markdown.js'
 import { parseRecurrence, nextOccurrence } from './recurrence.js'
+import { PROPERTY_SORT, sortValue, byValue } from '@/lib/propertySort.js'
 
 // A planner widget: a folder whose notes are cards, each on the day of its `date`
 // property, shown on a ribbon of days. Each planner's settings live in the repo, beside the views:
@@ -42,7 +43,6 @@ export const VIEWS = ['calendar', 'list']
 // How a day's cards can be ordered (the calendar view's): by time (the default), title, or as dragged (manual); or by a
 // property's value, "property:<key>"
 export const SORTS = ['time', 'title', 'manual']
-export const PROPERTY_SORT = 'property:'
 export const DEFAULT_SORT = SORTS[0]
 const isSort = s => typeof s === 'string' && (SORTS.includes(s) || (s.startsWith(PROPERTY_SORT) && s.length > PROPERTY_SORT.length))
 
@@ -237,9 +237,6 @@ export function listed(cards, today) {
   return groups.filter(g => g.cards.length).map(g => ({ ...g, cards: g.cards.sort(order).map(({ path, overdue, undated }) => ({ path, overdue, undated })) }))
 }
 
-// The text a card is sorted by for a property sort: its value (a list's values joined), '' when it has none
-const sortValue = (value) => Array.isArray(value) ? value.join(', ') : typeof value === 'string' ? value.trim() : ''
-
 // How two cards of a day ({ path, time, title, value }) compare under `sort`; `at(path)`: a card's place in the day's
 // manual order (Infinity when it has none). Ties, and cards without a manual place, go by time, then title; a property
 // sort puts cards without a value last and compares numbers as numbers
@@ -248,7 +245,7 @@ export function dayOrder(sort, at) {
   if (sort === 'title') return (a, b) => a.title.localeCompare(b.title) || a.time.localeCompare(b.time)
   if (sort === 'manual') return (a, b) => (at(a.path) - at(b.path)) || byTime(a, b)
   if (sort.startsWith(PROPERTY_SORT)) {
-    return (a, b) => (!a.value - !b.value) || a.value.localeCompare(b.value, undefined, { numeric: true, sensitivity: 'base' }) || byTime(a, b)
+    return (a, b) => byValue(a.value, b.value) || byTime(a, b)
   }
   return byTime
 }

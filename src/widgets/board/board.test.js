@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseBoard, serializeBoard, newBoard, boardColumns, movedBoard, placeCard, moveColumn, cardStatus, groupedBy, looseName, columnNameError, addedColumn, renamedColumn, removedColumn, LOOSE } from './board.js'
+import { parseBoard, serializeBoard, newBoard, boardColumns, movedBoard, placeCard, moveColumn, cardStatus, groupedBy, looseName, columnNameError, addedColumn, renamedColumn, removedColumn, renamedSort, removedSort, restoredSort, LOOSE } from './board.js'
 
 const note = status => `---\nstatus: ${status}\n---\n# N\n`
 const files = ['T/b.md', 'T/a.md', 'T/old.md', 'T/loose.md', 'T/pic.png', 'T/sub/deep.md', 'T/.gitkeep', 'T/_index.md', 'T/_assets/x.md', 'T/sub/.x.md', 'Other/x.md']
@@ -94,5 +94,31 @@ describe('board', () => {
     expect(renamed.cards).toEqual({ Doing: ['b.md', 'a.md'] })
     const removed = removedColumn({ ...board, columns: ['Done', 'Todo'] }, 'Todo')
     expect(removed).toEqual({ ...board, columns: ['Done'], hidden: [], cards: {} })
+  })
+
+  it('sorts a column by a property, cards without a value last, and keeps the sort in its file', () => {
+    const rated = p => `---\nstatus: Todo\n${p ? `priority: ${p}\n` : ''}---\n`
+    const n = { 'T/a.md': rated('10'), 'T/b.md': rated(''), 'T/c.md': rated('2') }
+    const names = board => boardColumns(board, Object.keys(n), n).columns[0].cards.map(c => c.key)
+    const board = { ...newBoard('T'), columns: ['Todo'], cards: { Todo: ['b.md', 'c.md', 'a.md'] } }
+    expect(names(board)).toEqual(['b.md', 'c.md', 'a.md'])
+    const sorted = { ...board, sort: 'property:priority' }
+    expect(names(sorted)).toEqual(['c.md', 'a.md', 'b.md'])
+    expect(parseBoard(serializeBoard(sorted)).sort).toBe('property:priority')
+    expect(serializeBoard(board)).not.toMatch(/sort/)
+    expect(parseBoard('{"folder":"T","sort":"nonsense"}').sort).toBe('manual')
+    expect(renamedSort(sorted, 'priority', 'rank').sort).toBe('property:rank')
+    expect(removedSort(sorted, 'priority').sort).toBe('manual')
+    expect(removedSort(sorted, 'other').sort).toBe('property:priority')
+  })
+
+  it('sorts manually, in the order shown, when a card is dropped in its column while sorted by a property', () => {
+    const n = { 'T/a.md': '---\nstatus: Todo\npriority: 2\n---\n', 'T/b.md': '---\nstatus: Todo\npriority: 1\n---\n', 'T/c.md': '---\nstatus: Done\npriority: 1\n---\n' }
+    const board = { ...newBoard('T'), columns: ['Todo', 'Done'], sort: 'property:priority' }
+    const data = boardColumns(board, Object.keys(n), n)
+    const moved = placeCard(board, data, 'T/b.md', 'Todo', 1)
+    expect(moved).toMatchObject({ sorted: true, status: null, board: { sort: 'manual', cards: { Todo: ['a.md', 'b.md'], Done: ['c.md'] } } })
+    expect(restoredSort(moved.board, board)).toMatchObject({ sort: 'property:priority', cards: {} })
+    expect(placeCard(board, data, 'T/b.md', 'Done', 0)).toMatchObject({ sorted: false, status: 'Done', board: { sort: 'property:priority' } })
   })
 })

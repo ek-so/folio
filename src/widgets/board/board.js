@@ -1,5 +1,6 @@
 import { isTechnical } from '@/lib/folderNotes.js'
 import { properties, valueList } from '@/lib/frontmatter.js'
+import { PROPERTY_SORT, sortKey, sortValue, byValue } from '@/lib/propertySort.js'
 
 // A board widget (Kanban): the files in a folder, at any depth, are its cards,
 // grouped into columns by one of their properties, `group` (`status` unless
@@ -8,7 +9,8 @@ import { properties, valueList } from '@/lib/frontmatter.js'
 // Moving a card to another column sets that property; the file stays where it
 // is. Each board's settings live in the repo, beside the views:
 // `.folio/boards/<id>.json`,
-//   { "folder", "group": the grouping property, "properties": [keys shown on cards],
+//   { "folder", "group": the grouping property, "properties": [keys shown on cards], "sort": how a column's cards are ordered
+//     ("manual", left out, or "property:<key>"),
 //     "groups": { property: { "columns": [column names, in order], "hidden": [column names not shown],
 //       "cards": { column name: [card keys, in order] } } } }
 // so each property keeps its own columns when another is picked and back. An older file's top-level
@@ -21,6 +23,10 @@ export const LOOSE = '' // the No status column's key in `cards`
 
 // The property a new board groups by. The grouping one is listed in Properties, but not shown on cards.
 export const STATUS = 'status'
+
+// How a column's cards are ordered: as dragged (the default), or by a property's value, "property:<key>"
+export const MANUAL = 'manual'
+const isSort = s => typeof s === 'string' && (s === MANUAL || sortKey(s) !== null)
 
 const strings = list => Array.isArray(list) ? list.filter(s => typeof s === 'string') : []
 const layout = data => {
@@ -40,19 +46,19 @@ export function parseBoard(text) {
     if (!data.groups) groups[STATUS] = layout(data)
     const own = groups[group] ?? layout(null)
     delete groups[group]
-    return { folder: data.folder, group, properties: strings(data.properties).filter(k => k !== group), ...own, groups }
+    return { folder: data.folder, group, properties: strings(data.properties).filter(k => k !== group), sort: isSort(data.sort) ? data.sort : MANUAL, ...own, groups }
   } catch {
     return null
   }
 }
 
-export const serializeBoard = ({ folder, group, properties, columns, hidden, cards, groups }) =>
-  JSON.stringify({ folder, group, properties, groups: { ...groups, [group]: { columns, hidden, cards } } }, null, 2) + '\n'
+export const serializeBoard = ({ folder, group, properties, sort = MANUAL, columns, hidden, cards, groups }) =>
+  JSON.stringify({ folder, group, properties, ...(sort !== MANUAL && { sort }), groups: { ...groups, [group]: { columns, hidden, cards } } }, null, 2) + '\n'
 
 // A board's name: its folder's, or the repo's for the root
 export const boardTitle = (board, repoName) => board.folder.split('/').pop() || repoName
 
-export const newBoard = folder => ({ folder, group: STATUS, properties: [], columns: [], hidden: [], cards: {}, groups: {} })
+export const newBoard = folder => ({ folder, group: STATUS, properties: [], sort: MANUAL, columns: [], hidden: [], cards: {}, groups: {} })
 
 // `board` grouped by the property `key`: its columns are the ones it had for `key` (if it was ever
 // grouped by it), and `key` isn't shown on cards any more; the current group's columns are kept for later
@@ -89,6 +95,16 @@ function ordered(items, saved = []) {
     (at.get(a.key) ?? Infinity) - (at.get(b.key) ?? Infinity) || nameOf(a.path).localeCompare(nameOf(b.path)))
 }
 
+// `items` ({ key, path }) as the board orders a column: the saved order, or by the property it sorts by (`notes`: { path:
+// text }; cards without a value last, ties in the saved order)
+function arranged(board, notes, items, saved) {
+  const first = ordered(items, saved)
+  const key = sortKey(board.sort)
+  if (key === null) return first
+  const value = ({ path }) => sortValue(properties(notes[path] ?? '')[key])
+  return first.sort((a, b) => byValue(value(a), value(b)))
+}
+
 // What the board shows, from `files` (paths of the repo's files) and `notes` ({ path: text }):
 // `columns` [{ key, name, cards: [{ key, path }] }] in order (the saved ones, even empty, then any
 // other status its cards have), `loose` (No status; empty: the column isn't shown), and `missing`
@@ -103,9 +119,9 @@ export function boardColumns(board, files, notes) {
   }
   const names = [...board.columns, ...[...groups.keys()].filter(n => n !== LOOSE && !board.columns.includes(n))]
   const columns = ordered([...new Set(names)].map(name => ({ key: name, name, path: name })), board.columns)
-    .map(({ key, name }) => ({ key, name, cards: ordered(groups.get(name) ?? [], board.cards[name]) }))
+    .map(({ key, name }) => ({ key, name, cards: arranged(board, notes, groups.get(name) ?? [], board.cards[name]) }))
   const missing = board.folder !== '' && !files.some(p => p.startsWith(prefixOf(board)))
-  return { columns, loose: ordered(groups.get(LOOSE) ?? [], board.cards[LOOSE]), missing }
+  return { columns, loose: arranged(board, notes, groups.get(LOOSE) ?? [], board.cards[LOOSE]), missing }
 }
 
 // The board after the file or folder (`isDir`) at `from` moved to `to` (a
@@ -125,7 +141,8 @@ export function movedBoard(board, from, to, isDir) {
 // Where a card goes when dropped in `column` (a column's name, or LOOSE) at
 // `index` among that column's other cards, from what the board shows (`data`,
 // boardColumns): `board` with the new order, and `status`, the note's new status
-// when it changes column (LOOSE: none), else null
+// when it changes column (LOOSE: none), else null. Dropped in its own column while the board sorts by a property, the
+// board sorts manually from then on, every column keeping the order it shows (`sorted`: true)
 export function placeCard(board, data, path, column, index) {
   const all = [{ key: LOOSE, cards: data.loose }, ...data.columns]
   const from = all.find(c => c.cards.some(card => card.path === path))
@@ -134,9 +151,10 @@ export function placeCard(board, data, path, column, index) {
   const same = from === target
   const keys = target.cards.filter(c => c.path !== path).map(c => c.key)
   keys.splice(Math.max(0, Math.min(index, keys.length)), 0, from.cards.find(c => c.path === path).key)
-  const cards = { ...board.cards, [column]: keys }
+  const resort = same && board.sort !== MANUAL
+  const cards = { ...board.cards, ...(resort && Object.fromEntries(all.map(c => [c.key, c.cards.map(card => card.key)]))), [column]: keys }
   if (!same) cards[from.key] = from.cards.filter(c => c.path !== path).map(c => c.key)
-  return { board: { ...board, cards }, status: same ? null : column }
+  return { board: { ...board, cards, ...(resort && { sort: MANUAL }) }, status: same ? null : column, sorted: resort }
 }
 
 // `board` with column `name` moved to `index` in the order the board shows (`data`)
@@ -170,3 +188,12 @@ export function removedColumn(board, name) {
   delete cards[name]
   return { ...board, columns: board.columns.filter(n => n !== name), hidden: board.hidden.filter(n => n !== name), cards }
 }
+
+// `board` (as it is now) with the sort and the card order `before` had: a drop that switched to manual, undone
+export const restoredSort = (board, before) => ({ ...board, sort: before.sort, cards: before.cards })
+
+// `board` after its notes' property `from` was renamed `to`: shown and sorted by under its new name
+export const renamedSort = (board, from, to) => board.sort === PROPERTY_SORT + from ? { ...board, sort: PROPERTY_SORT + to } : board
+
+// `board` after its notes' property `key` was removed: no longer sorted by (back to manual)
+export const removedSort = (board, key) => board.sort === PROPERTY_SORT + key ? { ...board, sort: MANUAL } : board

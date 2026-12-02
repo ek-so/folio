@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
-import { Trash, PencilSimple, Tag, Columns, Check, CaretDown, Rows, FolderOpen } from '@phosphor-icons/react'
+import { toast } from 'sonner'
+import { Trash, PencilSimple, Tag, Columns, Check, CaretDown, Rows, FolderOpen, SortAscending } from '@phosphor-icons/react'
 import { DndContext, DragOverlay, closestCenter, closestCorners, pointerWithin } from '@dnd-kit/core'
 import { useDragSensors } from '@/hooks/useDragSensors.js'
 import { SortableContext, useSortable, arrayMove, horizontalListSortingStrategy, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -8,7 +9,7 @@ import { cn } from '@/lib/utils.js'
 import { Button } from '@/components/ui/button.jsx'
 import { Tray, TrayTitle, TrayFooter } from '@/components/ui/tray.jsx'
 import { shownCards, hiddenCards } from '@/lib/trayCards.js'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu.jsx'
 import RenameModal from '@/components/RenameModal.jsx'
 import ConfirmModal from '@/components/ConfirmModal.jsx'
 import CheckListModal from '@/components/CheckListModal.jsx'
@@ -16,7 +17,8 @@ import PropertiesDialog from '@/components/PropertiesDialog.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import CardMenu, { cardActions } from '@/components/CardMenu.jsx'
 import NoteCard, { NO_CALLOUT, ownListeners, cardClick } from '@/components/NoteCard.jsx'
-import { LOOSE, looseName } from './board.js'
+import { LOOSE, MANUAL, looseName } from './board.js'
+import { PROPERTY_SORT, sortKey } from '@/lib/propertySort.js'
 import { KEEP_DAYS } from '@/lib/archive.js'
 import { useBoard } from './useBoard.js'
 import { plural } from '@/lib/plural.js'
@@ -62,6 +64,21 @@ export default function Board({ id, services, onRemove }) {
   const menu = <>
     <DropdownMenuItem disabled={off} onSelect={() => setChoosing('columns')}><Columns /> Columns</DropdownMenuItem>
     <DropdownMenuItem disabled={off} onSelect={() => setChoosing('properties')}><Tag /> Properties</DropdownMenuItem>
+    {/* How a column's cards are ordered: as dragged, or by a property (one of the notes' keys); the current one ticked */}
+    {board && !data?.missing && (
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger disabled={off}><SortAscending /> Sort by</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent>
+          {[MANUAL, null, ...act.propertyKeys().map(k => PROPERTY_SORT + k)].map((sort, i) => sort === null
+            ? <DropdownMenuSeparator key={i} />
+            : (
+              <DropdownMenuItem key={sort} onSelect={() => act.setSort(sort)}>
+                {board.sort === sort ? <Check /> : <span className="size-4" />} {sort === MANUAL ? 'Manual' : sortKey(sort)}
+              </DropdownMenuItem>
+            ))}
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    )}
     <DropdownMenuItem disabled={!board || data?.missing} onSelect={() => services.revealFolder(board.folder)}><FolderOpen /> Show folder</DropdownMenuItem>
   </>
 
@@ -101,7 +118,8 @@ export default function Board({ id, services, onRemove }) {
       if (over.data.current?.type === 'card' && over.data.current.path !== path) {
         list = arrayMove(list, list.indexOf(path), list.indexOf(over.data.current.path))
       }
-      act.placeCard(path, column, list.indexOf(path))
+      const undo = act.placeCard(path, column, list.indexOf(path))
+      if (undo) toast.success('Sorting changed to Manual', { action: { label: 'Undo', onClick: undo } })
     }
 
     // The card moved to the end of another column
