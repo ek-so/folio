@@ -43,7 +43,7 @@ function collide(args) {
 // A board widget (board.js): its folder's name and ⋯ on top, then its
 // columns (one per value of its grouping property, `group`) side by side, scrolling sideways; No status first while it has
 // cards. A card shows the note's title, its description and the values of the
-// board's chosen properties; tapping it opens the file. Cards and columns are
+// note's Markdown properties; tapping it opens the file. Cards and columns are
 // dragged into any order (with a mouse right away; on touch after holding
 // 0.25s, so a swipe still scrolls): a card dropped in another column gets
 // that column as its status, a column's title moves the column. Everything it does is in
@@ -167,7 +167,7 @@ export default function Board({ id, services, onRemove }) {
           {!columns.length && <EmptyMessage emoji={EMPTY.list}>No columns yet: each {board.group} its notes have becomes a column.</EmptyMessage>}
         </div>
         <DragOverlay>
-          {dragged && drag.type === 'card' && byPath[dragged] && <NoteCard path={dragged} text={notes[dragged]} properties={cardProperties(board)} showAllProperties scopeName="this board" files={files} chosen={services.tagColors.colors} className="rotate-2 border-lift-edge shadow-lg" />}
+          {dragged && drag.type === 'card' && byPath[dragged] && <NoteCard path={dragged} text={notes[dragged]} placeholderKeys={cardProperties(board)} scopeName="this board" files={files} chosen={services.tagColors.colors} className="rotate-2 border-lift-edge shadow-lg" />}
           {dragged && drag.type === 'column' && (
             <Tray className="w-80 rotate-1 bg-secondary shadow-lg">
               <TrayTitle grip>{dragged.name}</TrayTitle>
@@ -279,7 +279,7 @@ function Card({ menu, path, locked, text, board, files, onOpen, onOpenFolder, on
   return (
     <NoteCard
       ref={setNodeRef}
-      path={path} locked={locked} text={text} properties={cardProperties(board)} showAllProperties scopeName="this board" files={files} menu={menu}
+      path={path} locked={locked} text={text} placeholderKeys={cardProperties(board)} scopeName="this board" files={files} menu={menu}
       onChange={onChange && ((key, value) => onChange(path, key, value))} options={options} onRemoveValue={onRemoveValue} valueCount={valueCount} chosen={chosen} onEditValue={onEditValue} onReorderValues={onReorderValues} onRenameProperty={onRenameProperty} canColor={canColor}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(isDragging && 'opacity-40')}

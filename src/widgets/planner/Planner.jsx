@@ -221,7 +221,7 @@ export default function Planner({ id, services, onRemove }) {
     const cardProps = path => {
       const still = off || services.locked(path)
       return {
-        path, text: notes[path], properties: shown, always: FIXED, dateKeys: [DATE], badges: BADGES, scopeName: 'this planner', files,
+        path, text: notes[path], placeholderKeys: shown, always: FIXED, dateKeys: [DATE], badges: BADGES, scopeName: 'this planner', files,
         onChange: still ? undefined : (key, value) => key === DATE ? reschedule(path, value) : act.setProperty(path, key, value), options: act.valuesOf,
         onRemoveValue: still ? undefined : act.removeValue, valueCount: act.valueCount,
         chosen: services.tagColors.colors, onEditValue: still ? undefined : act.editValue, canColor: services.tagColors.canEdit, fixedKeys: FIXED,
@@ -351,7 +351,7 @@ export default function Planner({ id, services, onRemove }) {
       {planner && (
         <PropertiesDialog
           open={choosing} noun="planner" shown={planner.properties} locked={FIXED} act={act} tagColors={services.tagColors}
-          description="Their values show on the cards, without names. The date, repeat and description always show."
+          description="Cards show all properties from each note. Select a property to also add it to notes that lack it."
           lockedDescription="Every card has it; it comes back if removed"
           lockedError={key => FIXED.includes(key) ? `The ${key} is always shown.` : null}
           onClose={() => setChoosing(false)}
