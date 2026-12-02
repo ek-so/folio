@@ -152,7 +152,7 @@ export default function Board({ id, services, onRemove }) {
           {!columns.length && <EmptyMessage emoji={EMPTY.list}>No columns yet: each {board.group} its notes have becomes a column.</EmptyMessage>}
         </div>
         <DragOverlay>
-          {dragged && drag.type === 'card' && byPath[dragged] && <NoteCard path={dragged} text={notes[dragged]} properties={cardProperties(board)} scopeName="this board" files={files} chosen={services.tagColors.colors} className="rotate-2 border-lift-edge shadow-lg" />}
+          {dragged && drag.type === 'card' && byPath[dragged] && <NoteCard path={dragged} text={notes[dragged]} properties={cardProperties(board)} showAllProperties scopeName="this board" files={files} chosen={services.tagColors.colors} className="rotate-2 border-lift-edge shadow-lg" />}
           {dragged && drag.type === 'column' && (
             <Tray className="w-80 rotate-1 bg-secondary shadow-lg">
               <TrayTitle grip>{dragged.name}</TrayTitle>
@@ -206,7 +206,7 @@ export default function Board({ id, services, onRemove }) {
       {board && (
         <PropertiesDialog
           open={choosing === 'properties'} noun="board" shown={board.properties} locked={[board.group]} act={act} tagColors={services.tagColors}
-          description={`Their values show on the cards, without names. The description always shows. The columns are grouped by ${board.group}, so cards don't repeat it.`}
+          description="Cards show all properties from each note. Select a property to also add it to notes that lack it."
           lockedDescription="Grouped by: its values are the columns"
           onClose={() => setChoosing(null)}
         />
@@ -281,7 +281,7 @@ function Card({ menu, path, locked, text, board, files, onOpen, onOpenFolder, on
   return (
     <NoteCard
       ref={setNodeRef}
-      path={path} locked={locked} text={text} properties={cardProperties(board)} scopeName="this board" files={files} menu={menu}
+      path={path} locked={locked} text={text} properties={cardProperties(board)} showAllProperties scopeName="this board" files={files} menu={menu}
       onChange={onChange && ((key, value) => onChange(path, key, value))} options={options} onRemoveValue={onRemoveValue} valueCount={valueCount} chosen={chosen} onEditValue={onEditValue} onReorderValues={onReorderValues} onRenameProperty={onRenameProperty} canColor={canColor}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(isDragging && 'opacity-40')}
