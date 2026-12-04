@@ -16,7 +16,6 @@ const RAIL_KEY = 'folio_rail_collapsed'
 const FILES_VIEW_KEY = 'folio_files_view'
 const CHANGES_KEY = 'folio_changes_'
 const PLANNER_VIEW_KEY = 'folio_planner_view_'
-const PLANNER_DAYS_KEY = 'folio_planner_days'
 const REMINDERS_KEY = 'folio_reminders_' // hooks/useReminderAlerts.js: those told, dismissed and seen on this device
 
 function read(store, key) {
@@ -97,17 +96,6 @@ export const storage = {
     write(sessionStorage, PAGE_KEY, page)
     write(localStorage, `${PAGE_KEY}_${repo}`, page)
   },
-  // The day picked on a planner's ribbon (`id`: its widget's), so it's still selected after a note is opened and closed; null: today
-  getPlannerDay: (id) => {
-    try { return JSON.parse(read(sessionStorage, PLANNER_DAYS_KEY))?.[id] ?? null } catch { return null }
-  },
-  setPlannerDay: (id, key) => {
-    let days = {}
-    try { days = JSON.parse(read(sessionStorage, PLANNER_DAYS_KEY)) || {} } catch {}
-    if (key) days[id] = key
-    else delete days[id]
-    write(sessionStorage, PLANNER_DAYS_KEY, JSON.stringify(days))
-  },
   // Files recently opened in the open repo, latest first; kept on this device per repo, so Search lists them in a new session too
   getRecentFiles: () => {
     try { return JSON.parse(read(localStorage, RECENT_KEY + storage.getRepo())) || [] } catch { return [] }
@@ -127,7 +115,7 @@ export const storage = {
   // What's open in this tab, on switching repos: its page, trails, open folders and planners' picked days go (where each
   // repo was left, and recent files, are kept per repo on the device)
   clearRepoSession: () => {
-    for (const key of [TRAILS_KEY, PAGE_KEY, PLANNER_DAYS_KEY]) write(sessionStorage, key, null)
+    for (const key of [TRAILS_KEY, PAGE_KEY]) write(sessionStorage, key, null)
   },
   // The commits this device pushed to `repo` (their shas, latest first, the last PUSHED_MAX): Recent updates marks them ↑
   getPushed: (repo) => {
@@ -144,7 +132,7 @@ export const storage = {
     try { recents = Object.keys(localStorage).filter(key => [RECENT_KEY, PUSHED_KEY, CHANGES_KEY, REMINDERS_KEY, `${TRAILS_KEY}_`, `${PAGE_KEY}_`].some(prefix => key.startsWith(prefix))) } catch {}
     for (const key of recents) write(localStorage, key, null)
     for (const key of [TOKEN_KEY, REPO_KEY, REPOS_KEY, USER_KEY, ...Object.values(OLD_KEYS)]) write(localStorage, key, null)
-    for (const key of [TRAILS_KEY, PAGE_KEY, PLANNER_DAYS_KEY, TAB_REPO_KEY]) write(sessionStorage, key, null)
+    for (const key of [TRAILS_KEY, PAGE_KEY, TAB_REPO_KEY]) write(sessionStorage, key, null)
   },
 }
 

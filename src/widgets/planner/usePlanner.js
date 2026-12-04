@@ -28,8 +28,8 @@ export function usePlanner(id, services) {
     return now ? write(edit(now))(ch) : ch
   })
   // Calendar or list, and the day picked on the ribbon (null: today): its place in the page's address (services.place),
-  // each change a step Back goes through; the view also remembered on this device, the day in this tab (index.js
-  // `place`: where it starts). Never in .folio, which holds no state of a screen
+  // each change a step Back goes through; the view also remembered on this device, the day not (index.js
+  // `place`: it always starts on today). Never in .folio, which holds no state of a screen
   const place = readPlace(services.place(id))
   const view = place.view ?? VIEWS[0]
   const day = place.day
@@ -69,7 +69,7 @@ export function usePlanner(id, services) {
     view,
     setView: next => { storage.setPlannerView(id, next); services.setPlace(id, placeText({ view: next, day })) },
     day,
-    setDay: next => { storage.setPlannerDay(id, next); services.setPlace(id, placeText({ view, day: next })) },
+    setDay: next => { services.setPlace(id, placeText({ view, day: next })) },
     // How a day's cards are ordered (planner.js SORTS, or a property's "property:<key>"); a manual order is kept for when it's picked again
     setSort: sort => save({ ...planner, sort }),
     // The day `key`'s cards dragged into the order `paths` (as of `today`): the planner sorts manually from now on. Returns
