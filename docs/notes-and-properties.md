@@ -33,7 +33,7 @@
 - An outside click or Esc closes it.
 
 ## Property editor (`PropertyEditor`)
-- The name row has a pencil to rename a Markdown property within its scope. The same dialog opens from the pencil beside a property in Group by, Sort by and Properties, and from editable property badges in widgets and note previews.
+- The name row has a pencil to rename a Markdown property within its scope. The same dialog opens from the pencil beside a property in Group by, Sort by and Properties, and from the Edit property row in a select badge's popover (date badges have none: they only open their calendar).
 - The dialog lists every value of the property, a field to add one (it's set on this note, like choosing it; on a single-value property a line under the field says which value it replaces), and on each row a color swatch, a pencil and a red trash.
 - **Swatch:** a sub popover on its side with the ten colors (`ColorPicker`); choosing one recolors that value at once, without touching any note.
 - **Pencil:** the row becomes a name field with only ✓ / ✕ until you accept or dismiss. Save renames the value, keeping its color, in every note in scope. A name another value has merges them (the row says so), in that value's color. Old names keep their picked colors: colors are repo-wide, and the old name may still be used elsewhere.
