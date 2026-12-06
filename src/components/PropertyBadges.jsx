@@ -75,10 +75,7 @@ export default function PropertyBadges({ props, all = props, withReminders, path
         {part.badges.map(({ id, prop, label }) => badges?.[prop.key]
           ? <Custom key={id} as={badges[prop.key]} prop={prop} props={props} onChange={onChange} />
           : isDateProp(prop, options, dateKeys)
-          ? <div key={id} className="flex items-center gap-space-xs">
-              <DateValue prop={prop} path={path} reminder={all.find(p => p.key === reminderKey(prop.key))?.value} withReminder={withReminders} onChange={onChange} emptyLabel={dateKeys?.includes(prop.key) ? 'No date' : prop.key} late={overdue && dateKeys?.includes(prop.key)} />
-              {onChange && canManage(prop.key) && <Button {...own} variant="ghost-quiet" size="icon-md" aria-label={`Edit property ${prop.key}`} tooltip="Edit property" onClick={() => setManaging(prop.key)}><PencilSimple /></Button>}
-            </div>
+          ? <DateValue key={id} prop={prop} path={path} reminder={all.find(p => p.key === reminderKey(prop.key))?.value} withReminder={withReminders} onChange={onChange} emptyLabel={dateKeys?.includes(prop.key) ? 'No date' : prop.key} late={overdue && dateKeys?.includes(prop.key)} />
           : onChange
           ? <EditableBadge key={id} prop={prop} label={label} color={colors[prop.key].get(label)} options={options} hidden={hiddenValues?.[prop.key]} onChange={onChange} onManage={canManage(prop.key) && (() => setManaging(prop.key))} />
           : (
