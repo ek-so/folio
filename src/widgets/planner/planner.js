@@ -14,13 +14,10 @@ import { PROPERTY_SORT, sortKey, sortValue, byValue, byOrder, readValueOrder, re
 
 export const plannerPath = id => `.folio/planners/${id}.json`
 
-// A planner's place in the page's address (App's widget places, lib/url.js `at`): its view and the day picked on its
-// ribbon, if any ("list", "calendar.2026-11-24"), so switching either is a step Back goes through
-export const placeText = ({ view, day }) => day ? `${view}.${day}` : view
-export function readPlace(text) {
-  const [view, day] = (text ?? '').split('.')
-  return { view: VIEWS.includes(view) ? view : null, day: /^\d{4}-\d{2}-\d{2}$/.test(day ?? '') ? day : null }
-}
+// A planner's place in the page's address (App's widget places, lib/url.js `at`): its view ("list", "calendar"), so
+// switching it is a step Back goes through. The day picked on the ribbon is not part of it: it starts on today
+export const placeText = ({ view }) => view
+export const readPlace = text => ({ view: VIEWS.includes(text) ? text : null })
 
 // The property that holds a card's day
 export const DATE = 'date'

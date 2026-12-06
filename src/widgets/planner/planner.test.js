@@ -158,9 +158,9 @@ describe('planner', () => {
   })
 
   it('writes and reads its place: the view and the picked day', () => {
-    expect(placeText({ view: 'list', day: null })).toBe('list')
-    expect(readPlace(placeText({ view: 'calendar', day: '2026-11-24' }))).toEqual({ view: 'calendar', day: '2026-11-24' })
-    expect(readPlace('nope.24-11')).toEqual({ view: null, day: null })
-    expect(readPlace(null)).toEqual({ view: null, day: null })
+    expect(placeText({ view: 'list' })).toBe('list')
+    expect(readPlace(placeText({ view: 'calendar' }))).toEqual({ view: 'calendar' })
+    expect(readPlace('calendar.2026-11-24')).toEqual({ view: null })
+    expect(readPlace(null)).toEqual({ view: null })
   })
 })

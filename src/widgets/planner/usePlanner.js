@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { plannerPath, parsePlanner, serializePlanner, readPlace, placeText, keyDay, droppedDate, doneNext, asCard, orderedDay, restoredDay, renamedProperty, removedProperty, DATE, REPEAT, ORDER, FIXED, VIEWS } from './planner.js'
 import { storage } from '@/lib/storage.js'
 import { ONE_TIME } from './recurrence.js'
@@ -27,12 +27,11 @@ export function usePlanner(id, services) {
     const now = typeof text === 'string' ? parsePlanner(text) : null
     return now ? write(edit(now))(ch) : ch
   })
-  // Calendar or list, and the day picked on the ribbon (null: today): its place in the page's address (services.place),
-  // each change a step Back goes through; the view also remembered on this device, the day not (index.js
-  // `place`: it always starts on today). Never in .folio, which holds no state of a screen
-  const place = readPlace(services.place(id))
-  const view = place.view ?? VIEWS[0]
-  const day = place.day
+  // Calendar or list: its place in the page's address (services.place), each change a step Back goes through, also
+  // remembered on this device. The day picked on the ribbon (null: today) is only this visit's: it starts on today
+  // whenever the planner opens. Never in .folio, which holds no state of a screen
+  const view = readPlace(services.place(id)).view ?? VIEWS[0]
+  const [day, setDay] = useState(null)
 
   return {
     ready: file.ready,
@@ -67,9 +66,9 @@ export function usePlanner(id, services) {
     setFolder: folder => update(ch => editNotes(write({ ...planner, folder })(ch), services.remoteFiles, folder, asCard, services.remoteText)),
     // Calendar or list (planner.js VIEWS), and the picked day (a key, or null for today), as above
     view,
-    setView: next => { storage.setPlannerView(id, next); services.setPlace(id, placeText({ view: next, day })) },
+    setView: next => { storage.setPlannerView(id, next); services.setPlace(id, placeText({ view: next })) },
     day,
-    setDay: next => { services.setPlace(id, placeText({ view, day: next })) },
+    setDay,
     // How a day's cards are ordered (planner.js SORTS, or a property's "property:<key>"); a manual order is kept for when it's picked again
     setSort: sort => save({ ...planner, sort }),
     // The day `key`'s cards dragged into the order `paths` (as of `today`): the planner sorts manually from now on. Returns

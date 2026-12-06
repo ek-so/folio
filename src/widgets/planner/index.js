@@ -60,9 +60,9 @@ export default {
     }
   },
   removed: (ch, id, { config }) => config.erase(plannerPath(id))(ch),
-  // Where it starts before its page's address names its place (planner.js `placeText`): this device's view, and always today
+  // Where it starts before its page's address names its place (planner.js `placeText`): this device's view
   place(id) {
     const view = storage.getPlannerView(id)
-    return placeText({ view: VIEWS.includes(view) ? view : VIEWS[0], day: null })
+    return placeText({ view: VIEWS.includes(view) ? view : VIEWS[0] })
   },
 }
