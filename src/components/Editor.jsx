@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { flushSync } from 'react-dom'
 import { Check, PencilSimple, LockSimple, LockOpen, ArrowUUpLeft, ArrowUUpRight } from '@phosphor-icons/react'
 import { Popover, PopoverAnchor, PopoverContent } from './ui/popover.jsx'
@@ -14,6 +14,7 @@ import { useNote } from '../hooks/useNote.js'
 import { useUndo } from '../hooks/useUndo.js'
 import { displayName } from '../lib/files.js'
 import { frontMatter, withValue } from '../lib/frontmatter.js'
+import { withFixedDates } from '../lib/markdown.js'
 import { notePropertyActions } from '../lib/noteProperties.js'
 import PropertyBadges from './PropertyBadges.jsx'
 import { EmptyMessage } from './EmptyState.jsx'
@@ -21,7 +22,7 @@ import { EmptyMessage } from './EmptyState.jsx'
 // A note: its file name in the TitleBar (editing it renames the file), the
 // whole markdown shown as preview; ✏️ in the title bar edits the markdown,
 // starting where you were reading, and a double tap starts at the tapped
-// word. While editing, Undo and Redo take the ⋯'s place (also Ctrl/⌘+Z, Shift+Ctrl/⌘+Z and Ctrl+Y: `useUndo`); a tap
+// word. Inside an accordion, the double tap edits only that accordion. While editing, Undo and Redo take the ⋯'s place (also Ctrl/⌘+Z, Shift+Ctrl/⌘+Z and Ctrl+Y: `useUndo`); a tap
 // on them keeps the keyboard and the editor open. Edits save on their own; ✓ (same spot) switches back to preview, writing typed dates in one format.
 // `locked` (lib/locks.js): nothing in it can be changed (no ✏️, double tap, ticks, list dragging, badges' values or
 // links' edits); a lock icon takes ✏️'s place and unlocks it (`onToggleLock`, also Lock / Unlock in ⋯; none when the
@@ -44,34 +45,52 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
   latest.current = content
   const setProperty = (key, value) => { latest.current = withValue(latest.current, key, value); change(latest.current) }
   const [mode, setMode] = useState('preview')
+  const [accordion, setAccordion] = useState(null)
+  const accordionState = useRef(new Set())
   const [editedAt, setEditedAt] = useState(null) // offset to show when back in preview
   const [lockedTap, setLockedTap] = useState(null) // { x, y }: a double tap on the locked note, answered there
   const textareaRef = useRef()
   const previewRef = useRef()
-  const history = useUndo(content, change)
+  const start = accordion?.before.length ?? 0
+  const canEdit = text => !accordion || text.length >= start + accordion.after.length
+    && text.startsWith(accordion.before) && text.endsWith(accordion.after)
+  const history = useUndo(content, change, canEdit)
   // After an undo or redo, the cursor at the end of what changed
   const restore = at => {
     if (at === null) return
-    requestAnimationFrame(() => { textareaRef.current?.focus(); textareaRef.current?.setSelectionRange(at, at) })
+    requestAnimationFrame(() => { textareaRef.current?.focus(); textareaRef.current?.setSelectionRange(at - start, at - start) })
   }
   const keepFocus = e => e.preventDefault() // a tap on Undo or Redo doesn't take the focus out of the text
 
   // Inside the tap, so the textarea gets focus and mobile keyboards open
   // `pos`: markdown offset to put the cursor at (a double tap); ✏️ starts at
   // the first block on screen. `end`: the end of the text to select from `pos`
-  function startEditing(pos = previewRef.current?.visibleOffset() ?? 0, end = pos) {
-    beginEdit()
-    flushSync(() => setMode('edit'))
+  function startEditing(pos = previewRef.current?.visibleOffset() ?? 0, end = pos, scope = null) {
+    const before = content.slice(0, scope?.start ?? 0)
+    const after = content.slice(scope?.end ?? content.length)
+    if (scope) {
+      beginEdit(text => {
+        if (text.length < before.length + after.length || !text.startsWith(before) || !text.endsWith(after)) return text
+        return before + withFixedDates(text.slice(before.length, text.length - after.length)) + after
+      })
+    } else {
+      beginEdit()
+      accordionState.current.clear()
+    }
+    history.breakGroup()
+    flushSync(() => { setAccordion(scope ? { before, after } : null); setMode('edit') })
     const textarea = textareaRef.current
     if (!textarea) return
-    textarea.setSelectionRange(pos, end)
+    const relative = at => scope && (at < scope.start || at >= scope.end) ? 0 : at - before.length
+    textarea.setSelectionRange(relative(pos), relative(end))
     textarea.focus()
   }
 
   // The dates typed meanwhile are written as "17 Oct 2026, 14:30" on the way out (useNote)
   function finishEditing() {
     endEdit()
-    setEditedAt(textareaRef.current?.selectionStart ?? null)
+    setEditedAt(start + (textareaRef.current?.selectionStart ?? 0))
+    setAccordion(null)
     setMode('preview')
   }
 
@@ -86,6 +105,11 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
 
   // Locked while editing (from ⋯): back to the preview, its typing saved
   useEffect(() => { if (locked && mode === 'edit') finishEditing() }, [locked])
+  // A sync or another view can replace the surrounding text while the editor is open.
+  // An old range must never write into the new text.
+  useLayoutEffect(() => {
+    if (accordion && !canEdit(content)) finishEditing()
+  }, [accordion, content])
   const changeUnlocked = locked ? undefined : change // nothing changes a locked note
 
   const fileName = displayName(path)
@@ -141,12 +165,12 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
           <EmptyMessage size="lg" className="px-space">{LOAD_ERRORS[loadError]}</EmptyMessage>
         )
       ) : mode === 'edit' ? (
-        <MarkdownEditor ref={textareaRef} content={content} onChange={history.onChange} onUndo={() => restore(history.undo())} onRedo={() => restore(history.redo())} onDone={finishEditing} locked={valueScope?.locked} files={files} path={path} />
+        <MarkdownEditor ref={textareaRef} content={accordion ? content.slice(start, content.length - accordion.after.length) : content} onChange={text => history.onChange(accordion ? accordion.before + text + accordion.after : text)} onUndo={() => restore(history.undo())} onRedo={() => restore(history.redo())} onDone={finishEditing} locked={accordion ? undefined : valueScope?.locked} files={files} path={path} label={accordion ? "Edit accordion" : undefined} />
       ) : (
         <MarkdownPreview
           ref={previewRef}
-          content={content} path={path} files={files} scrollTo={editedAt}
-          onDoubleTap={locked ? (_, at) => setLockedTap(at) : startEditing} onChange={changeUnlocked} onOpenFile={onOpenFile} onNavigate={onNavigate}
+          content={content} path={path} files={files} scrollTo={editedAt} accordionState={accordionState}
+          onDoubleTap={(pos, at, scope) => locked ? setLockedTap(at) : startEditing(pos, pos, scope)} onChange={changeUnlocked} onOpenFile={onOpenFile} onNavigate={onNavigate}
           footer={<Backlinks links={backlinks} onOpen={onOpenFile} />}
         >
           <PropertyBadges props={ordered(frontMatter(content)?.props ?? [], valueScope?.order)} withReminders path={path} files={files} title="Properties" onChange={locked ? undefined : setProperty} {...propertyActions} className="px-space pt-space" />

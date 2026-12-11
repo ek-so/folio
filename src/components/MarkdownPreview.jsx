@@ -316,11 +316,12 @@ const repoImages = (root, notePath) => [...root.querySelectorAll('img')]
 // visibleOffset() is the markdown offset of the first block on screen, where
 // editing starts. `children` render above the note (a double tap there edits
 // from the start of the file) and `footer` below it; both scroll with it.
-const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, files, marks, hideTitle, scrollTo, onDoubleTap, onChange, onOpenFile, onNavigate, footer, children }, handle) {
+const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, files, marks, hideTitle, scrollTo, accordionState, onDoubleTap, onChange, onOpenFile, onNavigate, footer, children }, handle) {
   const ref = useRef()
   const scrollRef = useRef()
   const lastTap = useRef(null) // { time, x, y } of the previous tap on text
-  const openDetails = useRef(new Set()) // indexes of accordions opened by the reader
+  const ownAccordionState = useRef(new Set())
+  const openDetails = accordionState ?? ownAccordionState // indexes of accordions opened by the reader
   const [carets, setCarets] = useState([]) // accordion title spots for CaretRight
   const [links, setLinks] = useState([]) // link spots for LinkBadge
   const [dates, setDates] = useState([]) // date spots for DateBadge
@@ -625,11 +626,12 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
 
   // Markdown offset for a tap: the tapped block, at the tapped word (a date badge: at its date). Before
   // it, date badges count as what's typed, as in the markdown
-  function offsetAt(x, y, target) {
-    const block = target.closest('[data-src]')
+  function offsetAt(x, y, target, accordion, scope) {
+    const block = accordion ?? target.closest('[data-src]')
     if (!block) return content.length
-    const start = Number(block.dataset.src)
-    const raw = content.slice(start, start + Number(block.dataset.len))
+    const start = scope?.start ?? Number(block.dataset.src)
+    const end = scope?.end ?? start + Number(block.dataset.len)
+    const raw = content.slice(start, end)
     const caret = caretAt(x, y)
     if (!caret || !block.contains(caret.node)) return start
     const date = (caret.node.nodeType === Node.ELEMENT_NODE ? caret.node : caret.node.parentElement)?.closest('.date-spot')
@@ -653,7 +655,10 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
       return
     }
     if (e.target.closest(OWN_CLICKS)) return // summary opens/closes its accordion
-    if (isDoubleTap(e)) onDoubleTap?.(offsetAt(e.clientX, e.clientY, e.target), { x: e.clientX, y: e.clientY })
+    if (!isDoubleTap(e) || !onDoubleTap) return
+    const details = e.target.closest('details[data-accordion-start][data-accordion-end]')
+    const scope = details && { start: Number(details.dataset.accordionStart), end: Number(details.dataset.accordionEnd) }
+    onDoubleTap(offsetAt(e.clientX, e.clientY, e.target, details, scope), { x: e.clientX, y: e.clientY }, scope)
   }
 
   // Counted here rather than with dblclick, which iPhones don't send on a

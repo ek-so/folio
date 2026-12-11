@@ -220,6 +220,33 @@ const addDates = token => {
   else if (token.tokens && ['paragraph', 'heading', 'text'].includes(token.type)) token.tokens = withDates(token.tokens)
 }
 
+// Annotate rendered accordions with the source of their opening and closing tags,
+// including nested accordions. Only HTML tokens can contribute tags.
+function sourceAccordions(html, parts, starts, sourceOffset) {
+  const stack = []
+  const ranges = []
+  for (const [i, token] of parts.entries()) {
+    if (token.type !== 'html') continue
+    for (const match of token.raw.matchAll(TAG)) {
+      if (/^<details[\s>]/i.test(match[0])) {
+        const range = { start: starts[i] + match.index }
+        ranges.push(range)
+        stack.push(range)
+      } else if (/^<\/details\s*>$/i.test(match[0]) && stack.length) {
+        stack.pop().end = starts[i] + match.index + match[0].length
+      }
+    }
+  }
+  if (!ranges.length) return html
+  const opening = /<details(?=[\s>])/gi
+  if ([...html.matchAll(opening)].length !== ranges.length) return html
+  let i = 0
+  return html.replace(opening, tag => {
+    const { start, end } = ranges[i++]
+    return end === undefined ? tag : `${tag} data-accordion-start="${sourceOffset(start)}" data-accordion-end="${sourceOffset(end)}"`
+  })
+}
+
 // How many <details> a raw HTML token opens, minus how many it closes
 const detailsDepth = raw => (raw.match(/<details[\s>]/gi) || []).length - (raw.match(/<\/details>/gi) || []).length
 
@@ -231,17 +258,24 @@ const detailsDepth = raw => (raw.match(/<details[\s>]/gi) || []).length - (raw.m
 // rendered: the preview shows it as badges. `hidden`: { start, end } of a line blanked out (a title heading the card
 // shows above it): it doesn't count among the blank lines after a block.
 export function renderBlocks(source, hidden = null) {
-  const markdown = blankFrontMatter(source)
+  const original = blankFrontMatter(source)
+  // Marked normalizes line endings. Recover source offsets for CRLF files.
+  const breaks = [...original.matchAll(/\r\n/g)].map((match, i) => match.index - i)
+  const sourceOffset = offset => {
+    const next = breaks.findIndex(at => at >= offset)
+    return offset + (next === -1 ? breaks.length : next)
+  }
+  const markdown = original.replace(/\r\n?/g, '\n')
   const tokens = marked.lexer(markdown)
   marked.walkTokens(tokens, addDates)
   let offset = 0
   const emitted = [] // { start, end, part }
   let group = null // { start, end, tokens, depth } while inside <details>
-  const emit = (start, end, parts) => {
-    const html = marked.parser(Object.assign(parts, { links: tokens.links }))
+  const emit = (start, end, parts, starts = [start]) => {
+    const html = sourceAccordions(marked.parser(Object.assign(parts, { links: tokens.links })), parts, starts, sourceOffset)
     // A table sits in a scroll box (App.css `.table-scroll`): the table is at least as wide as the page, a wider one scrolls in it
     const part = html && parts.length === 1 && parts[0].type === 'table' ? `<div class="table-scroll">${html}</div>` : html
-    if (part) emitted.push({ start, end, part })
+    if (part) emitted.push({ start: sourceOffset(start), end: sourceOffset(end), part })
   }
   for (const token of tokens) {
     const found = markdown.indexOf(token.raw, offset)
@@ -250,20 +284,21 @@ export function renderBlocks(source, hidden = null) {
     const depth = token.type === 'html' ? detailsDepth(token.raw) : 0
     if (group) {
       group.tokens.push(token)
+      group.starts.push(start)
       group.end = offset
       group.depth += depth
-      if (group.depth <= 0) { emit(group.start, group.end, group.tokens); group = null }
+      if (group.depth <= 0) { emit(group.start, group.end, group.tokens, group.starts); group = null }
       continue
     }
-    if (depth > 0) { group = { start, end: offset, tokens: [token], depth }; continue }
+    if (depth > 0) { group = { start, end: offset, tokens: [token], starts: [start], depth }; continue }
     if (token.type === 'space') continue
     emit(start, offset, [token])
   }
-  if (group) emit(group.start, group.end, group.tokens) // never closed: still one block
+  if (group) emit(group.start, group.end, group.tokens, group.starts) // never closed: still one block
   // More than one blank line written after a block shows as more room under it (`--gap-lines`, App.css)
   return emitted.map(({ start, end, part }, i) => {
     const next = emitted[i + 1]
-    let between = next ? markdown.slice(start, next.start) : ''
+    let between = next ? original.slice(start, next.start).replace(/\r\n?/g, '\n') : ''
     // A line left out (`hidden`: { start, end }, a title heading blanked out) isn't a blank line of the note's
     // (with the blank line that set it apart: the lines around it read as one gap)
     if (hidden && hidden.start >= start && hidden.end <= next?.start) {

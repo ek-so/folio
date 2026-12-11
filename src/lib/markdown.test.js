@@ -39,7 +39,17 @@ describe('markdown', () => {
     const html = renderBlocks(md)
     const blocks = [...html.matchAll(/data-src="(\d+)" data-len="(\d+)"/g)].map(m => md.slice(+m[1], +m[1] + +m[2]))
     expect(blocks).toEqual(['<details>\n<summary>More</summary>\n\n- [ ] **one**\n\n</details>\n\n', 'After\n'])
-    expect(html).toMatch(/<details>[\s\S]*<strong>one<\/strong>[\s\S]*<\/details>/)
+    expect(html).toMatch(/<details\s[\s\S]*<strong>one<\/strong>[\s\S]*<\/details>/)
+  })
+
+  it('maps each accordion to its own source, including nested accordions in a CRLF note', () => {
+    const inner = '<details><summary>Inner</summary>\r\n\r\nWords\r\n\r\n</details>'
+    const outer = `<details><summary>Outer</summary>\r\n\r\n${inner}\r\n</details>`
+    const sibling = '<details><summary>Other</summary>\r\n\r\nMore\r\n\r\n</details>'
+    const md = `Before\r\n\r\n${outer}\r\n\r\n${sibling}\r\n\r\nAfter`
+    const html = renderBlocks(md)
+    const ranges = [...html.matchAll(/data-accordion-start="(\d+)" data-accordion-end="(\d+)"/g)]
+    expect(ranges.map(([, start, end]) => md.slice(Number(start), Number(end)))).toEqual([outer, inner, sibling])
   })
 
   it('finds only the checkbox opening each task item', () => {

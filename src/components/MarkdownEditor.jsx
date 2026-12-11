@@ -35,7 +35,7 @@ const NONE = []
 
 const NO_FILES = {}
 
-const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, onUndo, onRedo, onDone, locked: lockedKeys = NONE, files = NO_FILES, path }, textareaRef) {
+const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, onUndo, onRedo, onDone, locked: lockedKeys = NONE, files = NO_FILES, path, label }, textareaRef) {
   const repo = useNav()?.repo
   const lockedKey = lockedKeys.join('\n')
   const locked = useMemo(() => lockedKey ? lockedKey.split('\n') : NONE, [lockedKey]) // the same list while its keys are
@@ -199,6 +199,7 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
       )}
       <textarea
         ref={setRef}
+        aria-label={label}
         className={cn(TEXT_LAYOUT, 'absolute inset-0 overflow-y-auto bg-transparent text-transparent caret-foreground selection:bg-primary/30 resize-none outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')}
         value={content}
         onChange={handleChange}

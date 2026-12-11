@@ -25,7 +25,8 @@ export function useNote(entry, edited, onEdit, required, order) {
   const onEditRef = useRef(onEdit)
   const latestRef = useRef(null) // the text as shown
   const editingRef = useRef(false)
-  const startRef = useRef(null) // the text when editing began
+  const startRef = useRef(null)
+  const finishRef = useRef(null) // optional formatting limited to the edited accordion // the text when editing began
   const shaRef = useRef(entry.sha) // the GitHub version being loaded or shown; an older load that ends later is ignored
   const loadedRef = useRef(false) // a version has loaded (the text is shown)
   const editedRef = useRef(edited) // this device's text of the note in the local changes, as of the last render
@@ -120,6 +121,7 @@ export function useNote(entry, edited, onEdit, required, order) {
     const latest = latestRef.current
     if (!editingRef.current || latest === null) return latest
     try {
+      if (finishRef.current) return finishRef.current(latest)
       const dated = withFixedDates(latest)
       if (!requiredRef.current?.length || latest === startRef.current) return dated
       const kept = withKeys(dated, requiredRef.current)
@@ -131,7 +133,8 @@ export function useNote(entry, edited, onEdit, required, order) {
     }
   }
 
-  function beginEdit() {
+  function beginEdit(finish = null) {
+    finishRef.current = finish
     editingRef.current = true
     startRef.current = latestRef.current
   }
