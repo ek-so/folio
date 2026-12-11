@@ -7,9 +7,9 @@ import MoreMenu from '@/components/MoreMenu.jsx'
 import { CardTile } from '@/components/ui/card-tile.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import { useBlob } from '@/hooks/useBlob.js'
-import { capturePreview, previewPaths } from './capturePreview.js'
+import { captureLinkPreview, previewPaths } from './captureLinkPreview.js'
 
-export default function CollectionCard({ link, folder, services, hidden, canEdit, onToggle }) {
+export default function LinkPreviewCard({ link, folder, services, hidden, canEdit, onToggle }) {
   const { href, label } = link
   const [paths, setPaths] = useState(null)
   const [picking, setPicking] = useState(false)
@@ -36,7 +36,7 @@ export default function CollectionCard({ link, folder, services, hidden, canEdit
   async function capture() {
     setBusy(true)
     try {
-      const image = await capturePreview()
+      const image = await captureLinkPreview()
       await services.savePreview(image, path)
       setPicking(false)
       toast.success('Preview saved')

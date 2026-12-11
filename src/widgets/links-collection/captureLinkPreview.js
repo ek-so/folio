@@ -10,7 +10,7 @@ export async function previewPaths(folder, href) {
   }
 }
 
-export async function capturePreview() {
+export async function captureLinkPreview() {
   const stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio: false })
   const video = document.createElement('video')
   let timer

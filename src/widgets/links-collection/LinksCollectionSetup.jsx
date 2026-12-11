@@ -1,7 +1,7 @@
 import FolderSheet from '@/components/FolderSheet.jsx'
-import { writeCollection } from './collections.js'
+import { writeCollection } from './linksCollection.js'
 
-export default function CollectionsSetup({ services, onCreate, onClose }) {
+export default function LinksCollectionSetup({ services, onCreate, onClose }) {
   return (
     <FolderSheet
       title="Select folder"

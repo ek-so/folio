@@ -1,13 +1,13 @@
 import { Link } from '@phosphor-icons/react'
 import { later } from '@/lib/later.js'
-import { collectionsPath, parseCollection, writeCollection } from './collections.js'
+import { collectionsPath, parseCollection, writeCollection } from './linksCollection.js'
 
 export default {
   type: 'collections',
-  label: 'Collection',
+  label: 'Links Collection',
   icon: Link,
-  Widget: later(() => import('./CollectionsWidget.jsx')),
-  Setup: later(() => import('./CollectionsSetup.jsx')),
+  Widget: later(() => import('./LinksCollectionWidget.jsx')),
+  Setup: later(() => import('./LinksCollectionSetup.jsx')),
   moved(ch, id, from, to, isDir, { config }) {
     if (!isDir) return ch
     const settings = parseCollection(config.readIn(ch, collectionsPath(id)))

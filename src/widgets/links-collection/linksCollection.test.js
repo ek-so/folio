@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks } from './collections.js'
+import { collectionLinks } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest'
-import { capturePreview } from './capturePreview.js'
+import { captureLinkPreview } from './captureLinkPreview.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -23,7 +23,7 @@ test('captures one scaled JPEG frame and stops sharing the tab', async () => {
   const image = new Blob([], { type: 'image/jpeg' })
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(callback => callback(image))
 
-  await expect(capturePreview()).resolves.toBe(image)
+  await expect(captureLinkPreview()).resolves.toBe(image)
   expect(getDisplayMedia).toHaveBeenCalledWith({ video: { displaySurface: 'browser' }, audio: false })
   expect(drawImage).toHaveBeenCalledWith(expect.any(HTMLVideoElement), 0, 0, 960, 540)
   expect(stop).toHaveBeenCalledOnce()

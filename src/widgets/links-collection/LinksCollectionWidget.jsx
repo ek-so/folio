@@ -5,10 +5,10 @@ import { EMPTY, EmptyMessage } from '@/components/EmptyState.jsx'
 import FolderSheet from '@/components/FolderSheet.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
-import CollectionCard from './CollectionCard.jsx'
-import { collectionLinks, collectionsPath, parseCollection, writeCollection } from './collections.js'
+import LinkPreviewCard from './LinkPreviewCard.jsx'
+import { collectionLinks, collectionsPath, parseCollection, writeCollection } from './linksCollection.js'
 
-export default function CollectionsWidget({ id, services, onRemove }) {
+export default function LinksCollectionWidget({ id, services, onRemove }) {
   const { config, entries, notes } = services
   const file = config.read(collectionsPath(id))
   const settings = parseCollection(file.text)
@@ -38,9 +38,9 @@ export default function CollectionsWidget({ id, services, onRemove }) {
   return (
     <>
       <WidgetFrame
-        title="Collection"
+        title="Links Collection"
         subtitle={settings ? folder || services.repoName : undefined}
-        noun="collection widget"
+        noun="links collection widget"
         onRemove={onRemove}
         canEdit={services.canEdit}
         ready={file.ready}
@@ -56,7 +56,7 @@ export default function CollectionsWidget({ id, services, onRemove }) {
         }
       >{() => (
         <>
-          <CollectionCards links={visible} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} />
+          <LinkPreviewCards links={visible} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} />
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !visible.length && (
             <EmptyMessage emoji={EMPTY.list}>{links.length ? 'All links are hidden' : 'No website links found'}</EmptyMessage>
@@ -66,7 +66,7 @@ export default function CollectionsWidget({ id, services, onRemove }) {
       {picking && <FolderSheet title="Select folder" folders={folders} onPick={pick} onClose={() => setPicking(false)} />}
       {showHidden && (
         <BottomSheet title="Hidden links" wide onClose={() => setShowHidden(false)}>
-          <CollectionCards links={hiddenLinks} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} />
+          <LinkPreviewCards links={hiddenLinks} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} />
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !hiddenLinks.length && <EmptyMessage emoji={EMPTY.list}>No hidden links</EmptyMessage>}
         </BottomSheet>
@@ -75,12 +75,12 @@ export default function CollectionsWidget({ id, services, onRemove }) {
   )
 }
 
-function CollectionCards({ links, folder, services, canEdit, hidden = false, onToggle }) {
+function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle }) {
   if (!links.length) return null
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
       {links.map(link => (
-        <CollectionCard
+        <LinkPreviewCard
           key={JSON.stringify([folder, link.href])}
           link={link}
           folder={folder}
