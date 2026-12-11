@@ -54,6 +54,7 @@ export default function CollectionCard({ link, folder, services, hidden, canEdit
       <CardTile
         media={entry && <PreviewImage key={entry.sha} sha={entry.sha} />}
         titleFirst
+        className="bg-card hover:bg-card hover-lift"
         title={<><span className="block truncate font-medium">{label}</span><span className="block truncate text-xs text-muted-foreground">{href}</span></>}
         tooltip={href}
         onClick={openSite}
