@@ -50,7 +50,7 @@ Pinned notes use the same `NoteCard` property rule as boards and planners. Each 
 - **Card:** one, the note's markdown as a preview (`MarkdownPreview`; without the "# heading" its title comes from, `hideTitle`, `withoutTitleHeading`, since the widget's title shows it), its `height` tall even when the note is shorter (a double tap under it edits from its end); what doesn't fit fades out at the bottom (`useOverflows`). On desktop its bottom edge drags to change the height (`ResizeHandle` `edge="bottom"`, also ↑/↓ by 50; double click: the default; saved when let go). Links, checkboxes, badges, grips and tables work as in the note (a tick saves through `editNote`; none on a locked note). Any other tap opens the note, after waiting `DOUBLE_TAP_MS` for a second; a double tap opens it in the editor at the tapped word (`editFile`, App's `editAt`). A note not on the device yet says so. A gone note's card is dashed, "This note is gone. Tap to select another.", and a tap opens the picker.
 - Removing the widget keeps its note.
 
-## Collections (`widgets/collections/`)
+## Collection (`widgets/collections/`)
 
 - Select a folder to show a card for each distinct HTTP or HTTPS link in its Markdown notes, including subfolders. Cards open the website and show the link label and domain.
 - The widget’s menu has Select folder… and Edit visibility…. Show and Hide apply to this widget and save immediately.

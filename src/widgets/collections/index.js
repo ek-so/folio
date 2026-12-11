@@ -4,7 +4,7 @@ import { collectionsPath, parseCollection, writeCollection } from './collections
 
 export default {
   type: 'collections',
-  label: 'Collections',
+  label: 'Collection',
   icon: Link,
   Widget: later(() => import('./CollectionsWidget.jsx')),
   Setup: later(() => import('./CollectionsSetup.jsx')),

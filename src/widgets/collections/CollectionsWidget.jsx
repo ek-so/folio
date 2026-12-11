@@ -41,7 +41,7 @@ export default function CollectionsWidget({ id, services, onRemove }) {
   return (
     <>
       <WidgetFrame
-        title="Collections"
+        title="Collection"
         subtitle={settings ? folder || services.repoName : undefined}
         noun="collection widget"
         onRemove={onRemove}
