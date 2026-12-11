@@ -60,9 +60,9 @@ export default function CollectionCard({ link, folder, services, hidden, canEdit
 
 function PreviewImage({ sha }) {
   const { base64, error } = useBlob(sha)
-  if (base64) return <img src={`data:image/jpeg;base64,${base64}`} alt="" className="aspect-video w-full rounded-sm object-cover" />
+  if (base64) return <img src={`data:image/jpeg;base64,${base64}`} alt="" className="aspect-video w-full object-cover" />
   return (
-    <span className="flex aspect-video w-full items-center justify-center rounded-sm bg-muted px-space text-muted-foreground">
+    <span className="flex aspect-video w-full items-center justify-center bg-muted px-space text-muted-foreground">
       {error === 'offline' ? 'Preview unavailable offline' : error ? 'Preview couldn’t load' : 'Loading preview…'}
     </span>
   )
