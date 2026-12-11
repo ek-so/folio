@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { blobShaOf, toBase64 } from '../lib/github.js'
+import { isCollectionPreview } from '../lib/viewsConfig.js'
 import { cache } from '../lib/cache.js'
 import { nameError, freePath, virtualFiles, upload, replaceUpload, MAX_UPLOAD_BYTES } from '../lib/changes.js'
 
@@ -34,7 +35,8 @@ export function useUploads(repo, assets) {
       const now = virtualFiles(remoteFiles, c)
       validate?.(now)
       const target = replace && now[path] ? path : freePath(c, now, path)
-      return assets.record(target)(replace && now[path] ? replaceUpload(c, now[path], sha) : upload(c, remoteFiles, target, sha))
+      const next = replace && now[path] ? replaceUpload(c, now[path], sha) : upload(c, remoteFiles, target, sha)
+      return isCollectionPreview(target) ? next : assets.record(target)(next)
     })
   }
 

@@ -7,19 +7,20 @@ import MoreMenu from '@/components/MoreMenu.jsx'
 import { CardTile } from '@/components/ui/card-tile.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import { useBlob } from '@/hooks/useBlob.js'
-import { capturePreview, previewPath } from './capturePreview.js'
+import { capturePreview, previewPaths } from './capturePreview.js'
 
 export default function CollectionCard({ link, folder, services, hidden, canEdit, onToggle }) {
   const { href, label } = link
-  const [path, setPath] = useState(null)
+  const [paths, setPaths] = useState(null)
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
-  const entry = path && services.entries[path]
+  const path = paths?.saved
+  const entry = paths && (services.previewEntry(path) ?? services.entries[paths.legacy])
   const supported = typeof navigator.mediaDevices?.getDisplayMedia === 'function'
 
   useEffect(() => {
     let active = true
-    previewPath(folder, href).then(next => { if (active) setPath(next) }, () => {})
+    previewPaths(folder, href).then(next => { if (active) setPaths(next) }, () => {})
     return () => { active = false }
   }, [folder, href])
 
@@ -36,7 +37,7 @@ export default function CollectionCard({ link, folder, services, hidden, canEdit
     setBusy(true)
     try {
       const image = await capturePreview()
-      await services.savePreview(image, path, folder)
+      await services.savePreview(image, path)
       setPicking(false)
       toast.success('Preview saved')
     } catch (error) {

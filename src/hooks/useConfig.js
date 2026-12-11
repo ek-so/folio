@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { getBlob } from '../lib/github.js'
 import { add, setEdit, remove, virtualFiles } from '../lib/changes.js'
-import { isConfigPath } from '../lib/viewsConfig.js'
+import { isCollectionPreview, isConfigPath } from '../lib/viewsConfig.js'
 
 // The app's settings kept in the repo: the files in `.folio/` (the views,
 // lib/viewsConfig.js; each board, widgets/board/board.js). `read(path)` is { ready, text }:
@@ -15,7 +15,7 @@ import { isConfigPath } from '../lib/viewsConfig.js'
 // step; Sync commits them like any edit.
 export function useConfig({ remote, virtual, changes }) {
   const [copies, setCopies] = useState({}) // blob sha -> text, null if it couldn't be read
-  const shas = Object.entries(virtual).filter(([path, e]) => isConfigPath(path) && e.sha !== null).map(([, e]) => e.sha)
+  const shas = Object.entries(virtual).filter(([path, e]) => isConfigPath(path) && !isCollectionPreview(path) && e.sha !== null).map(([, e]) => e.sha)
   const wanted = shas.filter(sha => !(sha in copies)).join()
   const fetching = useRef(new Set()) // shas being fetched: each is asked for once at a time
 

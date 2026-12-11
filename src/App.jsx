@@ -396,10 +396,9 @@ export default function App() {
     remoteText: links.remoteText,
     repoName: auth.repo?.split('/')[1] ?? '',
     config,
-    savePreview: (file, path, folder) => uploads.storeFile(file, path, true, files => {
-      if (storage.getRepo() !== auth.repo || (folder && !getAllFolders(files).includes(folder))) {
-        throw new Error('The preview folder is no longer available.')
-      }
+    previewEntry: path => virtual[path],
+    savePreview: (file, path) => uploads.storeFile(file, path, true, () => {
+      if (storage.getRepo() !== auth.repo) throw new Error('The preview repository has changed.')
       if (locks.isLocked(path)) throw new Error('This preview image is locked.')
     }),
     tagColors,

@@ -15,6 +15,9 @@ export const DEFAULT_VIEWS = [{ id: 'home', name: 'Home' }]
 // Ids that belong to other pages
 const RESERVED = ['files', 'graph', 'settings', 'links', 'docs'] // 'settings' was a page: kept out of view ids still
 
+export const COLLECTION_PREVIEWS_DIR = '.folio/collection-previews'
+export const isCollectionPreview = path => path.startsWith(COLLECTION_PREVIEWS_DIR + '/')
+
 export const isConfigPath = path => path === '.folio' || path.startsWith('.folio/')
 
 // The views a file's text holds: the default for no file (undefined), null for

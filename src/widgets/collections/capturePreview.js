@@ -1,9 +1,13 @@
 import { blobSha } from '@/lib/github.js'
+import { COLLECTION_PREVIEWS_DIR } from '@/lib/viewsConfig.js'
 
-// The URL determines the filename, so previews in the same folder can be shared by multiple widgets.
-export async function previewPath(folder, href) {
-  const hash = await blobSha(href)
-  return `${folder ? folder + '/' : ''}.assets/link-preview-${hash}.jpg`
+// The normalized URL is the same key wherever it appears in the repository.
+export async function previewPaths(folder, href) {
+  const name = `link-preview-${await blobSha(href)}.jpg`
+  return {
+    saved: `${COLLECTION_PREVIEWS_DIR}/${name}`,
+    legacy: `${folder ? folder + '/' : ''}.assets/${name}`,
+  }
 }
 
 export async function capturePreview() {
