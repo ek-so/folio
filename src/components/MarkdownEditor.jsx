@@ -35,7 +35,7 @@ const NONE = []
 
 const NO_FILES = {}
 
-const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, onUndo, onRedo, onDone, locked: lockedKeys = NONE, files = NO_FILES, path, label }, textareaRef) {
+const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, onUndo, onRedo, onDone, locked: lockedKeys = NONE, files = NO_FILES, path, inline, label }, textareaRef) {
   const repo = useNav()?.repo
   const lockedKey = lockedKeys.join('\n')
   const locked = useMemo(() => lockedKey ? lockedKey.split('\n') : NONE, [lockedKey]) // the same list while its keys are
@@ -170,7 +170,8 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
 
   return (
     // data-no-pull: drags here scroll, never refresh
-    <div ref={boxRef} className="relative flex-1 min-h-0 bg-card" data-no-pull>
+    <div ref={boxRef} className={cn("relative flex-1 min-h-0 bg-card", inline && "mb-space")} data-no-pull>
+      {inline && <pre aria-hidden="true" className={cn(TEXT_LAYOUT, "invisible m-0 h-auto max-h-[50dvh] overflow-hidden")}>{content}{'\n'}</pre>}
       {band && (
         // Clipped to the editor; the scroll moves it at once, only a move to another line glides
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">

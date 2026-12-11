@@ -42,7 +42,7 @@
 .editor-preview > [data-diff=added] { background: color-mix(in oklab, var(--success) var(--tag-tint), var(--card)); }
 .editor-preview > [data-diff=removed] { background: color-mix(in oklab, var(--destructive) var(--tag-tint), var(--card)); color: var(--color-destructive-ink); text-decoration: line-through; }
 /* Blocks' grips: in a left gutter as wide as a grip, at the block's first line; with a mouse only while it's hovered, on touch faint */
-.editor-preview:has(> [data-src] > .block-grip) { padding-inline: calc(var(--space) + var(--grip-w)); }
+.editor-preview:is(.editing-accordion, :has(> [data-src] > .block-grip)) { padding-inline: calc(var(--space) + var(--grip-w)); }
 .editor-preview > [data-src]:has(> .block-grip) { position: relative; }
 .editor-preview .block-grip { position: absolute; top: 0; right: 100%; width: var(--grip-w); height: 1lh; opacity: 0.8; }
 /* Beside a heading, its line is the heading's: the grip's font size is the heading's (h1–h3 above), so 1lh matches it and the grip is centred on its text */
@@ -88,7 +88,7 @@
 .editor-preview details[open] > summary > .summary-caret { transform: rotate(90deg); }
 /* Inline code: the preview's and a code chunk anywhere else (.code-chunk, e.g. the sign-in's new repo name) */
 .editor-preview code, .code-chunk { background: var(--code-bg); padding: 2px 6px; border-radius: 4px; font-family: 'SF Mono', monospace; font-size: 13px; }
-.editor-preview pre { max-width: 100%; background: var(--code-bg); padding: 16px; border-radius: 12px; overflow-x: auto; margin: 0 0 14px; }
+.editor-preview pre:where(:not([data-no-pull] *)) { max-width: 100%; background: var(--code-bg); padding: 16px; border-radius: 12px; overflow-x: auto; margin: 0 0 14px; }
 .editor-preview pre code { background: none; padding: 0; }
 .editor-preview blockquote { border-left: 3px solid var(--accent); padding-left: 16px; color: var(--muted-foreground); margin: 0 0 14px; }
 .editor-preview .callout { --c: var(--callout-note); border-left-color: var(--c); background: color-mix(in oklab, var(--c) var(--callout-tint), var(--background)); color: var(--foreground); padding: 12px 16px; border-radius: 0 8px 8px 0; }

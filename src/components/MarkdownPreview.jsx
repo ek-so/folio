@@ -316,7 +316,7 @@ const repoImages = (root, notePath) => [...root.querySelectorAll('img')]
 // visibleOffset() is the markdown offset of the first block on screen, where
 // editing starts. `children` render above the note (a double tap there edits
 // from the start of the file) and `footer` below it; both scroll with it.
-const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, files, marks, hideTitle, scrollTo, accordionState, onDoubleTap, onChange, onOpenFile, onNavigate, footer, children }, handle) {
+const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, files, marks, hideTitle, scrollTo, accordionState, editAccordionAt, accordionEditor, onDoubleTap, onChange, onOpenFile, onNavigate, footer, children }, handle) {
   const ref = useRef()
   const scrollRef = useRef()
   const lastTap = useRef(null) // { time, x, y } of the previous tap on text
@@ -415,7 +415,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   const images = useRepoImages(imagePaths, files)
 
   // Repo images swapped for loaded data URLs
-  const withImages = useMemo(() => {
+  const loadedHtml = useMemo(() => {
     const tpl = document.createElement('template')
     tpl.innerHTML = html
     for (const [img, repoPath] of repoImages(tpl.content, path)) {
@@ -424,6 +424,13 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     }
     return tpl.innerHTML
   }, [html, images, path])
+
+  // Keep the portal mounted while typing, even if a preview image finishes loading.
+  const editingHtml = useRef(null)
+  const withImages = editAccordionAt === undefined ? loadedHtml : editingHtml.current ?? loadedHtml
+  useLayoutEffect(() => {
+    editingHtml.current = editAccordionAt === undefined ? null : withImages
+  }, [editAccordionAt, withImages])
 
   useEffect(() => {
     if (scrollTo === null || scrollTo === undefined) return
@@ -460,6 +467,24 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     setColumnSpots([...ref.current.querySelectorAll('.table-column')])
     setCellSpots([...ref.current.querySelectorAll('.table-cell')])
   }, [withImages])
+
+  const [editorHost, setEditorHost] = useState(null)
+  useLayoutEffect(() => {
+    if (editAccordionAt === undefined) {
+      setEditorHost(null)
+      return
+    }
+    const details = ref.current.querySelector(`details[data-accordion-start="${editAccordionAt}"]`)
+    if (!details) return
+    const host = document.createElement('div')
+    details.before(host)
+    details.hidden = true
+    setEditorHost(host)
+    return () => {
+      details.hidden = false
+      host.remove()
+    }
+  }, [editAccordionAt, withImages])
 
   useEffect(() => setTableViews({}), [path]) // another note: no filters
 
@@ -682,13 +707,14 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
       {children && <div onClick={e => { if (!isPortaled(e) && !e.target.closest('a') && isDoubleTap(e)) onDoubleTap?.(0, { x: e.clientX, y: e.clientY }) }}>{children}</div>}
       <div
         ref={ref}
-        className={cn('editor-preview min-w-0 break-words leading-relaxed touch-manipulation [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-md', 'p-space text-base')}
+        className={cn('editor-preview min-w-0 break-words leading-relaxed touch-manipulation [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-md', 'p-space text-base', accordionEditor && 'editing-accordion')}
         onClick={handleClick}
         onPointerOver={hoverRow}
         onCopy={copyPlainSpaces}
         onPointerLeave={() => { hovered.current?.forEach(g => g.removeAttribute('data-hover')); hovered.current = null }}
         dangerouslySetInnerHTML={{ __html: withImages || '<p class="text-muted-foreground italic">Nothing to preview yet.</p>' }}
       />
+      {accordionEditor && editorHost && createPortal(accordionEditor, editorHost)}
       {carets.map((spot, i) => createPortal(<CaretRight />, spot, i))}
       {links.map((spot, i) => {
         const { href, text, kind, path: target } = spot.dataset

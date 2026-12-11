@@ -78,7 +78,7 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
       accordionState.current.clear()
     }
     history.breakGroup()
-    flushSync(() => { setAccordion(scope ? { before, after } : null); setMode('edit') })
+    flushSync(() => { setAccordion(scope ? { before, after, original: content } : null); setMode('edit') })
     const textarea = textareaRef.current
     if (!textarea) return
     const relative = at => scope && (at < scope.start || at >= scope.end) ? 0 : at - before.length
@@ -89,7 +89,7 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
   // The dates typed meanwhile are written as "17 Oct 2026, 14:30" on the way out (useNote)
   function finishEditing() {
     endEdit()
-    setEditedAt(start + (textareaRef.current?.selectionStart ?? 0))
+    setEditedAt(accordion ? null : textareaRef.current?.selectionStart ?? 0)
     setAccordion(null)
     setMode('preview')
   }
@@ -123,6 +123,10 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
     else queueMicrotask(() => startEditing(start, Math.min(editAt.end, content.length))) // after this commit: it flushes a render
     onEditAtDone()
   }, [editAt, ready])
+
+  const markdownEditor = mode === 'edit' && (
+    <MarkdownEditor ref={textareaRef} content={accordion ? content.slice(start, content.length - accordion.after.length) : content} onChange={text => history.onChange(accordion ? accordion.before + text + accordion.after : text)} onUndo={() => restore(history.undo())} onRedo={() => restore(history.redo())} onDone={finishEditing} locked={accordion ? undefined : valueScope?.locked} files={files} path={path} inline={Boolean(accordion)} label={accordion ? "Edit accordion" : undefined} />
+  )
 
   return (
     <FilePage
@@ -164,16 +168,16 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
         ) : (
           <EmptyMessage size="lg" className="px-space">{LOAD_ERRORS[loadError]}</EmptyMessage>
         )
-      ) : mode === 'edit' ? (
-        <MarkdownEditor ref={textareaRef} content={accordion ? content.slice(start, content.length - accordion.after.length) : content} onChange={text => history.onChange(accordion ? accordion.before + text + accordion.after : text)} onUndo={() => restore(history.undo())} onRedo={() => restore(history.redo())} onDone={finishEditing} locked={accordion ? undefined : valueScope?.locked} files={files} path={path} label={accordion ? "Edit accordion" : undefined} />
-      ) : (
+      ) : mode === 'edit' && !accordion ? markdownEditor : (
         <MarkdownPreview
           ref={previewRef}
-          content={content} path={path} files={files} scrollTo={editedAt} accordionState={accordionState}
-          onDoubleTap={(pos, at, scope) => locked ? setLockedTap(at) : startEditing(pos, pos, scope)} onChange={changeUnlocked} onOpenFile={onOpenFile} onNavigate={onNavigate}
+          content={accordion?.original ?? content} path={path} files={files} scrollTo={editedAt} accordionState={accordionState}
+          editAccordionAt={accordion ? start : undefined} accordionEditor={accordion && markdownEditor}
+          onDoubleTap={accordion ? undefined : (pos, at, scope) => locked ? setLockedTap(at) : startEditing(pos, pos, scope)}
+          onChange={accordion ? undefined : changeUnlocked} onOpenFile={onOpenFile} onNavigate={onNavigate}
           footer={<Backlinks links={backlinks} onOpen={onOpenFile} />}
         >
-          <PropertyBadges props={ordered(frontMatter(content)?.props ?? [], valueScope?.order)} withReminders path={path} files={files} title="Properties" onChange={locked ? undefined : setProperty} {...propertyActions} className="px-space pt-space" />
+          <PropertyBadges props={ordered(frontMatter(content)?.props ?? [], valueScope?.order)} withReminders path={path} files={files} title="Properties" onChange={locked || accordion ? undefined : setProperty} {...(accordion ? undefined : propertyActions)} className="px-space pt-space" />
         </MarkdownPreview>
       )}
       <Popover open={Boolean(lockedTap && locked)} onOpenChange={open => { if (!open) setLockedTap(null) }}>
