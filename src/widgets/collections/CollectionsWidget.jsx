@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Eye, EyeSlash, FolderOpen } from '@phosphor-icons/react'
+import { EyeSlash, FolderOpen } from '@phosphor-icons/react'
+import BottomSheet from '@/components/BottomSheet.jsx'
 import { EMPTY, EmptyMessage } from '@/components/EmptyState.jsx'
 import FolderSheet from '@/components/FolderSheet.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
@@ -19,7 +20,8 @@ export default function CollectionsWidget({ id, services, onRemove }) {
   const [showHidden, setShowHidden] = useState(false)
   const canEdit = services.canEdit && !!settings
   const hidden = new Set(settings?.hidden)
-  const visible = links.filter(link => showHidden || !hidden.has(link.href))
+  const visible = links.filter(link => !hidden.has(link.href))
+  const hiddenLinks = links.filter(link => hidden.has(link.href))
   const folders = ['', ...services.folders]
   const pick = folder => {
     services.update(writeCollection(config, id, { ...settings, folder }))
@@ -47,30 +49,14 @@ export default function CollectionsWidget({ id, services, onRemove }) {
         menu={
           <>
             <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking(true)}><FolderOpen /> Select folder…</DropdownMenuItem>
-            {(showHidden || links.some(link => hidden.has(link.href))) && (
-              <DropdownMenuItem onSelect={() => setShowHidden(value => !value)}>
-                {showHidden ? <EyeSlash /> : <Eye />}{showHidden ? 'Hide hidden links' : 'Show hidden links'}
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem disabled={!settings} onSelect={() => setShowHidden(true)}>
+              <EyeSlash /> Hidden links
+            </DropdownMenuItem>
           </>
         }
       >{() => (
         <>
-          {visible.length > 0 && (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
-              {visible.map(link => (
-                <CollectionCard
-                  key={JSON.stringify([folder, link.href])}
-                  link={link}
-                  folder={folder}
-                  services={services}
-                  hidden={hidden.has(link.href)}
-                  canEdit={canEdit}
-                  onToggle={() => toggle(link.href)}
-                />
-              ))}
-            </div>
-          )}
+          <CollectionCards links={visible} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} />
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !visible.length && (
             <EmptyMessage emoji={EMPTY.list}>{links.length ? 'All links are hidden' : 'No website links found'}</EmptyMessage>
@@ -78,7 +64,32 @@ export default function CollectionsWidget({ id, services, onRemove }) {
         </>
       )}</WidgetFrame>
       {picking && <FolderSheet title="Select folder" folders={folders} onPick={pick} onClose={() => setPicking(false)} />}
-
+      {showHidden && (
+        <BottomSheet title="Hidden links" wide onClose={() => setShowHidden(false)}>
+          <CollectionCards links={hiddenLinks} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} />
+          {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
+          {!missing && !hiddenLinks.length && <EmptyMessage emoji={EMPTY.list}>No hidden links</EmptyMessage>}
+        </BottomSheet>
+      )}
     </>
+  )
+}
+
+function CollectionCards({ links, folder, services, canEdit, hidden = false, onToggle }) {
+  if (!links.length) return null
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
+      {links.map(link => (
+        <CollectionCard
+          key={JSON.stringify([folder, link.href])}
+          link={link}
+          folder={folder}
+          services={services}
+          hidden={hidden}
+          canEdit={canEdit}
+          onToggle={() => onToggle(link.href)}
+        />
+      ))}
+    </div>
   )
 }

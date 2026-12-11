@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Camera, Eye, EyeSlash, Link } from '@phosphor-icons/react'
+import { Camera, Eye, EyeSlash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import MoreMenu from '@/components/MoreMenu.jsx'
 import { CardTile } from '@/components/ui/card-tile.jsx'
@@ -8,7 +8,7 @@ import { useBlob } from '@/hooks/useBlob.js'
 import { capturePreview, previewPath } from './capturePreview.js'
 
 export default function CollectionCard({ link, folder, services, hidden, canEdit, onToggle }) {
-  const { href, label, hostname } = link
+  const { href, label } = link
   const [path, setPath] = useState(null)
   const [busy, setBusy] = useState(false)
   const entry = path && services.entries[path]
@@ -37,10 +37,9 @@ export default function CollectionCard({ link, folder, services, hidden, canEdit
 
   return (
     <CardTile
-      icon={<Link />}
       media={entry && <PreviewImage key={entry.sha} sha={entry.sha} />}
-      dimmed={hidden}
-      title={<>{label}<span className="block truncate text-xs text-muted-foreground">{hostname}</span></>}
+      titleFirst
+      title={<><span className="block truncate font-medium">{label}</span><span className="block truncate text-xs text-muted-foreground">{href}</span></>}
       tooltip={href}
       onClick={() => window.open(href, '_blank', 'noopener,noreferrer')}
       trailing={canEdit && (

@@ -64,7 +64,7 @@ Pinned notes use the same `NoteCard` property rule as boards and planners. Each 
 
 ## Collection (`widgets/collections/`)
 
-- Select a folder to show a card for each distinct HTTP or HTTPS link in its Markdown notes, including subfolders. Cards open the website and show the link label and domain.
-- Each card’s menu has Hide link or Show link. Use Show hidden links in the widget menu to reveal hidden cards. Visibility changes save immediately to the widget.
+- Select a folder to show a card for each distinct HTTP or HTTPS link in its Markdown notes, including subfolders. Cards open the website and show the link label and URL above the preview.
+- Hide link in a card’s menu moves it to the Hidden links dialog, available below Select folder… in the widget menu. The dialog uses the same preview cards, with Show link to restore them. Visibility changes save immediately to the widget.
 - `.folio/collections/<id>.json` stores the folder and hidden link references. The URLs shown on cards come from the notes. The selected folder follows moves and renames.
 - Open a website, then choose Capture preview… in its card menu and select its browser tab. Folio captures one still image and saves it through the normal upload and sync pipeline as `.assets/link-preview-<URL hash>.jpg` inside the selected folder. Replace preview… updates that image. Widgets pointed at the same folder can use the same previews.

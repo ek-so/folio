@@ -11,8 +11,9 @@ export function TileIcon({ tint, children }) {
 // it (`tall`: two lines tall even for a short name, so tiles are the same height; File manager
 // sets it when any name in the folder wraps), `trailing` (⋯) in the top right corner. Takes the same
 // props as ListRow (plus `tint`: { className, style } of the square behind the icon), so a list and its cards show the same things.
+// `titleFirst` puts a left-aligned title above the media with room for its menu.
 // `className` and `tileProps` (drag and drop) go on the tile itself.
-export function CardTile({ icon, media, title, trailing, onClick, tint, tall, dimmed, changed, disabled, tooltip, className, tileProps }) {
+export function CardTile({ icon, media, title, titleFirst, trailing, onClick, tint, tall, dimmed, changed, disabled, tooltip, className, tileProps }) {
   // The tooltip is on the whole row, so it also explains a row that can't be opened
   return (
     <Tip content={tooltip}>
@@ -28,19 +29,21 @@ export function CardTile({ icon, media, title, trailing, onClick, tint, tall, di
         onClick={onClick}
         disabled={disabled}
         className={cn(
-          'flex min-w-0 flex-1 flex-col items-center gap-2 rounded-sm px-2 pb-3 pt-space text-center text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default',
+          'flex min-w-0 flex-1 flex-col gap-2 rounded-sm px-2 pb-3 pt-space text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default',
+          titleFirst ? 'items-start text-left' : 'items-center text-center',
           dimmed && 'opacity-50',
         )}
       >
-        {media ?? <TileIcon tint={tint}>{icon}</TileIcon>}
-        <span className={cn('line-clamp-2 w-full break-words', tall && 'min-h-[2lh]')}>
+        {!titleFirst && (media ?? <TileIcon tint={tint}>{icon}</TileIcon>)}
+        <span className={cn('line-clamp-2 w-full break-words', tall && 'min-h-[2lh]', titleFirst && trailing && 'pr-[calc(var(--spacing-control-md)+var(--space-xs))]')}>
           <span data-card-label>
             {title}
             {changed && <Dot className="ml-1.5 align-middle" />}
           </span>
         </span>
+        {titleFirst && media}
       </button>
-      {trailing && <div className="absolute right-1 top-1">{trailing}</div>}
+      {trailing && <div className={cn('absolute right-1', titleFirst ? 'top-space-sm' : 'top-1')}>{trailing}</div>}
     </div>
     </Tip>
   )
