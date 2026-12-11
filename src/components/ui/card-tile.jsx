@@ -29,8 +29,8 @@ export function CardTile({ icon, media, title, titleFirst, trailing, onClick, ti
         onClick={onClick}
         disabled={disabled}
         className={cn(
-          'flex min-w-0 flex-1 flex-col rounded-sm pt-space text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default',
-          titleFirst ? 'items-start text-left' : 'items-center gap-2 px-2 pb-3 text-center',
+          'flex min-w-0 flex-1 flex-col rounded-sm text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default',
+          titleFirst ? 'items-start text-left' : 'items-center gap-2 px-2 pb-3 pt-space text-center',
           dimmed && 'opacity-50',
         )}
       >
@@ -38,8 +38,8 @@ export function CardTile({ icon, media, title, titleFirst, trailing, onClick, ti
         <span className={cn(
           'line-clamp-2 w-full break-words',
           tall && 'min-h-[2lh]',
-          titleFirst && 'px-space-sm pb-space-sm',
-          titleFirst && trailing && 'pr-[calc(var(--spacing-control-md)+var(--space-sm))]',
+          titleFirst && 'p-space',
+          titleFirst && trailing && 'pr-[calc(var(--spacing-control-md)+var(--space)*2)]',
         )}>
           <span data-card-label>
             {title}
@@ -48,7 +48,7 @@ export function CardTile({ icon, media, title, titleFirst, trailing, onClick, ti
         </span>
         {titleFirst && media && <span className="mt-auto block w-full overflow-hidden rounded-b-lg">{media}</span>}
       </button>
-      {trailing && <div className={cn('absolute right-1', titleFirst ? 'top-space-sm' : 'top-1')}>{trailing}</div>}
+      {trailing && <div className={cn('absolute', titleFirst ? 'right-space top-space' : 'right-1 top-1')}>{trailing}</div>}
     </div>
     </Tip>
   )
