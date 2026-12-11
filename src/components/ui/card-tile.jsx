@@ -20,7 +20,8 @@ export function CardTile({ icon, media, title, titleFirst, trailing, onClick, ti
     <div
       {...tileProps}
       className={cn(
-        'group relative flex flex-col rounded-lg border border-border transition-colors hover:bg-secondary/60 has-[[data-state=open]]:bg-secondary/60',
+        'group relative flex flex-col rounded-lg border border-border',
+        titleFirst ? 'bg-card hover-lift' : 'transition-colors hover:bg-secondary/60 has-[[data-state=open]]:bg-secondary/60',
         className,
       )}
     >
@@ -48,7 +49,7 @@ export function CardTile({ icon, media, title, titleFirst, trailing, onClick, ti
         </span>
         {titleFirst && media && <span className="mt-auto block w-full overflow-hidden rounded-b-lg border-t border-border">{media}</span>}
       </button>
-      {trailing && <div className={cn('absolute', titleFirst ? 'right-space top-space -mr-1.5 -mt-1.5' : 'right-1 top-1')}>{trailing}</div>}
+      {trailing && <div className={cn('absolute', titleFirst ? 'right-2.5 top-2.5' : 'right-1 top-1')}>{trailing}</div>}
     </div>
     </Tip>
   )
