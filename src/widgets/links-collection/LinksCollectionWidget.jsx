@@ -38,7 +38,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   return (
     <>
       <WidgetFrame
-        title="Links Collection"
+        title="Links collection"
         subtitle={settings ? folder || services.repoName : undefined}
         noun="links collection widget"
         onRemove={onRemove}
