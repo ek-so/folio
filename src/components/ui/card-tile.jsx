@@ -46,7 +46,7 @@ export function CardTile({ icon, media, title, titleFirst, trailing, onClick, ti
             {changed && <Dot className="ml-1.5 align-middle" />}
           </span>
         </span>
-        {titleFirst && media && <span className="mt-auto block w-full overflow-hidden rounded-b-lg">{media}</span>}
+        {titleFirst && media && <span className="mt-auto block w-full overflow-hidden rounded-b-lg border-t border-border">{media}</span>}
       </button>
       {trailing && <div className={cn('absolute', titleFirst ? 'right-space top-space' : 'right-1 top-1')}>{trailing}</div>}
     </div>
