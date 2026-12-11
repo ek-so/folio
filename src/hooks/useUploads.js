@@ -24,6 +24,20 @@ export function useUploads(repo, assets) {
     }
   }, [])
 
+  async function storeFile(file, path, replace, validate) {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const sha = await blobShaOf(bytes)
+    await cache.setBlob(sha, toBase64(bytes))
+    if (await cache.getBlob(sha) === undefined) throw new Error('Couldn’t store the file on this device.')
+    repo.update(c => {
+      const remoteFiles = repo.remoteFiles()
+      const now = virtualFiles(remoteFiles, c)
+      validate?.(now)
+      const target = replace && now[path] ? path : freePath(c, now, path)
+      return assets.record(target)(replace && now[path] ? replaceUpload(c, now[path], sha) : upload(c, remoteFiles, target, sha))
+    })
+  }
+
   async function add(fileList, folder) {
     if (!repo.remote) {
       setErrors([...fileList].map(f => [f.name, 'Files are still loading. Try again in a moment.']))
@@ -43,16 +57,7 @@ export function useUploads(repo, assets) {
         if (choice === 'replace') replace = true
       }
       try {
-        const bytes = new Uint8Array(await file.arrayBuffer())
-        const sha = await blobShaOf(bytes)
-        await cache.setBlob(sha, toBase64(bytes))
-        if (await cache.getBlob(sha) === undefined) throw new Error()
-        repo.update(c => {
-          const remoteFiles = repo.remoteFiles()
-          const now = virtualFiles(remoteFiles, c)
-          const target = replace && now[path] ? path : freePath(c, now, path)
-          return assets.record(target)(replace && now[path] ? replaceUpload(c, now[path], sha) : upload(c, remoteFiles, target, sha))
-        })
+        await storeFile(file, path, replace)
       } catch {
         failed.push([file.name, 'Couldn\'t store it on this device (storage full or unavailable).'])
       }
@@ -60,5 +65,5 @@ export function useUploads(repo, assets) {
     setErrors(failed)
   }
 
-  return { add, clash, errors, clearErrors: () => setErrors([]) }
+  return { add, storeFile, clash, errors, clearErrors: () => setErrors([]) }
 }

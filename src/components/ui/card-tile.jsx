@@ -12,7 +12,7 @@ export function TileIcon({ tint, children }) {
 // sets it when any name in the folder wraps), `trailing` (⋯) in the top right corner. Takes the same
 // props as ListRow (plus `tint`: { className, style } of the square behind the icon), so a list and its cards show the same things.
 // `className` and `tileProps` (drag and drop) go on the tile itself.
-export function CardTile({ icon, title, trailing, onClick, tint, tall, dimmed, changed, disabled, tooltip, className, tileProps }) {
+export function CardTile({ icon, media, title, trailing, onClick, tint, tall, dimmed, changed, disabled, tooltip, className, tileProps }) {
   // The tooltip is on the whole row, so it also explains a row that can't be opened
   return (
     <Tip content={tooltip}>
@@ -32,7 +32,7 @@ export function CardTile({ icon, title, trailing, onClick, tint, tall, dimmed, c
           dimmed && 'opacity-50',
         )}
       >
-        <TileIcon tint={tint}>{icon}</TileIcon>
+        {media ?? <TileIcon tint={tint}>{icon}</TileIcon>}
         <span className={cn('line-clamp-2 w-full break-words', tall && 'min-h-[2lh]')}>
           <span data-card-label>
             {title}

@@ -379,6 +379,9 @@ export default function App() {
     followTrails(moves.reduce((t, [from, to]) => movedTrails(t, from, to), trails))
   }
 
+  // Files dropped, picked or captured on this device are added as local changes.
+  const uploads = useUploads(repo, assets)
+
   // All a widget gets from the app (widgets/index.js): what the repo holds, the
   // settings files, and the app's own ways to change and open files
   const widgetServices = {
@@ -393,6 +396,12 @@ export default function App() {
     remoteText: links.remoteText,
     repoName: auth.repo?.split('/')[1] ?? '',
     config,
+    savePreview: (file, path, folder) => uploads.storeFile(file, path, true, files => {
+      if (storage.getRepo() !== auth.repo || (folder && !getAllFolders(files).includes(folder))) {
+        throw new Error('The preview folder is no longer available.')
+      }
+      if (locks.isLocked(path)) throw new Error('This preview image is locked.')
+    }),
     tagColors,
     scopeFor,
     update: fn => update(guarded(fn)), // a widget never edits a locked note
@@ -543,9 +552,6 @@ export default function App() {
     setNewFile(null)
     return null
   }
-
-  // Files dropped or picked on this device, added as local changes (useUploads)
-  const uploads = useUploads(repo, assets)
 
   // Recent updates' Undo: the commit `sha`'s files back to how they were before it, as local changes (lib/revert.js)
   const revert = useRevert(repo, locks.isLocked)
