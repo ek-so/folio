@@ -171,7 +171,7 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
   return (
     // data-no-pull: drags here scroll, never refresh
     <div ref={boxRef} className={cn("relative flex-1 min-h-0 bg-card", inline && "mb-space")} data-no-pull>
-      {inline && <pre aria-hidden="true" className={cn(TEXT_LAYOUT, "invisible m-0 h-auto max-h-[50dvh] overflow-hidden")}>{content}{'\n'}</pre>}
+      {inline && <pre aria-hidden="true" className={cn(TEXT_LAYOUT, 'invisible m-0 h-auto')}>{content}{'\n'}</pre>}
       {band && (
         // Clipped to the editor; the scroll moves it at once, only a move to another line glides
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -201,7 +201,7 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
       <textarea
         ref={setRef}
         aria-label={label}
-        className={cn(TEXT_LAYOUT, 'absolute inset-0 overflow-y-auto bg-transparent text-transparent caret-foreground selection:bg-primary/30 resize-none outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')}
+        className={cn(TEXT_LAYOUT, 'absolute inset-0 bg-transparent text-transparent caret-foreground selection:bg-primary/30 resize-none outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', inline ? 'overflow-hidden' : 'overflow-y-auto')}
         value={content}
         onChange={handleChange}
         onSelect={e => {
