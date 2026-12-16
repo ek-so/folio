@@ -37,7 +37,7 @@ const LOAD_ERRORS = {
   failed: "Couldn't open this note: GitHub didn't send it. Try again later.",
 }
 
-export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes, onEditNotes, tagColors, edited, onEdit, onNavigate, onOpenFile, columns, valueScope, backlinks, locked, isLocked, onToggleLock, editAt, onEditAtDone }) {
+export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes, onEditNotes, tagColors, edited, onEdit, onNavigate, onOpenFile, columns, valueScope, backlinks, locked, isLocked, onToggleLock, editAt, onEditAtDone, onAttach }) {
   const { content, change, loading, loadError, beginEdit, endEdit } = useNote(entry, edited, onEdit, valueScope?.required, valueScope?.order)
   // A property's change made on the text as it is after the one just before it, so two in one tap (a date and its
   // reminder) both stay
@@ -125,7 +125,7 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
   }, [editAt, ready])
 
   const markdownEditor = mode === 'edit' && (
-    <MarkdownEditor ref={textareaRef} content={accordion ? content.slice(start, content.length - accordion.after.length) : content} onChange={text => history.onChange(accordion ? accordion.before + text + accordion.after : text)} onUndo={() => restore(history.undo())} onRedo={() => restore(history.redo())} onDone={finishEditing} locked={accordion ? undefined : valueScope?.locked} files={files} path={path} inline={Boolean(accordion)} label={accordion ? "Edit accordion" : undefined} />
+    <MarkdownEditor ref={textareaRef} content={accordion ? content.slice(start, content.length - accordion.after.length) : content} onChange={text => history.onChange(accordion ? accordion.before + text + accordion.after : text)} onUndo={() => restore(history.undo())} onRedo={() => restore(history.redo())} onDone={finishEditing} locked={accordion ? undefined : valueScope?.locked} files={files} path={path} inline={Boolean(accordion)} label={accordion ? "Edit accordion" : undefined} onAttach={onAttach} />
   )
 
   return (

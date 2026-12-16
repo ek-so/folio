@@ -29,13 +29,15 @@ const TEXT_LAYOUT = 'w-full h-full p-space font-mono text-base leading-relaxed w
 // It glides to a new line (150ms) but moves with the text as it scrolls, clipped to the editor, and never blinks: the
 // cursor's offset is taken with the text it belongs to (`synced`), so a change the cursor hasn't followed yet (an undo, a
 // redo) leaves the band where it was until it has. Measured again only when the line or its wrapping changes.
+// Files dropped on it, or pasted (`onAttach(files)` → the markdown for each: a note's files live in `.assets` next to it,
+// lib/noteAssets.js), are put in at the cursor.
 // `locked`: property keys that can't be changed here (a planner's date and repeat: their badges change them): their lines
 // (`keyLines`) are greyed out, and typing that would change, add or remove one is refused, with a message.
 const NONE = []
 
 const NO_FILES = {}
 
-const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, onUndo, onRedo, onDone, locked: lockedKeys = NONE, files = NO_FILES, path, inline, label }, textareaRef) {
+const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, onUndo, onRedo, onDone, locked: lockedKeys = NONE, files = NO_FILES, path, inline, label, onAttach }, textareaRef) {
   const repo = useNav()?.repo
   const lockedKey = lockedKeys.join('\n')
   const locked = useMemo(() => lockedKey ? lockedKey.split('\n') : NONE, [lockedKey]) // the same list while its keys are
@@ -110,8 +112,28 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
     }
   }
 
+  // Files dropped or pasted (a screenshot): stored in the note's `.assets` (`onAttach`), and their markdown put in at the cursor
+  async function attach(files) {
+    const t = own.current
+    const [from, to] = selection.current
+    const markdown = await onAttach(files)
+    if (!markdown.length || !t.isConnected) return // none stored, or the editor closed meanwhile
+    t.focus()
+    insert(t, from, to, markdown.join('\n'))
+  }
+
+  function handleDrop(e) {
+    if (!onAttach || !e.dataTransfer.files.length) return
+    e.preventDefault()
+    attach([...e.dataTransfer.files])
+  }
+
   // A share link of this repo pasted: the note link to what it names
   function handlePaste(e) {
+    if (onAttach && e.clipboardData.files.length) {
+      e.preventDefault()
+      return attach([...e.clipboardData.files])
+    }
     const item = sharedItem(e.clipboardData.getData('text/plain'), window.location.origin, import.meta.env.BASE_URL, repo)
     if (!item) return
     e.preventDefault()
@@ -215,6 +237,7 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
         onBlur={() => { setCaret(null); setCursor(null); onDone() }}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
+        onDrop={handleDrop}
         spellCheck="true"
         autoCorrect="on"
         placeholder="Start writing…"

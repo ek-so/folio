@@ -870,6 +870,7 @@ export default function App() {
               locked={locks.isLocked(selectedFile)}
               editAt={editAt?.path === selectedFile ? editAt : null}
               onEditAtDone={() => setEditAt(null)}
+              onAttach={locks.isLocked(selectedFile) ? undefined : files => uploads.attach(files, selectedFile)}
               onToggleLock={locks.canEdit ? () => update(locks.toggle(selectedFile)) : undefined}
             />
           ) : (

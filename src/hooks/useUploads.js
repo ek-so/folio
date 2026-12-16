@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { blobShaOf, toBase64 } from '../lib/github.js'
 import { isCollectionPreview } from '../lib/viewsConfig.js'
 import { cache } from '../lib/cache.js'
+import { assetPath, assetMarkdown } from '../lib/noteAssets.js'
 import { nameError, freePath, virtualFiles, upload, replaceUpload, MAX_UPLOAD_BYTES } from '../lib/changes.js'
 
 // Files dropped or picked on this device, added to a folder as local changes (synced with everything else), for `repo`
@@ -30,14 +31,42 @@ export function useUploads(repo, assets) {
     const sha = await blobShaOf(bytes)
     await cache.setBlob(sha, toBase64(bytes))
     if (await cache.getBlob(sha) === undefined) throw new Error('Couldn’t store the file on this device.')
+    let target
     repo.update(c => {
       const remoteFiles = repo.remoteFiles()
       const now = virtualFiles(remoteFiles, c)
       validate?.(now)
-      const target = replace && now[path] ? path : freePath(c, now, path)
+      target = replace && now[path] ? path : freePath(c, now, path)
       const next = replace && now[path] ? replaceUpload(c, now[path], sha) : upload(c, remoteFiles, target, sha)
       return isCollectionPreview(target) ? next : assets.record(target)(next)
     })
+    return target
+  }
+
+  // Files dropped or pasted into the note `notePath`, stored in its folder's `.assets` (lib/noteAssets.js; a taken name
+  // is numbered, never asked about). Gives the markdown that points to each one stored, in order; the rest are listed in `errors`.
+  async function attach(fileList, notePath) {
+    if (!repo.remote) {
+      setErrors([...fileList].map(f => [f.name, 'Files are still loading. Try again in a moment.']))
+      return []
+    }
+    const failed = []
+    const markdown = []
+    const stamp = Date.now()
+    let n = 0
+    for (const file of fileList) {
+      const reason = nameError(file.name)
+        || (file.size > MAX_UPLOAD_BYTES ? 'Larger than 25 MB, the most a phone can reliably handle.' : null)
+      if (reason) { failed.push([file.name, reason]); continue }
+      try {
+        const path = await storeFile(file, assetPath(notePath, file, stamp + n++), false)
+        markdown.push(assetMarkdown(path, file))
+      } catch {
+        failed.push([file.name, 'Couldn\'t store it on this device (storage full or unavailable).'])
+      }
+    }
+    setErrors(failed)
+    return markdown
   }
 
   async function add(fileList, folder) {
@@ -67,5 +96,5 @@ export function useUploads(repo, assets) {
     setErrors(failed)
   }
 
-  return { add, storeFile, clash, errors, clearErrors: () => setErrors([]) }
+  return { add, attach, storeFile, clash, errors, clearErrors: () => setErrors([]) }
 }
