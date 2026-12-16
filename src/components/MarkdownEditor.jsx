@@ -16,8 +16,9 @@ const TEXT_LAYOUT = 'w-full h-full p-space font-mono text-base leading-relaxed w
 // Markdown text box with live styling: a transparent textarea over a styled
 // copy of the same text. The ref is the textarea.
 //
-// Closing the keyboard in any way calls onDone (back to preview): iOS Done,
-// tapping elsewhere or Escape. Scrolling keeps editing.
+// On a touch screen, closing the keyboard in any way calls onDone (back to preview): iOS Done, tapping elsewhere or
+// Escape. Scrolling keeps editing. With a mouse there's no keyboard to close, so losing focus (a click elsewhere,
+// another window or tab, a file dragged in from outside) keeps editing: only Escape or ✓ ends it.
 // Enter in a list continues it (`continueList`). Ctrl/⌘+Z undoes, Shift+Ctrl/⌘+Z and Ctrl+Y redo (`onUndo`, `onRedo`).
 // Typing `[[` suggests the repo's files (`files`, never the note's own `path`) in a popover at the caret, narrowed by
 // what's typed after it (`typedLink`, `linkTargets`); ↑ ↓ choose, Enter (once something's typed or chosen; right after
@@ -34,6 +35,9 @@ const TEXT_LAYOUT = 'w-full h-full p-space font-mono text-base leading-relaxed w
 // `locked`: property keys that can't be changed here (a planner's date and repeat: their badges change them): their lines
 // (`keyLines`) are greyed out, and typing that would change, add or remove one is refused, with a message.
 const NONE = []
+
+// A mouse or trackpad: the text keeps being edited when it loses focus
+const hasMouse = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
 const NO_FILES = {}
 
@@ -181,7 +185,7 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
       }
       if (e.key === 'Escape') return setDismissed(typed.from)
     }
-    if (e.key === 'Escape') return e.currentTarget.blur()
+    if (e.key === 'Escape') return hasMouse() ? onDone() : e.currentTarget.blur()
     const t = e.currentTarget
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || t.selectionStart !== t.selectionEnd) return
     const edit = continueList(t.value, t.selectionStart)
@@ -234,7 +238,7 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
         }}
         onScroll={e => { highlightRef.current.scrollTop = e.currentTarget.scrollTop; setScrollTop(e.currentTarget.scrollTop) }}
         onFocus={e => follow(e.currentTarget.selectionEnd, content)}
-        onBlur={() => { setCaret(null); setCursor(null); onDone() }}
+        onBlur={() => { setCaret(null); setCursor(null); if (!hasMouse()) onDone() }}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
         onDrop={handleDrop}
