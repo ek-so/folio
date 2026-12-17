@@ -106,3 +106,20 @@ export function filterLinks(links, query) {
     ? links.filter(link => { const text = `${link.label} ${link.href} ${link.file} ${link.group}`.toLowerCase(); return words.every(w => text.includes(w)) })
     : links
 }
+
+// A note's `text` without the web link `href` (as `collectionLinks` keys it) in its body: a line holding only the link
+// (a list item, a quote…) goes whole, a link inside a sentence leaves the sentence. A link in a property is left alone
+export function withoutLink(text, href) {
+  const spans = linkSpans(text).filter(span => { try { return new URL(span.href).href === href } catch { return false } })
+  let next = text
+  for (const { start, end } of spans.reverse()) {
+    const lineStart = next.lastIndexOf('\n', start - 1) + 1
+    const found = next.indexOf('\n', end)
+    const lineEnd = found === -1 ? next.length : found
+    const rest = next.slice(lineStart, start) + next.slice(end, lineEnd)
+    next = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])?\s*$/.test(rest)
+      ? next.slice(0, lineStart) + next.slice(found === -1 ? lineEnd : lineEnd + 1)
+      : next.slice(0, start) + next.slice(end)
+  }
+  return next
+}

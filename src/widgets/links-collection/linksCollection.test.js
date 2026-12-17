@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks, parseCollection, writeCollection, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
+import { collectionLinks, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -83,4 +83,11 @@ test('a collection of one note reads only that note, and keeps its note, not a f
   const written = {}
   writeCollection({ write: (path, text) => { written.text = text } }, 'id', { file: 'a/two.md', folder: 'a', hidden: [], closed: [] })
   expect(JSON.parse(written.text)).toEqual({ file: 'a/two.md', hidden: [], closed: [] })
+})
+
+test('removes a link from a note’s body: its whole line when it stands alone, else just the link', () => {
+  const text = '# T\n\n- https://a.com/\n- [Site](https://b.com/x)\n- keep https://a.com/ here\n\nSee [B](https://b.com/x) too.\n'
+  expect(withoutLink(text, 'https://a.com/')).toBe('# T\n\n- [Site](https://b.com/x)\n- keep  here\n\nSee [B](https://b.com/x) too.\n')
+  expect(withoutLink(text, 'https://b.com/x')).toBe('# T\n\n- https://a.com/\n- keep https://a.com/ here\n\nSee  too.\n')
+  expect(withoutLink('---\nurl: https://a.com/\n---\ntext', 'https://a.com/')).toBe('---\nurl: https://a.com/\n---\ntext')
 })
