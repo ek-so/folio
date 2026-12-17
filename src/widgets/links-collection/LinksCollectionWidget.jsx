@@ -6,6 +6,8 @@ import WidgetFrame from '@/components/WidgetFrame.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { SearchInput } from '@/components/ui/search-input.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
+import ItemMenu from '@/components/ItemMenu.jsx'
+import { fileItem } from '@/lib/folderNotes.js'
 import { Tray, TrayFooter } from '@/components/ui/tray.jsx'
 import { cn } from '@/lib/utils.js'
 import AddLinkSheet from './AddLinkSheet.jsx'
@@ -103,6 +105,10 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           <>
             <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking(true)}><FolderOpen /> Select folder or note…</DropdownMenuItem>
             <DropdownMenuItem disabled={!addLink} onSelect={() => addLink()}><Plus /> Add link…</DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!settings || noteGone || (!source && !!folder && !services.folders.includes(folder))}
+              onSelect={() => source ? services.revealFile(source) : services.revealFolder(folder)}
+            ><FolderOpen /> Open in File manager</DropdownMenuItem>
           </>
         }
       >{() => (
@@ -171,13 +177,16 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
     const all = searching || expanded.has(file) || links.length <= SHOWN
     return (
       <Tray key={file}>
-        {!single && <button
+        {!single && <div className="flex items-center gap-space-xs">
+        <button
           type="button" aria-expanded={searching || !closed.has(`f:${file}`)} onClick={() => flip(`f:${file}`)}
-          className="flex min-h-control-md w-full items-center gap-1 rounded-sm pl-space-xs pr-space-xs text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex min-h-control-md min-w-0 flex-1 items-center gap-1 rounded-sm pl-space-xs pr-space-xs text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', (searching || !closed.has(`f:${file}`)) && 'rotate-90')} />
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{file.split('/').pop().replace(/\.md$/, '')}</span>
-        </button>}
+        </button>
+        <ItemMenu item={fileItem(`${folder ? folder + '/' : ''}${file}`)} inList label={`Actions for ${file.split('/').pop()}`} />
+        </div>}
         {(single || searching || !closed.has(`f:${file}`)) && (
           <>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">

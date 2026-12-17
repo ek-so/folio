@@ -414,6 +414,8 @@ export default function App() {
     openFolder: path => openFolder(path),
     // A widget's folder shown in File manager (its Show folder)
     revealFolder: path => revealFolder(path),
+    // A widget's note shown in File manager (a Links collection's Open in File manager)
+    revealFile: path => setSelectedFile(path, PAGE.FILES),
     // A move that's refused shows as a toast; true when it's done
     move: (item, folder) => { const error = handleMove(item, folder); if (error) toast.error(error); return !error },
     moveAll,
