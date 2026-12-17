@@ -46,7 +46,7 @@ export default function ViewPage({ page, view, viewActions, widgets = [], error,
           {addMenu(<Button size="icon" aria-label="Add widget" tooltip="Add widget" disabled={!canEdit} className="shrink-0"><Plus /></Button>)}
         </TitleBar>
       }>
-        <div className="flex min-h-0 flex-1 flex-col gap-10 overflow-y-auto p-space md:gap-space">
+        <div className="flex min-h-0 flex-1 flex-col gap-widget overflow-y-auto p-space md:gap-space">
           {error && <p className="text-center text-sm text-destructive-ink">{error}</p>}
           {waiting === 'loading' ? (
             <Loading className="p-0" />

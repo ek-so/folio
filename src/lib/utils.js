@@ -7,7 +7,7 @@ import { extendTailwindMerge } from 'tailwind-merge'
 // transition, so it replaces a `transition-colors` (a Button's) instead of being overridden by it.
 const twMerge = extendTailwindMerge({
   extend: {
-    theme: { spacing: ['control', 'control-md', 'control-sm', 'space', 'space-sm', 'space-xs', 'space-lg'] },
+    theme: { spacing: ['control', 'control-md', 'control-sm', 'space', 'space-sm', 'space-xs', 'space-lg', 'widget'] },
     classGroups: { transition: ['hover-lift'] },
   },
 })

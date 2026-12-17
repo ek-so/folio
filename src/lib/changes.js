@@ -294,12 +294,26 @@ export function discard(ch, origs) {
 // After `committed` was pushed and GitHub now has `files`: drop what was
 // committed from `current`, keeping anything changed since the commit
 // started (re-keyed to where the file now lives on GitHub).
-export function settle(current, committed, files) {
+export function settle(current, committed, files, originals = {}) {
   const next = clone(current)
   for (const orig of Object.keys(committed.base)) {
-    if (!(orig in current.base)) continue
     const pushedTarget = targetOf(committed, orig)
-    const nowTarget = targetOf(current, orig)
+    const previous = committed.base[orig]
+    const nowTarget = orig in current.base || previous !== null ? targetOf(current, orig) : null
+    // Undo can remove an entry altogether. Recreate that intent against the just-pushed version.
+    if (pushedTarget === null) {
+      if (nowTarget !== null) {
+        next.base[orig] = null
+        if (!(orig in next.edits) && !(orig in next.uploads)) next.uploads[orig] = previous
+      } else {
+        delete next.moves[orig]
+        delete next.base[orig]
+      }
+      continue
+    }
+    const restored = nowTarget !== null && previous !== null &&
+      (orig in committed.edits || orig in committed.uploads) &&
+      !(orig in current.edits) && !(orig in current.uploads)
     const editChanged = orig in current.edits && current.edits[orig] !== committed.edits[orig]
     const uploadChanged = orig in current.uploads && current.uploads[orig] !== committed.uploads[orig]
     const moveChanged = nowTarget !== pushedTarget
@@ -307,7 +321,11 @@ export function settle(current, committed, files) {
     delete next.uploads[orig]
     delete next.moves[orig]
     delete next.base[orig]
-    if (pushedTarget === null || (!editChanged && !uploadChanged && !moveChanged)) continue
+    if (!restored && !editChanged && !uploadChanged && !moveChanged) continue
+    if (restored) {
+      if (typeof originals[orig] === 'string') next.edits[pushedTarget] = originals[orig]
+      else next.uploads[pushedTarget] = previous
+    }
     if (editChanged) next.edits[pushedTarget] = current.edits[orig]
     if (uploadChanged) next.uploads[pushedTarget] = current.uploads[orig]
     if (moveChanged) next.moves[pushedTarget] = nowTarget

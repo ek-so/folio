@@ -8,7 +8,7 @@ import { setEdit, rename, remove } from '../lib/changes.js'
 const server = vi.hoisted(() => ({ tree: null, blobs: {}, commits: [], refuse: 0, offline: false, onRead: null, treeCalls: 0, hold: null, stale: null }))
 
 vi.mock('../lib/cache.js', () => ({
-  cache: { getTree: async () => undefined, setTree: async () => {}, getBlob: async () => undefined, setBlob: async () => {}, deleteBlob: async () => {}, hasBlob: async () => false },
+  cache: { getTree: async () => undefined, setTree: async () => {}, getBlob: async () => undefined, setBlob: async () => {}, deleteBlob: vi.fn(), hasBlob: async () => false },
 }))
 
 vi.mock('../lib/github.js', async importActual => {
@@ -44,6 +44,8 @@ vi.mock('../lib/github.js', async importActual => {
         if (e.content !== undefined) server.blobs[sha] = e.content
         files[e.path] = { sha, mode: e.mode }
       }
+      server.onCommit?.()
+      server.onCommit = null
       server.commits.push({ entries, message })
       server.tree = { ...server.tree, commitSha: `c${n}`, treeSha: `t${n}`, files }
       return { commitSha: `c${n}`, treeSha: `t${n}` }
@@ -79,6 +81,7 @@ beforeEach(() => {
   server.refuse = 0
   server.offline = false
   server.onRead = null
+  server.onCommit = null
   server.treeCalls = 0
   server.hold = null
   server.stale = null
@@ -168,4 +171,32 @@ describe('sync', () => {
     expect(hook.result.current.online).toBe(false)
     expect(hook.result.current.syncError).toBeNull()
   })
+})
+
+it('retains a return to the original text while the push is in flight', async () => {
+  const hook = await opened()
+  const original = server.blobs.a1
+  edit(hook, 'draft')
+  server.onCommit = () => hook.result.current.update(ch => setEdit(ch, hook.result.current.virtual['a.md'], original, original))
+  await act(() => hook.result.current.sync(true))
+  expect(hook.result.current.changes.edits['a.md']).toBe(original)
+  await act(() => hook.result.current.sync(true))
+  expect(server.blobs[server.tree.files['a.md'].sha]).toBe(original)
+  expect(hook.result.current.changeCount).toBe(0)
+})
+
+it('retains the shared bytes of an upload pending in another repo', async () => {
+  const { localChanges } = await import('../lib/storage.js')
+  const { cache } = await import('../lib/cache.js')
+  const { empty, upload } = await import('../lib/changes.js')
+  const hook = await opened()
+  const pending = upload(empty(), {}, 'photo.png', 'shared')
+  localChanges.set('me/other', pending)
+  act(() => hook.result.current.update(() => pending))
+  act(() => hook.result.current.discardAll())
+  expect(cache.deleteBlob).not.toHaveBeenCalledWith('shared')
+  localChanges.clear('me/other')
+  act(() => hook.result.current.update(() => pending))
+  act(() => hook.result.current.discardAll())
+  expect(cache.deleteBlob).toHaveBeenCalledWith('shared')
 })

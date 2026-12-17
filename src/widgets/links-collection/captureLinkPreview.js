@@ -1,9 +1,11 @@
+import { allowSiteIcons } from '@/lib/siteIcons.js'
 import { siteIcon } from './linksCollection.js'
 import { blobSha } from '@/lib/github.js'
 import { COLLECTION_PREVIEWS_DIR } from '@/lib/viewsConfig.js'
 
 // Start loading even if the new card is in a collapsed group. Saving never waits for the site.
 export function preloadSiteIcon(href) {
+  if (!allowSiteIcons()) return
   const image = new Image()
   image.referrerPolicy = 'no-referrer'
   image.src = siteIcon(href)

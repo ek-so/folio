@@ -1,3 +1,5 @@
+import { widgetFileServices } from './widgets/services.js'
+import { useFileActions } from './hooks/useFileActions.js'
 import { folderPropertyScope } from './lib/propertySort.js'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import Later from './components/Later.jsx'
@@ -50,7 +52,7 @@ import { useTheme } from './hooks/useTheme.js'
 import { storage, localChanges } from './lib/storage.js'
 import { PAGE, mainPages, pageInfo } from './lib/pages.js'
 import { isConfigPath, addView, renameView, removeView, VIEWS_PATH, DEFAULT_VIEWS, parseViews, serializeViews, addWidget, removeWidget, moveWidget, renameWidget, moveView, setViewIcon, moveWidgetTo } from './lib/viewsConfig.js'
-import { withKeys, withValue, copyTitled, withNoteTitle, noteTitle } from './lib/frontmatter.js'
+import { withKeys, withValue, noteTitle } from './lib/frontmatter.js'
 import { widgetType, widgetTitle } from './widgets/index.js'
 import { urlForPage, pageForUrl } from './lib/url.js'
 import { useWidgetPlaces } from './hooks/useWidgetPlaces.js'
@@ -67,8 +69,8 @@ import { cache } from './lib/cache.js'
 import { useArchive } from './hooks/useArchive.js'
 import { fileItem } from './lib/folderNotes.js'
 import {
-  listDir, nameError, renameTarget, renameError, createError, add, setEdit, rename, getAllFolders,
-  freePath, virtualFiles, splitName, editNote, duplicate, keptEdits, freeTarget as freeTargetIn, count, normalize,
+  listDir, nameError, createError, add, setEdit, rename, getAllFolders,
+  virtualFiles, splitName, editNote, keptEdits, freeTarget as freeTargetIn, count, normalize,
 } from './lib/changes.js'
 import { plural } from './lib/plural.js'
 import { useNoteExport } from './hooks/useNoteExport.js'
@@ -306,41 +308,9 @@ export default function App() {
     toast.success(`Renamed “Up next” to “Important” in ${plural(oldFlags.length, 'note')}`)
   }
 
-  // Rename or move `item` to path `to`; the open folder / note follows it
-  // `then` (ch => ch): a change made after the move, to the item at its new path
-  function relocate(item, to, then = ch => ch) {
-    window.dispatchEvent(new Event('folio:flush')) // typing in an open note first
-    update(ch => then(relocated(ch, item, to)))
-    followTrails(movedTrails(trails, item.path, to)) // the same files and folders, not newly opened ones
-  }
-
-  // `title`: a note's new title (undefined: unchanged), written into the note in the same change as the rename
-  function handleRename(item, name, title) {
-    const to = renameTarget(item, name)
-    const retitle = title === undefined ? undefined : guarded(ch => editNote(ch, repo.remote?.files ?? {}, to, t => withNoteTitle(t, title), links.remoteText))
-    if (to === item.path && !nameError(name)) { // only its title changed
-      if (retitle) { window.dispatchEvent(new Event('folio:flush')); update(retitle) } // typing in an open note first
-      return null
-    }
-    const error = nameError(name) || renameError(changes, virtual, item, to)
-    if (error) return error
-    relocate(item, to, retitle)
-    return null
-  }
-
-  function handleMove(item, targetFolder) {
-    const to = targetFolder ? `${targetFolder}/${item.name}` : item.name
-    const error = renameError(changes, virtual, item, to)
-    if (error) return error
-    relocate(item, to)
-    return null
-  }
-
-  // A move by drag and drop (file list): a refusal shows as a toast
-  function handleDropMove(item, targetFolder) {
-    const error = handleMove(item, targetFolder)
-    if (error) toast.error(error)
-  }
+  const { relocate, handleRename, handleMove, handleDropMove, moveAll, githubUrl, handleDuplicate } = useFileActions({
+    repo, links, guarded, relocated, trails, followTrails, filesOf, freeTarget, repoName: auth.repo,
+  })
 
   const saveViews = next => { if (viewsReady) update(config.write(VIEWS_PATH, serializeViews(next))) }
   // `ch` with the views changed to `next`, and `gone` widgets' own settings removed (`removed`)
@@ -362,48 +332,15 @@ export default function App() {
     if (viewsReady) update(ch => viewsChange(ch, removeWidget(views, viewId, widgetId), widgets.filter(w => w.id === widgetId)))
   }
 
-  // Files moved in one step, each right into its folder (`targets`: [path, folder]; a taken
-  // name gets a number: "x 2.md"); links and widgets follow, like any move
-  function moveAll(targets) {
-    window.dispatchEvent(new Event('folio:flush'))
-    const moves = []
-    update(ch => {
-      let next = ch
-      for (const [path, folder] of targets) {
-        const item = fileItem(path)
-        const to = freeTarget(next, item, (folder ? folder + '/' : '') + item.name)
-        if (to !== path) { next = relocated(next, item, to); moves.push([path, to]) }
-      }
-      return next
-    })
-    followTrails(moves.reduce((t, [from, to]) => movedTrails(t, from, to), trails))
-  }
-
   // Files dropped, picked or captured on this device are added as local changes.
-  const uploads = useUploads(repo, assets)
+  const uploads = useUploads(repo, assets, locks)
 
-  // All a widget gets from the app (widgets/index.js): what the repo holds, the
-  // settings files, and the app's own ways to change and open files
   const widgetServices = {
-    canEdit: viewsReady && !!repo.remote,
-    // Locked files (lib/locks.js): `locked(path)` (Lock / Unlock is in every file's ⋯, ItemMenu)
-    locked: path => locks.isLocked(path),
-    files: Object.keys(shown),
-    entries: shown, // path → entry, as a note's preview wants them (its images and links)
-    folders: allFolders,
-    notes: links.notes,
-    remoteFiles: repo.remote?.files ?? {},
-    remoteText: links.remoteText,
-    repoName: auth.repo?.split('/')[1] ?? '',
-    config,
-    previewEntry: path => virtual[path],
-    savePreview: (file, path) => uploads.storeFile(file, path, true, () => {
-      if (storage.getRepo() !== auth.repo) throw new Error('The preview repository has changed.')
-      if (locks.isLocked(path)) throw new Error('This preview image is locked.')
+    ...widgetFileServices({
+      viewsReady, repo, locks, shown, allFolders, links, repoName: auth.repo,
+      config, uploads, tagColors, scopeFor, guarded, handleMove, moveAll,
+      lockedIn, archive, unarchive, createFolder, setNewFile, noteToAdd,
     }),
-    tagColors,
-    scopeFor,
-    update: fn => update(guarded(fn)), // a widget never edits a locked note
     // Where widget `id` is (its kind's own text, such as a planner's view and day), kept in the page's address: each
     // change a step Back and Forward go through
     place: placeOf,
@@ -416,27 +353,6 @@ export default function App() {
     revealFolder: path => revealFolder(path),
     // A widget's note shown in File manager (a Links collection's Open in File manager)
     revealFile: path => setSelectedFile(path, PAGE.FILES),
-    // A move that's refused shows as a toast; true when it's done
-    move: (item, folder) => { const error = handleMove(item, folder); if (error) toast.error(error); return !error },
-    moveAll,
-    // Several files to the archive at once (a board column's cards), told in one toast; locked ones stay, told in another
-    removeAll: items => {
-      const locked = items.filter(lockedIn)
-      const moved = items.filter(item => !lockedIn(item) && archive(item))
-      if (moved.length) toast.success(`${plural(moved.length, 'file')} moved to the archive`)
-      if (locked.length) toast.error(`${plural(locked.length, 'locked file')} kept. Unlock ${locked.length === 1 ? 'it' : 'them'} to remove ${locked.length === 1 ? 'it' : 'them'}.`)
-    },
-    createFolder: (parent, name) => createFolder(parent, name),
-    // `keys`: the properties it starts with, empty; `stay`: don't open it
-    newNote: (folder, { keys, values, stay, date } = {}) => setNewFile({ folder, kind: 'note', keys, values, stay, date }),
-    // A Pinned widget's new note, made in one step with the widget (noteToAdd)
-    addNote: (folder, name, title, body) => noteToAdd(folder, name, [], title, {}, body),
-    // A note's text changed by `edit(text)` as a local change (a Links collection's new link); nothing for a locked note
-    editNoteText: (path, edit) => update(guarded(ch => editNote(ch, repo.remote?.files ?? {}, path, edit, links.remoteText))),
-    // A done note archived (archive): `edit` applied to its text first, in the same step. { to: its new path, text: its
-    // text as it was archived (with the typing flushed first), for an undo }, or null when it's locked
-    archive: (path, edit) => archive(fileItem(path), edit),
-    unarchive: (from, to, text) => unarchive(fileItem(from), to, text),
   }
 
   // The note open on a view that has a board it's a card of: the columns it can move to (widgets/index.js)
@@ -470,40 +386,6 @@ export default function App() {
   // A folder (`path`, '' the root) shown in File manager: a widget's Show folder
   function revealFolder(path) {
     openFolder(path, PAGE.FILES)
-  }
-
-  // Where a file or folder is on GitHub (Open on GitHub): its place as GitHub has it (before a rename or move here; a
-  // folder's, found through a file in it that GitHub has), undefined when GitHub doesn't have it yet
-  function githubUrl(item) {
-    const remote = repo.remote
-    if (!remote) return undefined
-    const orig = item.type === 'dir' ? origFolder(item.path, remote.files) : virtual[item.path]?.orig
-    const there = item.type === 'dir' ? Object.keys(remote.files).some(p => p.startsWith(orig + '/')) : orig in remote.files
-    if (!there) return undefined
-    const encoded = [remote.branch, ...orig.split('/')].map(encodeURIComponent).join('/')
-    return `https://github.com/${auth.repo}/${item.type === 'dir' ? 'tree' : 'blob'}/${encoded}`
-  }
-
-  // The folder `path` as GitHub has it: where a file in it that GitHub has came from, less the file's place in the folder
-  function origFolder(path, remoteFiles) {
-    for (const [p, entry] of Object.entries(virtual)) {
-      const rest = p.slice(path.length)
-      if (p.startsWith(path + '/') && entry.orig in remoteFiles && entry.orig.endsWith(rest)) return entry.orig.slice(0, -rest.length)
-    }
-    return path
-  }
-
-  // A copy of the file `item` next to it ("x 2.md"; a note's title gets " (copy)"); a symlink isn't copied (a toast says so)
-  function handleDuplicate(item) {
-    const entry = virtual[item.path]
-    if (!entry) return
-    if (entry.mode === SYMLINK_MODE) return toast.error("A symlink can't be duplicated.")
-    window.dispatchEvent(new Event('folio:flush')) // typing in an open note first
-    update(ch => {
-      const from = virtualFiles(repo.remote?.files ?? {}, ch)[item.path]
-      const text = item.path.endsWith('.md') ? ch.edits[from.orig] ?? links.remoteText(from.sha) : undefined // a note not on this device: the same bytes
-      return duplicate(ch, repo.remote?.files ?? {}, from, freePath(ch, filesOf(ch), item.path), text === undefined ? undefined : copyTitled(text))
-    })
   }
 
   // A note's latest text for Export (typing in it saved first; a symlink's is its source's), undefined when it isn't on this device
@@ -568,6 +450,7 @@ export default function App() {
       ].filter(Boolean)
       toast.success('Update undone. It goes to GitHub with the next sync.', notes.length ? { description: notes.join(' ') } : undefined)
     } catch (e) {
+      if (e.incomplete) return toast.error('GitHub could not confirm the full file list. Nothing was undone.')
       toast.error(isNetworkError(e) ? "Couldn't undo: you're offline." : "Couldn't undo: GitHub didn't answer as expected. Try again.")
     }
   }
@@ -589,7 +472,7 @@ export default function App() {
   // Drop all local changes (a note or folder that only existed locally leaves the trails)
   function discardChanges() {
     setConfirmDiscard(false)
-    repo.discardAll()
+    if (!repo.discardAll()) return
     setDiscards(n => n + 1)
   }
 
@@ -663,7 +546,7 @@ export default function App() {
   async function signOut() {
     setConfirmSignOut(false)
     setPage(PAGE.HOME)
-    repo.discardAll()
+    if (!repo.discardAll()) return
     await cache.clearAll()
     auth.signOut()
     setTrails(startTrails(pages.map(p => p.id)))
@@ -917,7 +800,7 @@ export default function App() {
         )}
 
         {uploads.clash && (
-          <UploadClashModal name={uploads.clash.name} folder={uploads.clash.folder} onChoose={uploads.clash.resolve} />
+          <UploadClashModal name={uploads.clash.name} folder={uploads.clash.folder} locked={!locks.canEdit || locks.isLocked(uploads.clash.path)} onChoose={uploads.clash.resolve} />
         )}
 
         {uploads.errors.length > 0 && (

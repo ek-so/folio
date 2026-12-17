@@ -28,3 +28,17 @@ test('captures one scaled JPEG frame and stops sharing the tab', async () => {
   expect(drawImage).toHaveBeenCalledWith(expect.any(HTMLVideoElement), 0, 0, 960, 540)
   expect(stop).toHaveBeenCalledOnce()
 })
+
+test('browser privacy signals suppress icon preloads', async () => {
+  const { preloadSiteIcon } = await import('./captureLinkPreview.js')
+  const image = vi.fn(function () {})
+  vi.stubGlobal('Image', image)
+  for (const browser of [{ globalPrivacyControl: true }, { doNotTrack: '1' }]) {
+    vi.stubGlobal('navigator', browser)
+    preloadSiteIcon('https://example.com/private')
+  }
+  expect(image).not.toHaveBeenCalled()
+  vi.stubGlobal('navigator', {})
+  preloadSiteIcon('https://example.com/private?value=test')
+  expect(image.mock.instances[0]).toMatchObject({ src: 'https://example.com/favicon.ico', referrerPolicy: 'no-referrer' })
+})

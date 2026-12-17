@@ -10,6 +10,11 @@ export function useLocks(config) {
   return {
     isLocked: path => !!paths?.includes(path),
     canEdit: !!paths,
+    canReplace: (ch, path) => {
+      const text = config.readIn(ch, LOCKS_PATH)
+      const current = text === null ? null : parseLocks(text)
+      return !!current && !current.includes(path)
+    },
     toggle: path => change(list => toggledLock(list, path)),
     moved: (from, to, isDir) => change(list => movedLocks(list, from, to, isDir)),
     removed: (path, isDir) => change(list => removedLocks(list, path, isDir)),

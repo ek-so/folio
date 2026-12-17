@@ -99,31 +99,8 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         noun="links collection widget"
         expandControls={searchOpen && links.length > 0}
         controls={links.length > 0 && (
-          <>
-            {searchOpen ? (
-              <div
-                className="min-w-0 flex-1"
-                onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSearchOpen(false) }}
-                onMouseDown={e => { if (e.target.closest('button')) e.preventDefault() }}
-              >
-                <SearchInput
-                  autoFocus enterKeyHint="done" icon={MagnifyingGlass} placeholder="Search links…" aria-label="Search links"
-                  value={query} onChange={e => setQuery(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }}
-                />
-              </div>
-            ) : (
-              <Button variant={searching ? 'default' : 'ghost'} size="icon" aria-label="Search links" tooltip={searching ? query : 'Search links'} onClick={() => setSearchOpen(true)}>
-                <MagnifyingGlass />
-              </Button>
-            )}
-            {hiddenLinks.length > 0 && (
-              <Button variant="ghost" size="icon" className="relative" aria-label={`Hidden links, ${hiddenLinks.length}`} tooltip="Hidden links" onClick={() => setShowHidden(true)}>
-                <EyeSlash className="-translate-x-1 translate-y-1" />
-                <Badge aria-hidden className="pointer-events-none absolute -right-1 -top-1 h-5 min-w-5 justify-center bg-success px-1 py-0 text-xs font-semibold leading-none tabular-nums text-success-foreground">{hiddenLinks.length}</Badge>
-              </Button>
-            )}
-          </>
+          <LinkControls open={searchOpen} setOpen={setSearchOpen} query={query} setQuery={setQuery}
+            hiddenCount={hiddenLinks.length} onHidden={() => setShowHidden(true)} />
         )}
         onRemove={onRemove}
         canEdit={services.canEdit}
@@ -264,5 +241,49 @@ function Group({ title, open, onToggle, children }) {
       </button>
       {open && <div className="flex flex-col gap-space-sm pb-space-xs">{children}</div>}
     </div>
+  )
+}
+
+function LinkControls({ open, setOpen, query, setQuery, hiddenCount, onHidden }) {
+  const trigger = useRef(null)
+  const returnFocus = useRef(false)
+  useEffect(() => {
+    if (!open && returnFocus.current) {
+      returnFocus.current = false
+      trigger.current?.focus({ preventScroll: true })
+    }
+  }, [open])
+  return (
+    <>
+      {open ? (
+        <div
+          className="min-w-0 flex-1"
+          onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
+          onMouseDown={e => { if (e.target.closest('button')) e.preventDefault() }}
+        >
+          <SearchInput
+            autoFocus enterKeyHint="done" icon={MagnifyingGlass} placeholder="Search links…" aria-label="Search links"
+            value={query} onChange={e => setQuery(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                returnFocus.current = true
+                e.currentTarget.blur()
+              }
+            }}
+          />
+        </div>
+      ) : (
+        <Button ref={trigger} variant={query.trim() ? 'default' : 'ghost'} size="icon" aria-label="Search links" tooltip={query.trim() ? query : 'Search links'} onClick={() => setOpen(true)}>
+          <MagnifyingGlass />
+        </Button>
+      )}
+      {hiddenCount > 0 && (
+        <Button variant="ghost" size="icon" className="relative" aria-label={`Hidden links, ${hiddenCount}`} tooltip="Hidden links" onClick={onHidden}>
+          <EyeSlash className="-translate-x-1 translate-y-1" />
+          <Badge aria-hidden className="pointer-events-none absolute -right-1 -top-1 h-5 min-w-5 justify-center bg-success px-1 py-0 text-xs font-semibold leading-none tabular-nums text-success-foreground">{hiddenCount}</Badge>
+        </Button>
+      )}
+    </>
   )
 }

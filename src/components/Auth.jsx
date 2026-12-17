@@ -21,8 +21,8 @@ export default function Auth({ onAuth, initialToken = '' }) {
     setError('')
     try {
       await onAuth(token.trim())
-    } catch {
-      setError('Token invalid, or GitHub can\'t be reached.')
+    } catch (error) {
+      setError(error.account ? `Sign in as ${error.account} to sync your pending changes first.` : 'Token invalid, or GitHub can\'t be reached.')
       setLoading(false)
     }
   }

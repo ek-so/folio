@@ -75,15 +75,15 @@ export function useArchive({ repo, repoName, virtual, update, filesOf, freeTarge
 
   const cleaned = useRef({ repo: null, paths: new Set() })
   useEffect(() => {
-    if (!repo.remote) return
+    if (!repo.remote || !locks.canEdit) return
     if (cleaned.current.repo !== repoName) cleaned.current = { repo: repoName, paths: new Set() }
     const done = cleaned.current.paths
-    const stale = staleArchiveDays(Object.keys(virtual), today()).filter(path => !done.has(path))
+    const stale = staleArchiveDays(Object.keys(virtual), today()).filter(path => !done.has(path) && !lockedIn(folderItem(path)))
     if (!stale.length) return
     stale.forEach(path => done.add(path))
     update(ch => stale.reduce((c, path) => removedForGood(c, folderItem(path)), ch))
     toast.success(`What was archived more than ${KEEP_DAYS} days ago is removed. Sync to remove it from GitHub.`)
-  }, [repo.remote, repoName]) // when the repo's files load or change by Sync or Pull, not on every edit
+  }, [repo.remote, repoName, locks.canEdit]) // when the repo's files load or change by Sync or Pull, not on every edit
 
   return { lockedIn, archive, unarchive, remove: removeItem }
 }

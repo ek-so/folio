@@ -182,3 +182,21 @@ describe('getAllFolders', () => {
     expect(keptEdits(empty(), fresh, ['a.md'])).toEqual(empty())
   })
 })
+
+describe('undo during sync', () => {
+  it('removes a newly pushed file if undone during the push', () => {
+    const created = add(empty(), files, 'new.md', 'draft')
+    const after = filesAfter(files, created, { 'new.md': 'new' })
+    const pending = settle(empty(), created, after)
+    expect(pending.moves).toEqual({ 'new.md': null })
+    expect(pending.base).toEqual({ 'new.md': 'new' })
+  })
+
+  it('restores a removed file if the deletion was undone during sync', () => {
+    const removed = remove(empty(), view(empty()), 'a.md', false)
+    const after = filesAfter(files, removed, {})
+    const pending = settle(empty(), removed, after)
+    expect(virtualFiles(after, pending)['a.md'].sha).toBe('a1')
+    expect(pending.base).toEqual({ 'a.md': null })
+  })
+})

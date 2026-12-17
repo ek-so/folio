@@ -137,15 +137,32 @@ export async function listCommits(branch, count, from, path) {
   return data.map(c => ({ sha: c.sha, date: c.commit.committer?.date ?? c.commit.author?.date }))
 }
 
+// GitHub caps this endpoint at 3,000 files. At the cap we cannot prove completeness.
+export async function allCommitFiles(request, requireComplete = true) {
+  const files = []
+  for (let page = 1; ; page++) {
+    const { data, headers } = await request(page)
+    if (!Array.isArray(data.files)) throw new Error('Missing commit files')
+    files.push(...data.files)
+    const more = headers.link?.includes('rel="next"')
+    if ((requireComplete && files.length >= 3000) || (more && page >= 30)) {
+      throw Object.assign(new Error('GitHub may have omitted files from this commit.'), { incomplete: true })
+    }
+    if (!more) return files
+  }
+}
+
 // The files a commit changed: [{ path, status ('added' | 'modified' | 'removed' | 'renamed' | …), from (a rename's old path),
 // sha (the file's blob after the commit; none when removed) }], kept in the offline cache once asked for (a commit never
 // changes; lists cached before `sha` was kept have none)
-export async function commitFiles(sha) {
+export async function commitFiles(sha, requireComplete = true) {
   const cached = await cache.getCommitFiles(sha)
   if (cached) return cached
-  const { data } = await octokit.request('GET /repos/{owner}/{repo}/commits/{ref}', { owner, repo, ref: sha })
-  const files = (data.files ?? []).map(f => ({ path: f.filename, status: f.status, ...(f.previous_filename ? { from: f.previous_filename } : {}), ...(f.status !== 'removed' && f.sha ? { sha: f.sha } : {}) }))
-  cache.setCommitFiles(sha, files)
+  const changed = await allCommitFiles(page => octokit.request('GET /repos/{owner}/{repo}/commits/{ref}', {
+    owner, repo, ref: sha, per_page: 100, page,
+  }), requireComplete)
+  const files = changed.map(f => ({ path: f.filename, status: f.status, ...(f.previous_filename ? { from: f.previous_filename } : {}), ...(f.status !== 'removed' && f.sha ? { sha: f.sha } : {}) }))
+  if (files.length < 3000) cache.setCommitFiles(sha, files)
   return files
 }
 
@@ -159,7 +176,7 @@ export async function commitPage(branch, count, after, path) {
   const commits = fetched.slice(0, count)
   const page = []
   for (let i = 0; i < commits.length; i += AT_ONCE) {
-    page.push(...await Promise.all(commits.slice(i, i + AT_ONCE).map(async commit => ({ commit, files: await commitFiles(commit.sha) }))))
+    page.push(...await Promise.all(commits.slice(i, i + AT_ONCE).map(async commit => ({ commit, files: await commitFiles(commit.sha, false) }))))
   }
   return { page, more: fetched.length > count }
 }
@@ -268,6 +285,10 @@ export const encodeText = text => toBase64(new TextEncoder().encode(text))
 export async function uploadBlob(sha) {
   const base64 = await cache.getBlob(sha)
   if (base64 === undefined) {
+    // An undo can point at an earlier GitHub version even after its cached bytes are evicted.
+    try { await getBlobBase64(sha); return } catch (error) {
+      if (error.status !== 404) throw error
+    }
     throw Object.assign(new Error('A file added on this device is no longer stored here. Discard it and add it again.'), { step: 'upload' })
   }
   await step('upload', octokit.request('POST /repos/{owner}/{repo}/git/blobs', { owner, repo, content: base64, encoding: 'base64' }))

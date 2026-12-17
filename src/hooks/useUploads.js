@@ -12,7 +12,7 @@ import { nameError, freePath, virtualFiles, upload, replaceUpload, MAX_UPLOAD_BY
 // asks first: `clash` ({ name, folder, resolve(choice) }: 'replace', 'keep' or 'skip') while it does; what couldn't be
 // added is listed in `errors` ([name, reason]) until `clearErrors()`. A file dropped anywhere else never opens in place
 // of the app.
-export function useUploads(repo, assets) {
+export function useUploads(repo, assets, locks) {
   const [clash, setClash] = useState(null)
   const [errors, setErrors] = useState([])
 
@@ -29,13 +29,20 @@ export function useUploads(repo, assets) {
   async function storeFile(file, path, replace, validate) {
     const bytes = new Uint8Array(await file.arrayBuffer())
     const sha = await blobShaOf(bytes)
-    await cache.setBlob(sha, toBase64(bytes))
+    try {
+      await cache.storeUpload(sha, toBase64(bytes))
+    } catch (cause) {
+      throw new Error('Couldn’t store the file on this device.', { cause })
+    }
     if (await cache.getBlob(sha) === undefined) throw new Error('Couldn’t store the file on this device.')
     let target
     repo.update(c => {
       const remoteFiles = repo.remoteFiles()
       const now = virtualFiles(remoteFiles, c)
       validate?.(now)
+      if (replace && now[path] && !locks.canReplace(c, path)) {
+        throw Object.assign(new Error('Locked or unable to verify the lock. Keep both files instead.'), { locked: true })
+      }
       target = replace && now[path] ? path : freePath(c, now, path)
       const next = replace && now[path] ? replaceUpload(c, now[path], sha) : upload(c, remoteFiles, target, sha)
       return isCollectionPreview(target) ? next : assets.record(target)(next)
@@ -82,15 +89,15 @@ export function useUploads(repo, assets) {
       const path = folder ? `${folder}/${file.name}` : file.name
       let replace = false
       if (virtualFiles(repo.remoteFiles(), repo.latest())[path]) {
-        const choice = await new Promise(resolve => setClash({ name: file.name, folder, resolve }))
+        const choice = await new Promise(resolve => setClash({ name: file.name, folder, path, resolve }))
         setClash(null)
         if (choice === 'skip') continue
         if (choice === 'replace') replace = true
       }
       try {
         await storeFile(file, path, replace)
-      } catch {
-        failed.push([file.name, 'Couldn\'t store it on this device (storage full or unavailable).'])
+      } catch (error) {
+        failed.push([file.name, error.locked ? error.message : 'Couldn\'t store it on this device (storage full or unavailable).'])
       }
     }
     setErrors(failed)

@@ -77,6 +77,7 @@ export function useRepo(repo, onDone) {
   const knownCommitSha = useRef(null)
   const busy = useRef(false) // a sync step is running: another waits for none, it's ignored (a double tap)
   const flashTimer = useRef()
+  const beforeFailure = useRef(null) // only retry the paths this tab changed while storage was full
   const stored = useRef(true) // the local changes in memory are the ones stored (false while storage is full)
   const channel = useRef(null) // to the other tabs of this repo: GitHub's state after a pull or push
   // GitHub's trees in the order they were asked for: each request (and a push, whose state is the newest) takes the next
@@ -86,7 +87,11 @@ export function useRepo(repo, onDone) {
 
   useEffect(() => {
     if (!repo) return
-    changesRef.current = normalize(localChanges.get(repo))
+    const snapshot = localChanges.get(repo)
+    if (!snapshot) toast.error('Couldn’t read pending changes on this device.')
+    changesRef.current = normalize(snapshot)
+    stored.current = !!snapshot
+    beforeFailure.current = null
     setChanges(changesRef.current)
     setRemoteTree(null)
     setError('')
@@ -176,17 +181,19 @@ export function useRepo(repo, onDone) {
   }
 
   function update(fn) {
-    const prev = changesRef.current
+    const prev = (stored.current && localChanges.get(repo)) || changesRef.current
     const next = fn(prev)
     changesRef.current = next
-    keep(next)
+    keep(next, prev)
     setChanges(next)
     dropUnusedUploads(prev, next)
   }
 
   // The local changes stored on this device; when they can't be (storage full), a message that stays until they are
-  function keep(next) {
-    stored.current = localChanges.set(repo, next)
+  function keep(next, prev) {
+    const baseline = beforeFailure.current ?? prev
+    stored.current = localChanges.set(repo, next, baseline)
+    beforeFailure.current = stored.current ? null : baseline
     if (stored.current) return toast.dismiss(UNSAVED)
     toast.error("Changes can't be saved on this device: its storage is full. Sync now, or they're lost when Folio closes.", { id: UNSAVED, duration: Infinity })
   }
@@ -194,9 +201,17 @@ export function useRepo(repo, onDone) {
   // Bytes of files added on this device that no change uses any more
   // (discarded, deleted, replaced again) and GitHub doesn't have
   function dropUnusedUploads(prev, next) {
+    if (!stored.current || !Object.keys(prev.uploads).length) return
     const kept = new Set(Object.values(next.uploads))
+    const removed = new Set(Object.values(prev.uploads).filter(sha => !kept.has(sha)))
+    if (!removed.size) return
+    try {
+      for (const [, other] of localChanges.others(repo, true)) {
+        for (const sha of Object.values(other.uploads)) kept.add(sha)
+      }
+    } catch { return } // A shared blob is only disposable when all references are known.
     const remoteShas = new Set(Object.values(remoteRef.current?.files ?? {}).map(f => f.sha))
-    for (const sha of new Set(Object.values(prev.uploads))) {
+    for (const sha of removed) {
       if (!kept.has(sha) && !remoteShas.has(sha)) cache.deleteBlob(sha)
     }
   }
@@ -332,12 +347,21 @@ export function useRepo(repo, onDone) {
       editShas[orig] = await blobSha(text)
       cache.setBlob(editShas[orig], encodeText(text))
     }
+    window.dispatchEvent(new Event('folio:flush'))
+    const originals = {}
+    const pending = (stored.current && localChanges.get(repo)) || changesRef.current
+    for (const orig of Object.keys(committed.edits)) {
+      if (committed.base[orig] && !(orig in pending.edits) && !(orig in pending.uploads) && pending.moves[orig] !== null) {
+        // The push already succeeded. If offline, settle can still point at the previous blob.
+        originals[orig] = await getBlob(committed.base[orig]).catch(() => undefined)
+      }
+    }
     const after = { ...latest, commitSha, treeSha, files: filesAfter(latest.files, committed, editShas) }
     shownOrder.current = ++treeOrder.current // newer than any tree asked for before the push
     setRemoteTree(after)
     shareTree(after)
     knownCommitSha.current = commitSha
-    update(current => settle(current, committed, after.files))
+    update(current => settle(current, committed, after.files, originals))
     pull().catch(() => {}) // anything else that changed; offline is fine
   }
 
@@ -345,7 +369,7 @@ export function useRepo(repo, onDone) {
   // stored: another tab may have just pushed them
   function exclusive(task) {
     const locked = () => {
-      if (stored.current) adopt(normalize(localChanges.get(repo)))
+      if (stored.current) adopt(localChanges.get(repo) ?? changesRef.current)
       return task()
     }
     return navigator.locks ? navigator.locks.request(`folio-sync:${repo}`, locked) : locked()
@@ -434,13 +458,18 @@ export function useRepo(repo, onDone) {
   // Drop every local change, including typing not yet reported by an open note
   function discardAll() {
     window.dispatchEvent(new Event('folio:flush'))
-    localChanges.clear(repo)
+    if (!localChanges.clear(repo)) {
+      toast.error("Couldn’t discard changes on this device.")
+      return false
+    }
     stored.current = true
+    beforeFailure.current = null
     toast.dismiss(UNSAVED)
     const prev = changesRef.current
     changesRef.current = empty()
     setChanges(changesRef.current)
     dropUnusedUploads(prev, changesRef.current)
+    return true
   }
 
   return {

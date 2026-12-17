@@ -242,6 +242,7 @@
   --spacing-space: var(--space);
   --spacing-space-sm: var(--space-sm);
   --spacing-space-xs: var(--space-xs);
+  --spacing-widget: 2.5rem;
   --spacing-space-lg: var(--space-lg);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

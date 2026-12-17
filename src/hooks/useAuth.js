@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { init, setRepo, getUser, isAuthError } from '../lib/github.js'
-import { storage } from '../lib/storage.js'
+import { cache } from '../lib/cache.js'
+import { storage, localChanges } from '../lib/storage.js'
 import { repoOf } from '../lib/url.js'
 
 function applyRepo(full) {
@@ -9,7 +10,7 @@ function applyRepo(full) {
 }
 
 // What the app keeps of GitHub's user: the login, and the picture's address (Profile shows it)
-const signedIn = u => ({ login: u.login, avatar: u.avatar_url ?? null })
+const signedIn = u => ({ id: u.id, login: u.login, avatar: u.avatar_url ?? null })
 
 // Token, user and repo. Starts from the cached user so the app opens
 // offline; signs out only when GitHub rejects the token.
@@ -36,13 +37,15 @@ export function useAuth() {
       setReady(true)
     }
     getUser().then(gh => {
+      if (storage.getToken() !== token) return
       const u = signedIn(gh)
       storage.setUser(u)
       setUser(u)
       setRepoState(savedRepo)
     }).catch(e => {
-      if (isAuthError(e)) {
-        storage.clearSession()
+      if (isAuthError(e) && storage.getToken() === token) {
+        window.dispatchEvent(new Event('folio:flush'))
+        storage.expireToken()
         setUser(null)
         setRepoState(null)
       }
@@ -60,6 +63,18 @@ export function useAuth() {
     let u
     try {
       u = signedIn(await getUser())
+      const previous = storage.getUser()
+      const switching = previous && (previous.id && u.id
+        ? previous.id !== u.id
+        : previous.login.toLowerCase() !== u.login.toLowerCase())
+      if (switching) {
+        if (localChanges.others(undefined, true).some(([, ch]) => Object.keys(ch.base).length)) {
+          throw Object.assign(new Error('Pending changes belong to another account.'), { account: previous.login })
+        }
+        await cache.clearAll()
+        storage.clearSession()
+        setRepos([])
+      }
     } catch (e) {
       const old = storage.getToken()
       if (old) init(old)

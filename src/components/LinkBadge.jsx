@@ -1,3 +1,4 @@
+import { allowSiteIcons } from '@/lib/siteIcons.js'
 import { useState } from 'react'
 import { DotsThree, Globe, FileText, File, Folder, LinkBreak, PencilSimple, Trash } from '@phosphor-icons/react'
 import CopyLinkItem from './CopyLinkItem.jsx'
@@ -18,8 +19,8 @@ export function Favicon({ href, src, className }) {
   const [failed, setFailed] = useState(false)
   let host = ''
   try { host = new URL(href).hostname } catch { /* not a web address */ }
-  if (!host || failed) return <Globe className={cn(INLINE_ICON, 'text-muted-foreground', className)} />
-  return <img referrerPolicy="no-referrer" src={src ?? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`} alt="" className={cn(INLINE_ICON, 'rounded-[3px]', className)} onError={() => setFailed(true)} />
+  if (!host || failed || !allowSiteIcons()) return <Globe className={cn(INLINE_ICON, 'text-muted-foreground', className)} />
+  return <img loading="lazy" referrerPolicy="no-referrer" src={src ?? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`} alt="" className={cn(INLINE_ICON, 'rounded-[3px]', className)} onError={() => setFailed(true)} />
 }
 
 // A link in the note preview or a description (InlineMarkdown): a badge with the site's favicon, or what

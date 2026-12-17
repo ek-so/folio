@@ -43,6 +43,11 @@ function write(store, key, value) {
 }
 
 export const storage = {
+  // A rejected credential is not a request to discard work. Keep the owner for reauthentication.
+  expireToken: () => {
+    write(localStorage, TOKEN_KEY, null)
+    write(localStorage, OLD_KEYS[TOKEN_KEY], null)
+  },
   getToken: () => readMoved(TOKEN_KEY),
   setToken: (token) => write(localStorage, TOKEN_KEY, token),
   // This tab's repo, else the one last opened on the device (a new tab)
@@ -62,7 +67,7 @@ export const storage = {
   getUser: () => {
     try { return JSON.parse(read(localStorage, USER_KEY)) } catch { return null }
   },
-  setUser: (user) => write(localStorage, USER_KEY, user && JSON.stringify({ login: user.login, avatar: user.avatar })),
+  setUser: (user) => write(localStorage, USER_KEY, user && JSON.stringify({ id: user.id, login: user.login, avatar: user.avatar })),
   getRailWidth: () => read(localStorage, RAIL_WIDTH_KEY),
   setRailWidth: (width) => write(localStorage, RAIL_WIDTH_KEY, String(width)),
   getRailCollapsed: () => read(localStorage, RAIL_KEY) === '1',
@@ -136,28 +141,85 @@ export const storage = {
   },
 }
 
+// Separate keys let two tabs edit different files without replacing each other's snapshots.
+// The original repository-wide record is read until its first successful migration.
+const prefix = repo => CHANGES_KEY + repo + ':'
+const parts = ['base', 'moves', 'edits', 'uploads']
+function readChanges(repo) {
+  const legacy = JSON.parse(localStorage.getItem(CHANGES_KEY + repo))
+  const changes = { edits: {}, moves: {}, uploads: {}, base: {}, ...legacy }
+  const start = prefix(repo)
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(start)) continue
+    const path = key.slice(start.length)
+    const record = JSON.parse(localStorage.getItem(key))
+    for (const part of parts) {
+      if (record && Object.hasOwn(record, part)) changes[part][path] = record[part]
+      else delete changes[part][path]
+    }
+  }
+  return changes
+}
+
+function saveChanges(repo, next, previous) {
+  const written = []
+  try {
+    const prev = previous ?? readChanges(repo)
+    const legacy = JSON.parse(localStorage.getItem(CHANGES_KEY + repo))
+    for (const path of new Set([...Object.keys(prev.base), ...Object.keys(next.base)])) {
+      if (!legacy && parts.every(part => prev[part][path] === next[part][path])) continue
+      const key = prefix(repo) + path
+      const old = localStorage.getItem(key)
+      const value = Object.hasOwn(next.base, path)
+        ? JSON.stringify(Object.fromEntries(parts.map(part => [part, next[part][path]])))
+        : null
+      if (old === value) continue
+      if (!write(localStorage, key, value)) throw new Error('Storage unavailable')
+      written.push({ key, old, value })
+    }
+    if (legacy) localStorage.removeItem(CHANGES_KEY + repo)
+    return true
+  } catch {
+    // Roll back a partial multi-file operation without undoing a later write by another tab.
+    for (const { key, old, value } of written.reverse()) {
+      if (read(localStorage, key) === value) write(localStorage, key, old)
+    }
+    return false
+  }
+}
+
 export const localChanges = {
-  get: (repo) => {
-    try { return JSON.parse(read(localStorage, CHANGES_KEY + repo)) } catch { return null }
+  get: repo => {
+    try { return readChanges(repo) } catch { return null }
   },
-  // false when they couldn't be stored
-  set: (repo, changes) => write(localStorage, CHANGES_KEY + repo, JSON.stringify(changes)),
-  clear: (repo) => write(localStorage, CHANGES_KEY + repo, null),
-  // Every repo's stored local changes but `except`'s: [repo, changes]
-  others: (except) => {
-    let keys = []
-    try { keys = Object.keys(localStorage).filter(key => key.startsWith(CHANGES_KEY) && key !== CHANGES_KEY + except) } catch {}
-    return keys.map(key => {
-      try { return [key.slice(CHANGES_KEY.length), JSON.parse(read(localStorage, key))] } catch { return null }
-    }).filter(entry => entry?.[1])
+  set: saveChanges,
+  clear: repo => saveChanges(repo, { base: {}, edits: {}, moves: {}, uploads: {} }),
+  others: (except, strict = false) => {
+    try {
+      const repos = new Set(Object.keys(localStorage).filter(key => key.startsWith(CHANGES_KEY))
+        .map(key => key.slice(CHANGES_KEY.length).split(':')[0]))
+      repos.delete(except)
+      return [...repos].map(repo => [repo, readChanges(repo)])
+    } catch (error) {
+      if (strict) throw error
+      return []
+    }
   },
-  // Calls `fn(changes)` (null when cleared) when another tab stores this repo's local changes; returns the unsubscribe
   watch: (repo, fn) => {
+    let timer
     const onStorage = e => {
-      if (e.storageArea !== localStorage || e.key !== CHANGES_KEY + repo) return
-      try { fn(JSON.parse(e.newValue)) } catch { fn(null) }
+      if (e.storageArea !== localStorage || !(e.key === CHANGES_KEY + repo || e.key?.startsWith(prefix(repo)))) return
+      // Events may already be obsolete when delivered.
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const current = localChanges.get(repo)
+        if (current) fn(current)
+      }, 0)
     }
     window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('storage', onStorage)
+    }
   },
 }
