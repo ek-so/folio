@@ -25,7 +25,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const { links, missing } = useMemo(() => folder === undefined
     ? { links: [], missing: 0 }
     : collectionLinks(folder, entries, notes, source), [folder, entries, notes, source])
-  const [picking, setPicking] = useState(null) // 'folder' or 'note' while choosing what to read
+  const [picking, setPicking] = useState(false) // choosing what to read
   const [showHidden, setShowHidden] = useState(false)
   const [adding, setAdding] = useState(null) // { url?, target? } while the Add link sheet is open
   const [dragging, setDragging] = useState(false)
@@ -90,8 +90,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         folder={folder && !source ? { name: folder, missing: !services.folders.includes(folder), folders, sheetTitle: 'Select folder', onPick: name => pick({ folder: name }) } : undefined}
         menu={
           <>
-            <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking('folder')}><FolderOpen /> Select folder…</DropdownMenuItem>
-            <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking('note')}><Note /> Select note…</DropdownMenuItem>
+            <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking(true)}><FolderOpen /> Select folder or note…</DropdownMenuItem>
             <DropdownMenuItem disabled={!addLink} onSelect={() => addLink()}><Plus /> Add link…</DropdownMenuItem>
             <DropdownMenuItem disabled={!settings} onSelect={() => setShowHidden(true)}>
               <EyeSlash /> Hidden links
@@ -100,7 +99,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         }
       >{() => (
         noteGone ? (
-          <EmptyState message={`Its note “${source}” is gone.`} action={{ label: 'Select note', icon: <Note />, onClick: () => setPicking('note'), disabled: !canEdit }} />
+          <EmptyState message={`Its note “${source}” is gone.`} action={{ label: 'Select note', icon: <Note />, onClick: () => setPicking(true), disabled: !canEdit }} />
         ) : <div
           ref={body}
           onDragOver={addLink && (e => { if (e.dataTransfer.types.includes('text/uri-list') || e.dataTransfer.types.includes('text/plain')) { e.preventDefault(); setDragging(true) } })}
@@ -125,7 +124,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         </div>
       )}</WidgetFrame>
       {adding && <AddLinkSheet services={services} folder={folder} file={source} links={links} url={adding.url} target={adding.target} onClose={() => setAdding(null)} />}
-      {picking && <SourceSheet services={services} step={picking} onPick={pick} onClose={() => setPicking(null)} />}
+      {picking && <SourceSheet services={services} onPick={pick} onClose={() => setPicking(false)} />}
       {showHidden && (
         <BottomSheet title="Hidden links" wide onClose={() => setShowHidden(false)}>
           <LinkPreviewCards links={hiddenLinks} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} />
