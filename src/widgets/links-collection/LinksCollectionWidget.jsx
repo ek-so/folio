@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CaretRight, EyeSlash, FolderOpen, Plus } from '@phosphor-icons/react'
 import BottomSheet from '@/components/BottomSheet.jsx'
-import { EMPTY, EmptyMessage } from '@/components/EmptyState.jsx'
+import { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
 import FolderSheet from '@/components/FolderSheet.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import { Button } from '@/components/ui/button.jsx'
@@ -105,10 +105,9 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           {searching && visible.length > 0 && !found.length && <EmptyMessage emoji={EMPTY.found}>No links found</EmptyMessage>}
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !visible.length && (
-            <>
-              <EmptyMessage emoji={EMPTY.list}>{links.length ? 'All links are hidden' : 'No website links found'}</EmptyMessage>
-              {addLink && <div className="flex justify-center"><Button variant="secondary" onClick={() => addLink()}><Plus />Add link</Button></div>}
-            </>
+            <EmptyBox emoji={EMPTY.list} action={addLink && <Button variant="secondary" onClick={() => addLink()}><Plus />Add link</Button>}>
+              {links.length ? 'All links are hidden' : 'No website links found'}
+            </EmptyBox>
           )}
         </div>
       )}</WidgetFrame>

@@ -43,11 +43,13 @@ export default function EmptyState({ message, action }) {
   )
 }
 
-// A white box in a tray (like a card's look) for a day with nothing to do: an EmptyMessage with its `emoji`
-export function EmptyBox({ emoji, children }) {
+// A white box in a tray (like a card's look) for a day with nothing to do: an EmptyMessage with its `emoji`, and
+// an `action` (a button) under it when there's something to do about it
+export function EmptyBox({ emoji, action, children }) {
   return (
-    <div className="rounded-lg border border-border bg-card px-space py-space-lg">
+    <div className="flex flex-col items-center gap-space-sm rounded-lg border border-border bg-card px-space py-space-lg">
       <EmptyMessage emoji={emoji} className="py-0">{children}</EmptyMessage>
+      {action}
     </div>
   )
 }
