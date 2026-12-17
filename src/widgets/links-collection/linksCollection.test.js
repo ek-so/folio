@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks, destinationRows, groupLinks, webLink, withLink } from './linksCollection.js'
+import { collectionLinks, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -56,4 +56,16 @@ test('lists where a link can go: notes, then New note, then subfolders', () => {
     { kind: 'folder', path: 'r/t', depth: 0 },
     { kind: 'new', path: 'r/t', depth: 1 },
   ])
+})
+
+test('filters links by every word in their title, address, note or folder', () => {
+  const links = [
+    { href: 'https://a.com/x', label: 'Alpha site', file: 'work/ideas.md', group: 'work' },
+    { href: 'https://b.org/', label: 'b.org', file: 'home.md', group: '' },
+  ]
+  expect(filterLinks(links, '')).toBe(links)
+  expect(filterLinks(links, 'ALPHA')).toEqual([links[0]])
+  expect(filterLinks(links, 'b.org home')).toEqual([links[1]])
+  expect(filterLinks(links, 'work ideas')).toEqual([links[0]])
+  expect(filterLinks(links, 'alpha home')).toEqual([])
 })

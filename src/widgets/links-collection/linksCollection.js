@@ -92,3 +92,11 @@ export function destinationRows(folder, entries, folders) {
   walk(folder, 0)
   return rows
 }
+
+// The links that match every word of `query` (any case) in their title, address, note or folder; all of them for no words
+export function filterLinks(links, query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return words.length
+    ? links.filter(link => { const text = `${link.label} ${link.href} ${link.file} ${link.group}`.toLowerCase(); return words.every(w => text.includes(w)) })
+    : links
+}

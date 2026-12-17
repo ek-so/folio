@@ -5,12 +5,13 @@ import { EMPTY, EmptyMessage } from '@/components/EmptyState.jsx'
 import FolderSheet from '@/components/FolderSheet.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import { Button } from '@/components/ui/button.jsx'
+import { SearchInput } from '@/components/ui/search-input.jsx'
 import { CardTile } from '@/components/ui/card-tile.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import { cn } from '@/lib/utils.js'
 import AddLinkSheet from './AddLinkSheet.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
-import { collectionLinks, collectionsPath, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
+import { collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
 export default function LinksCollectionWidget({ id, services, onRemove }) {
   const { config, entries, notes } = services
@@ -24,10 +25,13 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const [showHidden, setShowHidden] = useState(false)
   const [adding, setAdding] = useState(null) // { url?, target? } while the Add link sheet is open
   const [dragging, setDragging] = useState(false)
+  const [query, setQuery] = useState('')
   const body = useRef(null)
   const canEdit = services.canEdit && !!settings
   const hidden = new Set(settings?.hidden)
   const visible = links.filter(link => !hidden.has(link.href))
+  const found = filterLinks(visible, query)
+  const searching = !!query.trim()
   const hiddenLinks = links.filter(link => hidden.has(link.href))
   const folders = ['', ...services.folders]
   const addLink = canEdit && !adding ? start => setAdding(start ?? {}) : undefined
@@ -92,7 +96,11 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           })}
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
-          <LinkPreviewCards links={visible} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onNew={addLink} />
+          {visible.length > 0 && (
+            <SearchInput placeholder="Search links…" aria-label="Search links" value={query} onChange={e => setQuery(e.target.value)} wrapperClassName="mb-space-sm" />
+          )}
+          <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onNew={addLink} searching={searching} />
+          {searching && visible.length > 0 && !found.length && <EmptyMessage emoji={EMPTY.found}>No links found</EmptyMessage>}
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !visible.length && (
             <>
@@ -116,13 +124,14 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
 }
 
 // One accordion per subfolder (its path below the selected folder), and inside it one per note (its name), nested, each
-// note's cards ending with a New link card (`onNew`, not in Hidden links) that adds to that note. Both close with their ▸
-function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew }) {
+// note's cards ending with a New link card (`onNew`, not in Hidden links or while searching) that adds to that note. Both close
+// with their ▸, and stay open while searching
+function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew, searching = false }) {
   const [closed, setClosed] = useState(() => new Set())
   if (!links.length) return null
   const flip = key => setClosed(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
   const notes = (group, files) => files.map(({ file, links }) => (
-    <Group key={file} title={file.split('/').pop().replace(/\.md$/, '')} small={!!group} open={!closed.has(`f:${file}`)} onToggle={() => flip(`f:${file}`)}>
+    <Group key={file} title={file.split('/').pop().replace(/\.md$/, '')} small={!!group} open={searching || !closed.has(`f:${file}`)} onToggle={() => flip(`f:${file}`)}>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm pb-space-sm">
         {links.map(link => (
           <LinkPreviewCard
@@ -135,7 +144,7 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
             onToggle={() => onToggle(link.href)}
           />
         ))}
-        {onNew && (
+        {onNew && !searching && (
           <CardTile
             titleFirst className="border-dashed bg-transparent" onClick={() => onNew({ target: { kind: 'file', path: `${folder ? folder + '/' : ''}${file}` } })}
             title={<span className="flex items-center gap-space-sm text-muted-foreground"><Plus className="size-4" />New link</span>}
@@ -147,7 +156,7 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
   return (
     <div className="flex flex-col gap-space-xs">
       {groupLinks(links).map(({ group, files }) => group
-        ? <Group key={group} title={group.split('/').join(' / ')} open={!closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(group, files)}</Group>
+        ? <Group key={group} title={group.split('/').join(' / ')} open={searching || !closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(group, files)}</Group>
         : <div key="" className="flex flex-col gap-space-xs">{notes(group, files)}</div>)}
     </div>
   )
