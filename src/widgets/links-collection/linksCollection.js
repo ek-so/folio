@@ -130,11 +130,12 @@ export function withoutLink(text, href) {
   return next
 }
 
-// A note's `text` with every body occurrence of the web link `href` (as `collectionLinks` keys it) given `title`, as
-// [title](address), or written bare when `title` is empty. A link in a property is left alone
-export function withLinkTitle(text, href, title) {
+// A note's `text` with every body occurrence of the web link `href` (as `collectionLinks` keys it) rewritten as
+// [title](address), or bare when `title` is empty; the address stays as written, or becomes `newHref`. A link in a
+// property is left alone
+export function withLinkEdited(text, href, title, newHref) {
   const spans = linkSpans(text).filter(span => { try { return new URL(span.href).href === href } catch { return false } })
-  return spans.reverse().reduce((next, { start, end, href: written }) => next.slice(0, start) + linkText(written, title) + next.slice(end), text)
+  return spans.reverse().reduce((next, { start, end, href: written }) => next.slice(0, start) + linkText(newHref ?? written, title) + next.slice(end), text)
 }
 
 const matches = (span, href) => { try { return new URL(span.href).href === href } catch { return false } }

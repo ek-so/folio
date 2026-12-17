@@ -5,20 +5,21 @@ import BottomSheet, { SheetActions } from '@/components/BottomSheet.jsx'
 import ConfirmModal from '@/components/ConfirmModal.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
+import { Label } from '@/components/ui/label.jsx'
 import MoreMenu from '@/components/MoreMenu.jsx'
 import { CardTile } from '@/components/ui/card-tile.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import { useBlob } from '@/hooks/useBlob.js'
 import { captureLinkPreview, previewPaths } from './captureLinkPreview.js'
 import MoveLinkSheet from './MoveLinkSheet.jsx'
-import { withLinkTitle, withoutLink } from './linksCollection.js'
+import { webLink, withLinkEdited, withoutLink } from './linksCollection.js'
 
-export default function LinkPreviewCard({ link, folder, services, hidden, canEdit, onToggle }) {
+export default function LinkPreviewCard({ link, folder, services, hidden, canEdit, onToggle, onRelinked }) {
   const { href, label } = link
   const notePath = link.file && `${folder ? folder + '/' : ''}${link.file}` // the note the card shows it under
   const [removing, setRemoving] = useState(false)
   const [moving, setMoving] = useState(false)
-  const [titling, setTitling] = useState(null) // the title being edited, while its sheet is open
+  const [editing, setEditing] = useState(null) // { url, title, error? } while the Edit link sheet is open
   const [paths, setPaths] = useState(null)
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -43,15 +44,21 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
     toast.success('Link removed')
   }
 
-  // The link written as [title](address) in its note (no title: the bare address), everywhere the note has it
-  function saveTitle() {
+  // The link rewritten in its note as [title](address) (no title: the bare address), everywhere the note has it; a new address
+  // keeps it hidden if it was (`onRelinked`)
+  function saveEdit() {
+    const next = webLink(editing.url)
+    if (!next) return setEditing({ ...editing, error: 'Enter a web address, like https://example.com.' })
     const text = services.notes[notePath] ?? ''
-    setTitling(null)
-    if (withLinkTitle(text, href, titling) === text) {
-      if (titling.trim() !== (label === link.hostname ? '' : label)) toast.error('This link is in a property of the note. Edit it there.')
+    const edited = withLinkEdited(text, href, editing.title, next)
+    if (edited === text) {
+      setEditing(null)
+      if (next !== href || editing.title.trim() !== (label === link.hostname ? '' : label)) toast.error('This link is in a property of the note. Edit it there.')
       return
     }
-    services.editNoteText(notePath, t => withLinkTitle(t, href, titling))
+    services.editNoteText(notePath, t => withLinkEdited(t, href, editing.title, next))
+    if (next !== href) onRelinked?.(href, next)
+    setEditing(null)
   }
 
   function openSite() {
@@ -89,8 +96,8 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
         trailing={canEdit && (
           <MoreMenu label={`Actions for ${label}`} inRow sections={[
             <>
-              <DropdownMenuItem disabled={!notePath || services.notes[notePath] === undefined || services.locked(notePath)} onSelect={() => setTitling(label === link.hostname ? '' : label)}>
-                <PencilSimple /> Edit title…
+              <DropdownMenuItem disabled={!notePath || services.notes[notePath] === undefined || services.locked(notePath)} onSelect={() => setEditing({ url: href, title: label === link.hostname ? '' : label })}>
+                <PencilSimple /> Edit link…
               </DropdownMenuItem>
               <DropdownMenuItem disabled={!notePath || services.notes[notePath] === undefined || services.locked(notePath)} onSelect={() => setMoving(true)}>
                 <ArrowSquareRight /> Move to…
@@ -109,13 +116,21 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
         )}
       />
       {moving && <MoveLinkSheet services={services} folder={folder} link={link} onClose={() => setMoving(false)} />}
-      {titling !== null && (
-        <BottomSheet title="Edit title" description={href} onClose={() => setTitling(null)}>
-          <form onSubmit={e => { e.preventDefault(); saveTitle() }} className="flex flex-col gap-3">
-            <Input type="text" aria-label="Link title" placeholder={link.hostname} value={titling} autoFocus autoCapitalize="sentences" onChange={e => setTitling(e.target.value)} />
+      {editing && (
+        <BottomSheet title="Edit link" onClose={() => setEditing(null)}>
+          <form onSubmit={e => { e.preventDefault(); saveEdit() }} className="flex flex-col gap-3">
+            <Label className="flex-col items-start gap-1.5 leading-5">
+              Link
+              <Input type="url" value={editing.url} autoFocus autoCorrect="off" autoCapitalize="none" onChange={e => setEditing({ ...editing, url: e.target.value, error: '' })} />
+            </Label>
+            <Label className="flex-col items-start gap-1.5 leading-5">
+              Link title (optional)
+              <Input type="text" placeholder={link.hostname} value={editing.title} autoCapitalize="sentences" onChange={e => setEditing({ ...editing, title: e.target.value })} />
+            </Label>
+            {editing.error && <p className="text-destructive-ink text-xs">{editing.error}</p>}
             <SheetActions>
-              <Button type="button" variant="secondary" onClick={() => setTitling(null)}>Cancel</Button>
-              <Button type="submit">Save</Button>
+              <Button type="button" variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
+              <Button type="submit" disabled={!editing.url.trim()}>Save</Button>
             </SheetActions>
           </form>
         </BottomSheet>

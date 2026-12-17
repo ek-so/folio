@@ -66,6 +66,12 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
     if (!current) return ch
     return writeCollection(config, id, { ...current, hidden: current.hidden.filter(href => !hrefs.includes(href)) })(ch)
   })
+  // A link whose address was edited stays hidden if it was
+  const relinked = (from, to) => services.update(ch => {
+    const current = parseCollection(config.readIn(ch, collectionsPath(id)))
+    if (!current?.hidden.includes(from)) return ch
+    return writeCollection(config, id, { ...current, hidden: current.hidden.map(href => href === from ? to : href) })(ch)
+  })
   const toggle = href => services.update(ch => {
     const current = parseCollection(config.readIn(ch, collectionsPath(id)))
     if (!current) return ch
@@ -131,13 +137,13 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           })}
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
-          <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onNew={addLink} searching={searching} single={!!source} closed={canEdit ? closedGroups : undefined} onFlip={canEdit ? flipGroup : undefined} />
+          <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} single={!!source} closed={canEdit ? closedGroups : undefined} onFlip={canEdit ? flipGroup : undefined} />
           {foundHidden.length > 0 && (
             <Tray className="mt-space-sm">
               <div className="flex min-h-control-md items-center gap-1 pl-space-sm pr-space-xs text-sm font-semibold"><EyeSlash className="size-4 shrink-0 text-muted-foreground" />Hidden</div>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
                 {foundHidden.map(link => (
-                  <LinkPreviewCard key={JSON.stringify([folder, link.href])} link={link} folder={folder} services={services} hidden canEdit={canEdit} onToggle={() => toggle(link.href)} />
+                  <LinkPreviewCard key={JSON.stringify([folder, link.href])} link={link} folder={folder} services={services} hidden canEdit={canEdit} onToggle={() => toggle(link.href)} onRelinked={relinked} />
                 ))}
               </div>
               <Button variant="ghost-quiet" disabled={!canEdit} className="justify-start gap-2 px-3 text-sm font-normal" onClick={() => unhide(foundHidden.map(link => link.href))}>
@@ -158,7 +164,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
       {picking && <SourceSheet services={services} onPick={pick} onClose={() => setPicking(false)} />}
       {showHidden && (
         <BottomSheet title="Hidden links" wide onClose={() => setShowHidden(false)}>
-          <LinkPreviewCards links={hiddenLinks} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} />
+          <LinkPreviewCards links={hiddenLinks} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} onRelinked={relinked} />
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !hiddenLinks.length && <EmptyMessage emoji={EMPTY.list}>No hidden links</EmptyMessage>}
         </BottomSheet>
@@ -171,7 +177,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
 // name with a ▸, its cards, then Show more and New link (`TrayFooter`; `onNew`: not in Hidden links or while searching).
 // Both close with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it
 // only while open) and stay open while searching
-function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew, searching = false, single = false, closed: kept, onFlip }) {
+function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, single = false, closed: kept, onFlip }) {
   const [localClosed, setClosed] = useState(() => new Set())
   const closed = kept ?? localClosed
   const [expanded, setExpanded] = useState(() => new Set()) // notes showing all their cards
@@ -203,6 +209,7 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
                   hidden={hidden}
                   canEdit={canEdit}
                   onToggle={() => onToggle(link.href)}
+                  onRelinked={onRelinked}
                 />
               ))}
             </div>
