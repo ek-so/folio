@@ -46,7 +46,7 @@ export default function ViewPage({ page, view, viewActions, widgets = [], error,
           {addMenu(<Button size="icon" aria-label="Add widget" tooltip="Add widget" disabled={!canEdit} className="shrink-0"><Plus /></Button>)}
         </TitleBar>
       }>
-        <div className="flex min-h-0 flex-1 flex-col gap-space overflow-y-auto p-space">
+        <div className="flex min-h-0 flex-1 flex-col gap-space-lg overflow-y-auto p-space md:gap-space">
           {error && <p className="text-center text-sm text-destructive-ink">{error}</p>}
           {waiting === 'loading' ? (
             <Loading className="p-0" />
@@ -62,7 +62,7 @@ export default function ViewPage({ page, view, viewActions, widgets = [], error,
               const type = widgetType(w.type)
               return type
                 ? (
-                  <WidgetContext.Provider key={w.id} value={{ name: w.name, onRename: canEdit ? () => setRenaming(w) : null, views: views.filter(v => v.id !== page), onMoveTo: canEdit ? viewId => onMoveWidget(w.id, viewId) : null }}>
+                  <WidgetContext.Provider key={w.id} value={{ icon: <type.icon aria-hidden className="size-4" />, name: w.name, onRename: canEdit ? () => setRenaming(w) : null, views: views.filter(v => v.id !== page), onMoveTo: canEdit ? viewId => onMoveWidget(w.id, viewId) : null }}>
                     {/* Its code loads after the first screen (lib/later.js): shapes like cards meanwhile */}
                     <Later fallback={<Loading kind="cards" rows={3} />}>
                       <type.Widget id={w.id} services={services} onRemove={() => setRemoving(w)} />

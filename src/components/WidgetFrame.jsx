@@ -10,13 +10,13 @@ import FolderSheet from './FolderSheet.jsx'
 import MoreMenu from './MoreMenu.jsx'
 import { EmptyMessage } from './EmptyState.jsx'
 
-// What the view (ViewPage) tells each widget's frame: its own `name` (Rename in its ⋯; none: the kind's title),
+// What the view (ViewPage) tells each widget's frame: its type icon and own `name` (Rename in its ⋯; none: the kind's title),
 // `onRename()` (null while the view can't be saved), and `views` (the other views' pages, lib/pages.js) with
 // `onMoveTo(viewId)` (null while the view can't be saved) for Move to view
 export const WidgetContext = createContext(null)
 
 // What every widget on a view is framed by (board, planner, pinned): its title row, then its body in one of its states.
-// Title row: `icon` (a Note widget's: its note's), its name (WidgetContext's, else `title`; bold; with `onRename`, always
+// Title row: type icon, optional note emoji, its name (WidgetContext's, else `title`; bold; with `onRename`, always
 // `title`: a Note widget's is its note's, and its Rename renames the note) with `subtitle` under it (muted: a widget's folder), then
 // `controls` (the widget's own, such as the planner's calendar / list) and ⋯ (MoreMenu): the widget's
 // own `menu` items (or `menu(close)`, for an item that closes the menu itself: an Emoji sub menu), then Rename (WidgetContext's `onRename`)
@@ -36,7 +36,10 @@ export default function WidgetFrame({ icon, onRename, title, subtitle, noun, con
   return (
     <section className={cn('flex shrink-0 flex-col gap-space-sm', className)}>
       <div className="flex min-h-control items-center gap-space-sm">
-        {icon && <span className="flex shrink-0 pl-space-xs">{icon}</span>}
+        <span className={cn('flex shrink-0 items-center gap-space-sm pl-space-xs', expandControls && 'hidden md:flex')}>
+          {own?.icon}
+          {icon}
+        </span>
         <h2 className={cn('flex min-w-0 flex-1 flex-col px-space-xs', expandControls && 'sr-only md:not-sr-only md:max-w-1/2 md:flex-initial md:px-space-xs')}>
           <span className="truncate text-base font-bold">{onRename !== undefined ? title : own?.name ?? title}</span>
           {subtitle !== undefined && <span className="truncate text-sm text-muted-foreground">{subtitle}</span>}

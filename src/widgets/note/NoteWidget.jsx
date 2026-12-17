@@ -4,7 +4,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import BottomSheet from '@/components/BottomSheet.jsx'
-import FileIcon from '@/components/FileIcon.jsx'
+import { useIconsContext } from '@/hooks/useIcons.js'
 import { EmojiSubmenu } from '@/components/EmojiPicker.jsx'
 import ResizeHandle from '@/components/ResizeHandle.jsx'
 import RenameModal from '@/components/RenameModal.jsx'
@@ -24,7 +24,7 @@ import { cn, isPortaled } from '@/lib/utils.js'
 import { PinPicker } from '../pinned/PinnedSetup.jsx'
 import { noteSettings, noteWrite, notePath, noteWidgetTitle } from './note.js'
 
-// The Note widget (note.js): the note's icon (FileIcon: its emoji, else a note's icon) and title, and its ⋯ (Select
+// The Note widget (note.js): the note's optional emoji and title, and its ⋯ (Select
 // note…, on a phone Edit height…, Emoji and Rename: the note's own, as in its file's ⋯: Rename asks for its Title and
 // File name, RenameModal; Move to view, Remove widget) on top, then one card with the note's markdown as a preview (MarkdownPreview; without
 // the heading its title comes from, as that's the widget's title), its `height` tall even when the note is shorter: what doesn't fit fades out
@@ -34,6 +34,7 @@ import { noteSettings, noteWrite, notePath, noteWidgetTitle } from './note.js'
 // picks another.
 export default function NoteWidget({ id, services, onRemove }) {
   const file = services.config.read(notePath(id))
+  const { iconOf } = useIconsContext()
   const settings = noteSettings(services.config.read, id)
   const canEdit = services.canEdit && !!settings
   const [picking, setPicking] = useState(false)
@@ -60,7 +61,7 @@ export default function NoteWidget({ id, services, onRemove }) {
 
   return <>
     <WidgetFrame
-      icon={settings && <FileIcon path={settings.path} />}
+      icon={settings && iconOf(settings.path)}
       onRename={found ? () => setRenaming(true) : null}
       title={noteWidgetTitle(settings, services.notes)} noun="Note widget" menu={menu} onRemove={onRemove} canEdit={services.canEdit}
       ready={file.ready} readable={!!settings}
