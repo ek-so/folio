@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretRight, Check, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
+import { CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
@@ -32,9 +32,8 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const [showHidden, setShowHidden] = useState(false)
   const [adding, setAdding] = useState(null) // { url?, target? } while the Add link sheet is open
   const [dragging, setDragging] = useState(false)
-  const [search, setSearch] = useState(null)
-  const searchOpen = search !== null && links.length > 0
-  const query = search ?? ''
+  const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
   const body = useRef(null)
   const canEdit = services.canEdit && !!settings
   const hidden = new Set(settings?.hidden)
@@ -97,18 +96,23 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         title="Links collection"
         subtitle={settings ? (source ? source.replace(/\.md$/, '') : folder || services.repoName) : undefined}
         noun="links collection widget"
-        expandControls={searchOpen}
+        expandControls={searchOpen && links.length > 0}
         controls={links.length > 0 && (
           <>
             {searchOpen ? (
-              <>
-                <SearchInput autoFocus icon={MagnifyingGlass} placeholder="Search links…" aria-label="Search links" value={query} onChange={e => setSearch(e.target.value)} wrapperClassName="min-w-0 flex-1" />
-                <Button variant="success" size="icon" aria-label="Finish search" tooltip="Finish search" onClick={() => setSearch(null)}>
-                  <Check />
-                </Button>
-              </>
+              <div
+                className="min-w-0 flex-1"
+                onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSearchOpen(false) }}
+                onMouseDown={e => { if (e.target.closest('button')) e.preventDefault() }}
+              >
+                <SearchInput
+                  autoFocus enterKeyHint="done" icon={MagnifyingGlass} placeholder="Search links…" aria-label="Search links"
+                  value={query} onChange={e => setQuery(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }}
+                />
+              </div>
             ) : (
-              <Button variant="ghost" size="icon" aria-label="Search links" tooltip="Search links" onClick={() => setSearch('')}>
+              <Button variant={searching ? 'default' : 'ghost'} size="icon" aria-label="Search links" tooltip={searching ? query : 'Search links'} onClick={() => setSearchOpen(true)}>
                 <MagnifyingGlass />
               </Button>
             )}
