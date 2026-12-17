@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
+import { CaretRight, Check, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
@@ -32,7 +32,9 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const [showHidden, setShowHidden] = useState(false)
   const [adding, setAdding] = useState(null) // { url?, target? } while the Add link sheet is open
   const [dragging, setDragging] = useState(false)
-  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState(null)
+  const searchOpen = search !== null && links.length > 0
+  const query = search ?? ''
   const body = useRef(null)
   const canEdit = services.canEdit && !!settings
   const hidden = new Set(settings?.hidden)
@@ -95,9 +97,21 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         title="Links collection"
         subtitle={settings ? (source ? source.replace(/\.md$/, '') : folder || services.repoName) : undefined}
         noun="links collection widget"
+        expandControls={searchOpen}
         controls={links.length > 0 && (
           <>
-            <SearchInput icon={MagnifyingGlass} placeholder="Search links…" aria-label="Search links" value={query} onChange={e => setQuery(e.target.value)} wrapperClassName="w-56 min-w-0 shrink" />
+            {searchOpen ? (
+              <>
+                <SearchInput autoFocus icon={MagnifyingGlass} placeholder="Search links…" aria-label="Search links" value={query} onChange={e => setSearch(e.target.value)} wrapperClassName="min-w-0 flex-1" />
+                <Button variant="success" size="icon" aria-label="Finish search" tooltip="Finish search" onClick={() => setSearch(null)}>
+                  <Check />
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" size="icon" aria-label="Search links" tooltip="Search links" onClick={() => setSearch('')}>
+                <MagnifyingGlass />
+              </Button>
+            )}
             {hiddenLinks.length > 0 && (
               <Button variant="ghost" size="icon" className="relative" aria-label={`Hidden links, ${hiddenLinks.length}`} tooltip="Hidden links" onClick={() => setShowHidden(true)}>
                 <EyeSlash />

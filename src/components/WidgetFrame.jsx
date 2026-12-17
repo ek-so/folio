@@ -25,7 +25,7 @@ export const WidgetContext = createContext(null)
 // when not `readable`; with `folder` ({ name, missing, folders, sheetTitle, sheetText, onPick }) gone, "Its folder … is gone."
 // and Select folder (FolderSheet: another folder for it); else `children()` (only called then: it may rely on the
 // settings). `className` goes on the frame.
-export default function WidgetFrame({ icon, onRename, title, subtitle, noun, controls, menu, onRemove, canEdit, ready, readable, folder, className, children }) {
+export default function WidgetFrame({ icon, onRename, title, subtitle, noun, controls, expandControls, menu, onRemove, canEdit, ready, readable, folder, className, children }) {
   const [relocating, setRelocating] = useState(false) // picking another folder, its own being gone
   const [menuOpen, setMenuOpen] = useState(false)
   const own = useContext(WidgetContext)
@@ -37,7 +37,7 @@ export default function WidgetFrame({ icon, onRename, title, subtitle, noun, con
     <section className={cn('flex shrink-0 flex-col gap-space-sm', className)}>
       <div className="flex min-h-control items-center gap-space-sm">
         {icon && <span className="flex shrink-0 pl-space-xs">{icon}</span>}
-        <h2 className="flex min-w-0 flex-1 flex-col px-space-xs">
+        <h2 className={cn('flex min-w-0 flex-1 flex-col px-space-xs', expandControls && 'sr-only md:not-sr-only md:max-w-1/2 md:flex-initial md:px-space-xs')}>
           <span className="truncate text-base font-bold">{onRename !== undefined ? title : own?.name ?? title}</span>
           {subtitle !== undefined && <span className="truncate text-sm text-muted-foreground">{subtitle}</span>}
         </h2>
