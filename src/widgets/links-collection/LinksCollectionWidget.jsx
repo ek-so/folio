@@ -3,6 +3,7 @@ import { CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } fr
 import BottomSheet from '@/components/BottomSheet.jsx'
 import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
+import { Badge } from '@/components/ui/badge.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { SearchInput } from '@/components/ui/search-input.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
@@ -92,7 +93,10 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           <>
             <SearchInput icon={MagnifyingGlass} placeholder="Search links…" aria-label="Search links" value={query} onChange={e => setQuery(e.target.value)} wrapperClassName="w-56 min-w-0 shrink" />
             {hiddenLinks.length > 0 && (
-              <Button variant="ghost" size="icon" aria-label="Hidden links" tooltip={`Hidden links (${hiddenLinks.length})`} onClick={() => setShowHidden(true)}><EyeSlash /></Button>
+              <Button variant="ghost" size="icon" className="relative" aria-label={`Hidden links, ${hiddenLinks.length}`} tooltip="Hidden links" onClick={() => setShowHidden(true)}>
+                <EyeSlash />
+                <Badge aria-hidden className="pointer-events-none absolute right-0.5 top-0.5 h-4 min-w-4 justify-center px-1 py-0 text-[10px] leading-none tabular-nums">{hiddenLinks.length}</Badge>
+              </Button>
             )}
           </>
         )}
