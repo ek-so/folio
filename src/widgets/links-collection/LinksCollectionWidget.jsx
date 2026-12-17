@@ -76,26 +76,32 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   )
 }
 
-// Under a small title per subfolder (its path below the selected folder) for links from a subfolder
+// Under a small title per subfolder (its path below the selected folder), and under it one per note (its name), nested
 function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle }) {
   if (!links.length) return null
-  const groups = groupLinks(links)
   return (
     <div className="flex flex-col gap-space-sm">
-      {groups.map(({ group, links }) => (
+      {groupLinks(links).map(({ group, files }) => (
         <section key={group}>
           {group && <SectionTitle className="pl-0">{group.split('/').join(' / ')}</SectionTitle>}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
-            {links.map(link => (
-              <LinkPreviewCard
-                key={JSON.stringify([folder, link.href])}
-                link={link}
-                folder={folder}
-                services={services}
-                hidden={hidden}
-                canEdit={canEdit}
-                onToggle={() => onToggle(link.href)}
-              />
+          <div className={group ? 'flex flex-col gap-space-sm border-l pl-space-sm' : 'flex flex-col gap-space-sm'}>
+            {files.map(({ file, links }) => (
+              <div key={file}>
+                <SectionTitle className="pl-0">{file.split('/').pop().replace(/\.md$/, '')}</SectionTitle>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
+                  {links.map(link => (
+                    <LinkPreviewCard
+                      key={JSON.stringify([folder, link.href])}
+                      link={link}
+                      folder={folder}
+                      services={services}
+                      hidden={hidden}
+                      canEdit={canEdit}
+                      onToggle={() => onToggle(link.href)}
+                    />
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </section>

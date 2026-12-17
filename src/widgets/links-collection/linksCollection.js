@@ -34,16 +34,26 @@ export function collectionLinks(folder, entries, notes) {
       let url
       try { url = new URL(href) } catch { continue }
       if (links.has(url.href)) continue
-      links.set(url.href, { href: url.href, label: (!bare && label.trim()) || url.hostname, hostname: url.hostname, group })
+      links.set(url.href, { href: url.href, label: (!bare && label.trim()) || url.hostname, hostname: url.hostname, group, file: path.slice(prefix.length) })
     }
   }
   return { links: [...links.values()], missing }
 }
 
-// Links under the subfolder of the selected folder their first note is in: the folder's own first (group ''), then the
-// subfolders by path, each with its whole path. A link in several folders stays in the first one (`collectionLinks`)
+// Links under the subfolder of the selected folder their first note is in, then under that note: the folder's own first
+// (group ''), then the subfolders by path, each with its whole path; notes by path. A link in several notes stays in the
+// first one (`collectionLinks`)
 export function groupLinks(links) {
   const groups = new Map()
-  for (const link of links) groups.set(link.group, [...(groups.get(link.group) ?? []), link])
-  return [...groups].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b))).map(([group, links]) => ({ group, links }))
+  for (const link of links) {
+    const files = groups.get(link.group) ?? new Map()
+    files.set(link.file, [...(files.get(link.file) ?? []), link])
+    groups.set(link.group, files)
+  }
+  return [...groups]
+    .sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)))
+    .map(([group, files]) => ({
+      group,
+      files: [...files].sort(([a], [b]) => a.localeCompare(b)).map(([file, links]) => ({ file, links })),
+    }))
 }
