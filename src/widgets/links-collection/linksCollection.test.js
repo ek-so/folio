@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks, parseCollection, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
+import { collectionLinks, parseCollection, writeCollection, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -73,4 +73,14 @@ test('filters links by every word in their title, address, note or folder', () =
 test('reads the closed accordions of a collection, none when missing', () => {
   expect(parseCollection('{"folder":"a","closed":["d:x",3,"f:y.md"]}')).toEqual({ folder: 'a', hidden: [], closed: ['d:x', 'f:y.md'] })
   expect(parseCollection('{"folder":"a"}').closed).toEqual([])
+})
+
+test('a collection of one note reads only that note, and keeps its note, not a folder', () => {
+  const notes = { 'a/one.md': 'https://one.com', 'a/two.md': 'https://two.com' }
+  const entries = { 'a/one.md': {}, 'a/two.md': {} }
+  expect(collectionLinks('a', entries, notes, 'a/two.md').links.map(link => link.href)).toEqual(['https://two.com/'])
+  expect(parseCollection('{"file":"a/two.md","folder":"x"}')).toEqual({ file: 'a/two.md', folder: 'a', hidden: [], closed: [] })
+  const written = {}
+  writeCollection({ write: (path, text) => { written.text = text } }, 'id', { file: 'a/two.md', folder: 'a', hidden: [], closed: [] })
+  expect(JSON.parse(written.text)).toEqual({ file: 'a/two.md', hidden: [], closed: [] })
 })

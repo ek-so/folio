@@ -3,28 +3,35 @@ import { isTechnical } from '@/lib/folderNotes.js'
 import { SYMLINK_MODE } from '@/lib/links.js'
 import { linkSpans } from '@/lib/markdown.js'
 
+const dirOf = path => path.split('/').slice(0, -1).join('/')
+
 export const collectionsPath = id => `.folio/collections/${id}.json`
 
+// A collection reads the notes of a folder (`folder`) or one note (`file`, its path; then `folder` is the one it's in,
+// which its links' paths and previews are relative to)
 export function parseCollection(text) {
   let data
   try { data = JSON.parse(text) } catch { return null }
-  if (typeof data?.folder !== 'string') return null
+  const file = typeof data?.file === 'string' && data.file ? data.file : undefined
+  if (!file && typeof data?.folder !== 'string') return null
   return {
-    folder: data.folder,
+    ...(file ? { file, folder: dirOf(file) } : { folder: data.folder }),
     hidden: Array.isArray(data.hidden) ? data.hidden.filter(href => typeof href === 'string') : [],
     closed: Array.isArray(data.closed) ? data.closed.filter(key => typeof key === 'string') : [],
   }
 }
 
-export const writeCollection = (config, id, settings) =>
-  config.write(collectionsPath(id), JSON.stringify(settings, null, 2) + '\n')
+// Saved with its note (`file`) or its folder, never both
+export const writeCollection = (config, id, { file, folder, ...rest }) =>
+  config.write(collectionsPath(id), JSON.stringify(file ? { file, ...rest } : { folder, ...rest }, null, 2) + '\n')
 
-export function collectionLinks(folder, entries, notes) {
+export function collectionLinks(folder, entries, notes, only) {
   const prefix = folder ? folder + '/' : ''
   const links = new Map()
   let missing = 0
   for (const [path, entry] of Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))) {
-    if (!path.startsWith(prefix) || !path.endsWith('.md') || isTechnical(path.slice(prefix.length)) || entry.mode === SYMLINK_MODE) continue
+    if (only ? path !== only : !path.startsWith(prefix) || isTechnical(path.slice(prefix.length))) continue
+    if (!path.endsWith('.md') || entry.mode === SYMLINK_MODE) continue
     const text = notes[path]
     const group = path.slice(prefix.length).split('/').slice(0, -1).join('/')
     if (text === undefined) { missing++; continue }
@@ -72,8 +79,6 @@ export function webLink(input) {
 
 // A note's `text` with the link added as a list item at its end
 export const withLink = (text, href) => `${text.replace(/\n*$/, '')}${text.trim() ? '\n\n' : ''}- ${href}\n`
-
-const dirOf = path => path.split('/').slice(0, -1).join('/')
 
 // Where in `folder` a link can go, as the rows of its structure in tree order: { kind: 'folder' | 'file' | 'new', path, depth }.
 // Each folder (the selected one without a row of its own) lists its notes, then New note, then its subfolders. Technical

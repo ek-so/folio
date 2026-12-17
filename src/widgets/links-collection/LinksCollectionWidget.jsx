@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretRight, EyeSlash, FolderOpen, Plus } from '@phosphor-icons/react'
+import { CaretRight, EyeSlash, FolderOpen, Note, Plus } from '@phosphor-icons/react'
 import BottomSheet from '@/components/BottomSheet.jsx'
-import { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
-import FolderSheet from '@/components/FolderSheet.jsx'
+import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { SearchInput } from '@/components/ui/search-input.jsx'
@@ -11,6 +10,7 @@ import { Tray, TrayFooter } from '@/components/ui/tray.jsx'
 import { cn } from '@/lib/utils.js'
 import AddLinkSheet from './AddLinkSheet.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
+import SourceSheet from './SourceSheet.jsx'
 import { collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
 const SHOWN = 16 // cards a note shows before Show more
@@ -20,10 +20,12 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const file = config.read(collectionsPath(id))
   const settings = parseCollection(file.text)
   const folder = settings?.folder
+  const source = settings?.file // the one note it reads, else its folder
+  const folders = ['', ...services.folders]
   const { links, missing } = useMemo(() => folder === undefined
     ? { links: [], missing: 0 }
-    : collectionLinks(folder, entries, notes), [folder, entries, notes])
-  const [picking, setPicking] = useState(false)
+    : collectionLinks(folder, entries, notes, source), [folder, entries, notes, source])
+  const [picking, setPicking] = useState(null) // 'folder' or 'note' while choosing what to read
   const [showHidden, setShowHidden] = useState(false)
   const [adding, setAdding] = useState(null) // { url?, target? } while the Add link sheet is open
   const [dragging, setDragging] = useState(false)
@@ -36,7 +38,6 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const found = filterLinks(visible, query)
   const searching = !!query.trim()
   const hiddenLinks = links.filter(link => hidden.has(link.href))
-  const folders = ['', ...services.folders]
   const addLink = canEdit && !adding ? start => setAdding(start ?? {}) : undefined
 
   // A web address dropped on the widget, or pasted while the pointer is over it, opens Add link with it filled in
@@ -53,10 +54,9 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
   }, [!!addLink])
-  const pick = folder => {
-    services.update(writeCollection(config, id, { ...settings, folder }))
-    return null
-  }
+  // What it reads, `{ folder }` or `{ file }`; `first` makes a new note, in the same step
+  const pick = (next, first = ch => ch) => services.update(ch => writeCollection(config, id, { ...settings, file: undefined, ...next })(first(ch)))
+  const noteGone = !!source && !entries[source]
   const toggle = href => services.update(ch => {
     const current = parseCollection(config.readIn(ch, collectionsPath(id)))
     if (!current) return ch
@@ -78,7 +78,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
     <>
       <WidgetFrame
         title="Links collection"
-        subtitle={settings ? folder || services.repoName : undefined}
+        subtitle={settings ? (source ? source.replace(/\.md$/, '') : folder || services.repoName) : undefined}
         noun="links collection widget"
         controls={visible.length > 0 && (
           <SearchInput placeholder="Search links…" aria-label="Search links" value={query} onChange={e => setQuery(e.target.value)} wrapperClassName="w-72 min-w-0 shrink" />
@@ -87,10 +87,11 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         canEdit={services.canEdit}
         ready={file.ready}
         readable={!!settings}
-        folder={folder ? { name: folder, missing: !services.folders.includes(folder), folders, sheetTitle: 'Select folder', onPick: pick } : undefined}
+        folder={folder && !source ? { name: folder, missing: !services.folders.includes(folder), folders, sheetTitle: 'Select folder', onPick: name => pick({ folder: name }) } : undefined}
         menu={
           <>
-            <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking(true)}><FolderOpen /> Select folder…</DropdownMenuItem>
+            <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking('folder')}><FolderOpen /> Select folder…</DropdownMenuItem>
+            <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking('note')}><Note /> Select note…</DropdownMenuItem>
             <DropdownMenuItem disabled={!addLink} onSelect={() => addLink()}><Plus /> Add link…</DropdownMenuItem>
             <DropdownMenuItem disabled={!settings} onSelect={() => setShowHidden(true)}>
               <EyeSlash /> Hidden links
@@ -98,7 +99,9 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           </>
         }
       >{() => (
-        <div
+        noteGone ? (
+          <EmptyState message={`Its note “${source}” is gone.`} action={{ label: 'Select note', icon: <Note />, onClick: () => setPicking('note'), disabled: !canEdit }} />
+        ) : <div
           ref={body}
           onDragOver={addLink && (e => { if (e.dataTransfer.types.includes('text/uri-list') || e.dataTransfer.types.includes('text/plain')) { e.preventDefault(); setDragging(true) } })}
           onDragLeave={addLink && (e => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false) })}
@@ -111,7 +114,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           })}
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
-          <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onNew={addLink} searching={searching} closed={canEdit ? closedGroups : undefined} onFlip={canEdit ? flipGroup : undefined} />
+          <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onNew={addLink} searching={searching} single={!!source} closed={canEdit ? closedGroups : undefined} onFlip={canEdit ? flipGroup : undefined} />
           {searching && visible.length > 0 && !found.length && <EmptyMessage emoji={EMPTY.found}>No links found</EmptyMessage>}
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !visible.length && (
@@ -121,8 +124,8 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           )}
         </div>
       )}</WidgetFrame>
-      {adding && <AddLinkSheet services={services} folder={folder} links={links} url={adding.url} target={adding.target} onClose={() => setAdding(null)} />}
-      {picking && <FolderSheet title="Select folder" folders={folders} onPick={pick} onClose={() => setPicking(false)} />}
+      {adding && <AddLinkSheet services={services} folder={folder} file={source} links={links} url={adding.url} target={adding.target} onClose={() => setAdding(null)} />}
+      {picking && <SourceSheet services={services} step={picking} onPick={pick} onClose={() => setPicking(null)} />}
       {showHidden && (
         <BottomSheet title="Hidden links" wide onClose={() => setShowHidden(false)}>
           <LinkPreviewCards links={hiddenLinks} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} />
@@ -138,7 +141,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
 // name with a ▸, its cards, then Show more and New link (`TrayFooter`; `onNew`: not in Hidden links or while searching).
 // Both close with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it
 // only while open) and stay open while searching
-function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew, searching = false, closed: kept, onFlip }) {
+function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew, searching = false, single = false, closed: kept, onFlip }) {
   const [localClosed, setClosed] = useState(() => new Set())
   const closed = kept ?? localClosed
   const [expanded, setExpanded] = useState(() => new Set()) // notes showing all their cards
@@ -148,14 +151,14 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
     const all = searching || expanded.has(file) || links.length <= SHOWN
     return (
       <Tray key={file}>
-        <button
+        {!single && <button
           type="button" aria-expanded={searching || !closed.has(`f:${file}`)} onClick={() => flip(`f:${file}`)}
           className="flex min-h-control-md w-full items-center gap-1 rounded-sm pl-space-xs pr-space-xs text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', (searching || !closed.has(`f:${file}`)) && 'rotate-90')} />
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{file.split('/').pop().replace(/\.md$/, '')}</span>
-        </button>
-        {(searching || !closed.has(`f:${file}`)) && (
+        </button>}
+        {(single || searching || !closed.has(`f:${file}`)) && (
           <>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
               {(all ? links : links.slice(0, SHOWN)).map(link => (

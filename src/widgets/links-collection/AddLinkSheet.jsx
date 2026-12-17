@@ -16,14 +16,15 @@ const INDENT = 'calc(var(--space) * 2)'
 
 // Writes a link into one of the collection folder's notes, or into a new one: the folder's structure lists its notes and,
 // in every folder, New note… (a title and a file name, like any new note). `target`: where it starts, { kind: 'file' | 'new', path }
-// (a note, or a folder for a new note); else the first note, else New note in the folder itself. A link the collection
+// (a note, or a folder for a new note); else the first note, else New note in the folder itself. `file`: a collection of one
+// note, which is the only place (no Save in). A link the collection
 // already has says where it is, and can still be added. The link is added as a local change (`services.editNoteText`, `addNote`)
-export default function AddLinkSheet({ services, folder, links, url: startUrl = '', target: start, onClose }) {
+export default function AddLinkSheet({ services, folder, file, links, url: startUrl = '', target: start, onClose }) {
   const rows = destinationRows(folder, services.entries, services.folders)
   const [url, setUrl] = useState(startUrl)
   const [target, setTarget] = useState(() => {
     const first = rows.find(r => r.kind === 'file') ?? rows.find(r => r.kind === 'new')
-    return start ?? { kind: first.kind, path: first.path }
+    return file ? { kind: 'file', path: file } : start ?? { kind: first.kind, path: first.path }
   })
   const [error, setError] = useState('')
   const fields = useTitleName()
@@ -49,7 +50,7 @@ export default function AddLinkSheet({ services, folder, links, url: startUrl = 
   }
 
   return (
-    <BottomSheet title="Add link" description={folder ? `to ${folder}` : undefined} onClose={onClose}>
+    <BottomSheet title="Add link" description={file ? `to ${noteName(file)}` : folder ? `to ${folder}` : undefined} onClose={onClose}>
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col gap-3">
         <Label className="flex-col items-start gap-1.5 leading-5">
           Link
@@ -64,8 +65,8 @@ export default function AddLinkSheet({ services, folder, links, url: startUrl = 
             <span className="min-w-0">Already in this collection{existing.file ? `, in ${existing.group ? `${existing.group.split('/').join(' / ')} / ` : ''}${noteName(existing.file)}` : ''}. You can still add it.</span>
           </p>
         )}
-        <Label>Save in</Label>
-        <ul className="-mx-space-xs flex max-h-72 min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain" data-no-pull>
+        {!file && <Label>Save in</Label>}
+        {!file && <ul className="-mx-space-xs flex max-h-72 min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain" data-no-pull>
           {rows.map(row => {
             const indent = <span aria-hidden className="shrink-0" style={{ width: `calc(${INDENT} * ${row.depth})` }} />
             if (row.kind === 'folder') {
@@ -91,7 +92,7 @@ export default function AddLinkSheet({ services, folder, links, url: startUrl = 
               </li>
             )
           })}
-        </ul>
+        </ul>}
         {target.kind === 'new' && <TitleNameFields fields={fields} onEdit={() => setError('')} />}
         {error && <p className="text-destructive-ink text-xs">{error}</p>}
         <SheetActions>
