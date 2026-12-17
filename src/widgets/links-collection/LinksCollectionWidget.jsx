@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { EyeSlash, FolderOpen, Plus } from '@phosphor-icons/react'
+import { CaretRight, EyeSlash, FolderOpen, Plus } from '@phosphor-icons/react'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import { EMPTY, EmptyMessage } from '@/components/EmptyState.jsx'
 import FolderSheet from '@/components/FolderSheet.jsx'
@@ -7,7 +7,7 @@ import WidgetFrame from '@/components/WidgetFrame.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { CardTile } from '@/components/ui/card-tile.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
-import { SectionTitle } from '@/components/ui/section-title.jsx'
+import { cn } from '@/lib/utils.js'
 import AddLinkSheet from './AddLinkSheet.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
 import { collectionLinks, collectionsPath, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
@@ -115,43 +115,57 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   )
 }
 
-// Under a small title per subfolder (its path below the selected folder), and under it one per note (its name), nested,
-// each note's cards ending with a New link card (`onNew`, not in Hidden links) that adds to that note
+// One accordion per subfolder (its path below the selected folder), and inside it one per note (its name), nested, each
+// note's cards ending with a New link card (`onNew`, not in Hidden links) that adds to that note. Both close with their ▸
 function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew }) {
+  const [closed, setClosed] = useState(() => new Set())
   if (!links.length) return null
+  const flip = key => setClosed(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
+  const notes = (group, files) => files.map(({ file, links }) => (
+    <Group key={file} title={file.split('/').pop().replace(/\.md$/, '')} small={!!group} open={!closed.has(`f:${file}`)} onToggle={() => flip(`f:${file}`)}>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm pb-space-sm">
+        {links.map(link => (
+          <LinkPreviewCard
+            key={JSON.stringify([folder, link.href])}
+            link={link}
+            folder={folder}
+            services={services}
+            hidden={hidden}
+            canEdit={canEdit}
+            onToggle={() => onToggle(link.href)}
+          />
+        ))}
+        {onNew && (
+          <CardTile
+            titleFirst className="border-dashed bg-transparent" onClick={() => onNew({ target: { kind: 'file', path: `${folder ? folder + '/' : ''}${file}` } })}
+            title={<span className="flex items-center gap-space-sm text-muted-foreground"><Plus className="size-4" />New link</span>}
+          />
+        )}
+      </div>
+    </Group>
+  ))
   return (
-    <div className="flex flex-col gap-space-sm">
-      {groupLinks(links).map(({ group, files }) => (
-        <section key={group}>
-          {group && <SectionTitle className="pl-0">{group.split('/').join(' / ')}</SectionTitle>}
-          <div className={group ? 'flex flex-col gap-space-sm border-l pl-space-sm' : 'flex flex-col gap-space-sm'}>
-            {files.map(({ file, links }) => (
-              <div key={file}>
-                <SectionTitle className="pl-0">{file.split('/').pop().replace(/\.md$/, '')}</SectionTitle>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
-                  {links.map(link => (
-                    <LinkPreviewCard
-                      key={JSON.stringify([folder, link.href])}
-                      link={link}
-                      folder={folder}
-                      services={services}
-                      hidden={hidden}
-                      canEdit={canEdit}
-                      onToggle={() => onToggle(link.href)}
-                    />
-                  ))}
-                  {onNew && (
-                    <CardTile
-                      titleFirst className="border-dashed bg-transparent" onClick={() => onNew({ target: { kind: 'file', path: `${folder ? folder + '/' : ''}${file}` } })}
-                      title={<span className="flex items-center gap-space-sm text-muted-foreground"><Plus className="size-4" />New link</span>}
-                    />
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
+    <div className="flex flex-col gap-space-xs">
+      {groupLinks(links).map(({ group, files }) => group
+        ? <Group key={group} title={group.split('/').join(' / ')} open={!closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(group, files)}</Group>
+        : <div key="" className="flex flex-col gap-space-xs">{notes(group, files)}</div>)}
+    </div>
+  )
+}
+
+// An accordion: its bold title with a ▸ on the left (▾ while open), what it holds under it beside a line that starts
+// under the ▸. Custom: the app has no accordion and shadcn's needs a package we don't have
+function Group({ title, small, open, onToggle, children }) {
+  return (
+    <div>
+      <button
+        type="button" aria-expanded={open} onClick={onToggle}
+        className="flex min-h-control w-full items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
+        <span className={cn('min-w-0 truncate font-semibold', small ? 'text-sm' : 'text-base')}>{title}</span>
+      </button>
+      {open && <div className="ml-2 border-l border-border pl-space-sm">{children}</div>}
     </div>
   )
 }
