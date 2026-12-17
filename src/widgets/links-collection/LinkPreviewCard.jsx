@@ -6,13 +6,14 @@ import ConfirmModal from '@/components/ConfirmModal.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
+import { Favicon } from '@/components/LinkBadge.jsx'
 import MoreMenu from '@/components/MoreMenu.jsx'
 import { CardTile } from '@/components/ui/card-tile.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import { useBlob } from '@/hooks/useBlob.js'
-import { captureLinkPreview, previewPaths } from './captureLinkPreview.js'
+import { captureLinkPreview, preloadSiteIcon, previewPaths } from './captureLinkPreview.js'
 import MoveLinkSheet from './MoveLinkSheet.jsx'
-import { webLink, withLinkEdited, withoutLink } from './linksCollection.js'
+import { siteIcon, webLink, withLinkEdited, withoutLink } from './linksCollection.js'
 
 export default function LinkPreviewCard({ link, folder, services, hidden, canEdit, onToggle, onRelinked }) {
   const { href, label } = link
@@ -57,7 +58,10 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
       return
     }
     services.editNoteText(notePath, t => withLinkEdited(t, href, editing.title, next))
-    if (next !== href) onRelinked?.(href, next)
+    if (next !== href) {
+      preloadSiteIcon(next)
+      onRelinked?.(href, next)
+    }
     setEditing(null)
   }
 
@@ -89,7 +93,11 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
   return (
     <>
       <CardTile
-        media={entry && <PreviewImage key={entry.sha} sha={entry.sha} />}
+        media={entry ? <PreviewImage key={entry.sha} sha={entry.sha} /> : (
+          <span className="flex aspect-video w-full items-center justify-center bg-background">
+            {paths && <Favicon key={href} href={href} src={siteIcon(href)} className="size-8 object-contain" />}
+          </span>
+        )}
         titleFirst
         title={<><span className="block truncate font-medium">{label}</span><span className="block truncate text-xs text-muted-foreground">{href}</span></>}
         onClick={openSite}

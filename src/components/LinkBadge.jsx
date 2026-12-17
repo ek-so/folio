@@ -13,13 +13,13 @@ import { useIconsContext } from '../hooks/useIcons.js'
 
 const REPO_ICONS = { note: FileText, file: File, folder: Folder, missing: LinkBreak }
 
-// A website's favicon (Google's favicon service), a globe while offline or when it has none
-function Favicon({ href }) {
+// A website's favicon (the supplied image URL or Google's favicon service), a globe while offline or when it has none
+export function Favicon({ href, src, className }) {
   const [failed, setFailed] = useState(false)
   let host = ''
   try { host = new URL(href).hostname } catch { /* not a web address */ }
-  if (!host || failed) return <Globe className={cn(INLINE_ICON, 'text-muted-foreground')} />
-  return <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`} alt="" className={cn(INLINE_ICON, 'rounded-[3px]')} onError={() => setFailed(true)} />
+  if (!host || failed) return <Globe className={cn(INLINE_ICON, 'text-muted-foreground', className)} />
+  return <img referrerPolicy="no-referrer" src={src ?? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`} alt="" className={cn(INLINE_ICON, 'rounded-[3px]', className)} onError={() => setFailed(true)} />
 }
 
 // A link in the note preview or a description (InlineMarkdown): a badge with the site's favicon, or what

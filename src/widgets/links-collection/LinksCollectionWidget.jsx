@@ -16,6 +16,7 @@ import LinkPreviewCard from './LinkPreviewCard.jsx'
 import SourceSheet from './SourceSheet.jsx'
 import { collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
+const LINK_GRID = 'grid grid-cols-1 gap-space-sm @[18.5rem]:grid-cols-2'
 const SHOWN = 16 // cards a note shows before Show more
 
 export default function LinksCollectionWidget({ id, services, onRemove }) {
@@ -94,7 +95,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
     <>
       <WidgetFrame
         title="Links collection"
-        subtitle={settings ? (source ? source.replace(/\.md$/, '') : folder || services.repoName) : undefined}
+        subtitle={settings ? (source && !found.length ? source.replace(/\.md$/, '') : folder || services.repoName) : undefined}
         noun="links collection widget"
         expandControls={searchOpen && links.length > 0}
         controls={links.length > 0 && (
@@ -155,11 +156,11 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           })}
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
-          <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} single={!!source} closed={canEdit ? closedGroups : undefined} onFlip={canEdit ? flipGroup : undefined} />
+          <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} closed={canEdit ? closedGroups : undefined} onFlip={canEdit ? flipGroup : undefined} />
           {foundHidden.length > 0 && (
-            <Tray className="mt-space-sm">
+            <Tray className="@container mt-space-sm">
               <div className="flex min-h-control-md items-center gap-1 pl-space-sm pr-space-xs text-sm font-semibold"><EyeSlash className="size-4 shrink-0 text-muted-foreground" />Hidden</div>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
+              <div className={LINK_GRID}>
                 {foundHidden.map(link => (
                   <LinkPreviewCard key={JSON.stringify([folder, link.href])} link={link} folder={folder} services={services} hidden canEdit={canEdit} onToggle={() => toggle(link.href)} onRelinked={relinked} />
                 ))}
@@ -195,29 +196,30 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
 // name with a ▸, its cards, then Show more and New link (`TrayFooter`; `onNew`: not in Hidden links or while searching).
 // Both close with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it
 // only while open) and stay open while searching
-function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, single = false, closed: kept, onFlip }) {
+function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onFlip }) {
   const [localClosed, setClosed] = useState(() => new Set())
   const closed = kept ?? localClosed
   const [expanded, setExpanded] = useState(() => new Set()) // notes showing all their cards
   if (!links.length) return null
   const flip = key => onFlip ? onFlip(key) : setClosed(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
   const notes = files => files.map(({ file, links }) => {
+    const open = searching || !closed.has(`f:${file}`)
     const all = searching || expanded.has(file) || links.length <= SHOWN
     return (
-      <Tray key={file}>
-        {!single && <div className="flex items-center gap-space-xs">
-        <button
-          type="button" aria-expanded={searching || !closed.has(`f:${file}`)} onClick={() => flip(`f:${file}`)}
-          className="flex min-h-control-md min-w-0 flex-1 items-center gap-1 rounded-sm pl-space-xs pr-space-xs text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        >
-          <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', (searching || !closed.has(`f:${file}`)) && 'rotate-90')} />
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{file.split('/').pop().replace(/\.md$/, '')}</span>
-        </button>
-        <ItemMenu item={fileItem(`${folder ? folder + '/' : ''}${file}`)} inList label={`Actions for ${file.split('/').pop()}`} />
-        </div>}
-        {(single || searching || !closed.has(`f:${file}`)) && (
+      <Tray key={file} className="@container">
+        <div className="flex items-center gap-space-xs">
+          <button
+            type="button" aria-expanded={open} onClick={() => flip(`f:${file}`)}
+            className="flex min-h-control-md min-w-0 flex-1 items-center gap-1 rounded-sm pl-space-xs pr-space-xs text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{file.split('/').pop().replace(/\.md$/, '')}</span>
+          </button>
+          <ItemMenu item={fileItem(`${folder ? folder + '/' : ''}${file}`)} inList label={`Actions for ${file.split('/').pop()}`} />
+        </div>
+        {open && (
           <>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
+            <div className={LINK_GRID}>
               {(all ? links : links.slice(0, SHOWN)).map(link => (
                 <LinkPreviewCard
                   key={JSON.stringify([folder, link.href])}

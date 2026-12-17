@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { useTitleName } from '@/hooks/useTitleName.js'
 import DestinationList, { noteName, unavailableNote } from './DestinationList.jsx'
+import { preloadSiteIcon } from './captureLinkPreview.js'
 import { destinationRows, webLink, withLink } from './linksCollection.js'
 
 
@@ -44,6 +45,7 @@ export default function AddLinkSheet({ services, folder, file, links, url: start
       services.update(made.change)
       toast.success(`Link added to ${noteName(made.path)}`)
     }
+    preloadSiteIcon(href)
     onClose()
   }
 

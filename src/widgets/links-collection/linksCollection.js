@@ -77,6 +77,9 @@ export function webLink(input) {
   } catch { return null }
 }
 
+// Use only the origin, without credentials, the note's link path or its query.
+export const siteIcon = href => `${new URL(href).origin}/favicon.ico`
+
 // The link as written in a note: [title](href), or the bare address without a title (brackets in a title are escaped)
 export const linkText = (href, title = '') => title.trim() ? `[${title.trim().replace(/([[\]\\])/g, '\\$1')}](${href})` : href
 
