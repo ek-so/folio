@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks, groupLinks } from './linksCollection.js'
+import { collectionLinks, destinationRows, groupLinks, webLink, withLink } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -27,5 +27,33 @@ test('groups links by the subfolder and note of their first note, the folder’s
     { group: '', files: [{ file: 'z.md', links: [d] }] },
     { group: 'a', files: [{ file: 'a/n.md', links: [e] }] },
     { group: 'b/c', files: [{ file: 'b/c/l.md', links: [g] }, { file: 'b/c/m.md', links: [a, f] }] },
+  ])
+})
+
+test('reads a web address from typed text', () => {
+  expect(webLink(' https://example.com/a ')).toBe('https://example.com/a')
+  expect(webLink('example.com/x')).toBe('https://example.com/x')
+  expect(webLink('ftp://example.com')).toBeNull()
+  expect(webLink('two words.com')).toBeNull()
+  expect(webLink('localhost')).toBeNull()
+  expect(webLink('')).toBeNull()
+})
+
+test('adds a link as a list item at the end of a note', () => {
+  expect(withLink('# Title\n\nText\n', 'https://a.com/')).toBe('# Title\n\nText\n\n- https://a.com/\n')
+  expect(withLink('', 'https://a.com/')).toBe('- https://a.com/\n')
+})
+
+test('lists where a link can go: notes, then New note, then subfolders', () => {
+  const entries = { 'r/b.md': {}, 'r/a.md': {}, 'r/s/c.md': {}, 'r/_x/d.md': {}, 'r/link.md': { mode: '120000' }, 'r/pic.png': {}, 'o/e.md': {} }
+  expect(destinationRows('r', entries, ['r', 'r/s', 'r/_x', 'o', 'r/t'])).toEqual([
+    { kind: 'file', path: 'r/a.md', depth: 0 },
+    { kind: 'file', path: 'r/b.md', depth: 0 },
+    { kind: 'new', path: 'r', depth: 0 },
+    { kind: 'folder', path: 'r/s', depth: 0 },
+    { kind: 'file', path: 'r/s/c.md', depth: 1 },
+    { kind: 'new', path: 'r/s', depth: 1 },
+    { kind: 'folder', path: 'r/t', depth: 0 },
+    { kind: 'new', path: 'r/t', depth: 1 },
   ])
 })

@@ -57,3 +57,38 @@ export function groupLinks(links) {
       files: [...files].sort(([a], [b]) => a.localeCompare(b)).map(([file, links]) => ({ file, links })),
     }))
 }
+
+// The web address a typed or dropped text is, as the collection keys links (`URL#href`), or null. A bare "example.com/x"
+// gets https://
+export function webLink(input) {
+  const text = input.trim()
+  if (!text || /\s/.test(text)) return null
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`)
+    return /^https?:$/.test(url.protocol) && url.hostname.includes('.') ? url.href : null
+  } catch { return null }
+}
+
+// A note's `text` with the link added as a list item at its end
+export const withLink = (text, href) => `${text.replace(/\n*$/, '')}${text.trim() ? '\n\n' : ''}- ${href}\n`
+
+const dirOf = path => path.split('/').slice(0, -1).join('/')
+
+// Where in `folder` a link can go, as the rows of its structure in tree order: { kind: 'folder' | 'file' | 'new', path, depth }.
+// Each folder (the selected one without a row of its own) lists its notes, then New note, then its subfolders. Technical
+// folders, symlinks and other files are left out
+export function destinationRows(folder, entries, folders) {
+  const prefix = folder ? folder + '/' : ''
+  const inside = path => path.startsWith(prefix) && !isTechnical(path.slice(prefix.length))
+  const dirs = folders.filter(f => f !== folder && inside(f))
+  const notes = Object.entries(entries).filter(([path, entry]) => path.endsWith('.md') && entry.mode !== SYMLINK_MODE && inside(path)).map(([path]) => path)
+  const rows = []
+  const walk = (dir, depth) => {
+    if (dir !== folder) rows.push({ kind: 'folder', path: dir, depth: depth - 1 })
+    for (const path of notes.filter(n => dirOf(n) === dir).sort((a, b) => a.localeCompare(b))) rows.push({ kind: 'file', path, depth })
+    rows.push({ kind: 'new', path: dir, depth })
+    for (const child of dirs.filter(d => dirOf(d) === dir).sort((a, b) => a.localeCompare(b))) walk(child, depth + 1)
+  }
+  walk(folder, 0)
+  return rows
+}

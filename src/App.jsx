@@ -428,7 +428,9 @@ export default function App() {
     // `keys`: the properties it starts with, empty; `stay`: don't open it
     newNote: (folder, { keys, values, stay, date } = {}) => setNewFile({ folder, kind: 'note', keys, values, stay, date }),
     // A Pinned widget's new note, made in one step with the widget (noteToAdd)
-    addNote: (folder, name, title) => noteToAdd(folder, name, [], title),
+    addNote: (folder, name, title, body) => noteToAdd(folder, name, [], title, {}, body),
+    // A note's text changed by `edit(text)` as a local change (a Links collection's new link); nothing for a locked note
+    editNoteText: (path, edit) => update(guarded(ch => editNote(ch, repo.remote?.files ?? {}, path, edit, links.remoteText))),
     // A done note archived (archive): `edit` applied to its text first, in the same step. { to: its new path, text: its
     // text as it was archived (with the typing flushed first), for an undo }, or null when it's locked
     archive: (path, edit) => archive(fileItem(path), edit),
@@ -524,13 +526,13 @@ export default function App() {
 
   // A new note `name` in `folder`, starting with the properties `keys`, empty, or with `values` ({ key: value }): { path, change }
   // (ch => ch that adds it), or { error }
-  // `title`: its first heading
-  function noteToAdd(folder, name, keys = [], title = '', values = {}) {
+  // `title`: its first heading; `body`: its text after that
+  function noteToAdd(folder, name, keys = [], title = '', values = {}, body = '') {
     if (!repo.remote) return { error: 'Files are still loading.' }
     const path = `${folder ? `${folder}/${name}` : name}.md`
     const error = nameError(name) || createError(changes, virtual, [path])
     if (error) return { error }
-    return { path, change: ch => add(ch, repo.remote.files, path, Object.entries(values).reduce((t, [k, v]) => withValue(t, k, v), withKeys(`# ${title || name}\n\n`, keys))) }
+    return { path, change: ch => add(ch, repo.remote.files, path, Object.entries(values).reduce((t, [k, v]) => withValue(t, k, v), withKeys(`# ${title || name}\n\n`, keys)) + body) }
   }
 
   function handleCreate(name, title, date) {

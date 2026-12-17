@@ -1,13 +1,16 @@
-import { useMemo, useState } from 'react'
-import { EyeSlash, FolderOpen } from '@phosphor-icons/react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { EyeSlash, FolderOpen, Plus } from '@phosphor-icons/react'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import { EMPTY, EmptyMessage } from '@/components/EmptyState.jsx'
 import FolderSheet from '@/components/FolderSheet.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
+import { Button } from '@/components/ui/button.jsx'
+import { CardTile } from '@/components/ui/card-tile.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
-import LinkPreviewCard from './LinkPreviewCard.jsx'
 import { SectionTitle } from '@/components/ui/section-title.jsx'
-import { collectionLinks, collectionsPath, groupLinks, parseCollection, writeCollection } from './linksCollection.js'
+import AddLinkSheet from './AddLinkSheet.jsx'
+import LinkPreviewCard from './LinkPreviewCard.jsx'
+import { collectionLinks, collectionsPath, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
 export default function LinksCollectionWidget({ id, services, onRemove }) {
   const { config, entries, notes } = services
@@ -19,11 +22,30 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
     : collectionLinks(folder, entries, notes), [folder, entries, notes])
   const [picking, setPicking] = useState(false)
   const [showHidden, setShowHidden] = useState(false)
+  const [adding, setAdding] = useState(null) // { url?, target? } while the Add link sheet is open
+  const [dragging, setDragging] = useState(false)
+  const body = useRef(null)
   const canEdit = services.canEdit && !!settings
   const hidden = new Set(settings?.hidden)
   const visible = links.filter(link => !hidden.has(link.href))
   const hiddenLinks = links.filter(link => hidden.has(link.href))
   const folders = ['', ...services.folders]
+  const addLink = canEdit && !adding ? start => setAdding(start ?? {}) : undefined
+
+  // A web address dropped on the widget, or pasted while the pointer is over it, opens Add link with it filled in
+  const droppedLink = data => webLink((data.getData('text/uri-list') || data.getData('text/plain')).split('\n').find(line => line.trim() && !line.startsWith('#')) ?? '')
+  useEffect(() => {
+    if (!addLink) return undefined
+    const onPaste = e => {
+      if (!body.current?.matches(':hover') || e.target.closest?.('input, textarea, [contenteditable]')) return
+      const href = droppedLink(e.clipboardData)
+      if (!href) return
+      e.preventDefault()
+      setAdding({ url: href })
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [!!addLink])
   const pick = folder => {
     services.update(writeCollection(config, id, { ...settings, folder }))
     return null
@@ -50,20 +72,37 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         menu={
           <>
             <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking(true)}><FolderOpen /> Select folder…</DropdownMenuItem>
+            <DropdownMenuItem disabled={!addLink} onSelect={() => addLink()}><Plus /> Add link…</DropdownMenuItem>
             <DropdownMenuItem disabled={!settings} onSelect={() => setShowHidden(true)}>
               <EyeSlash /> Hidden links
             </DropdownMenuItem>
           </>
         }
       >{() => (
-        <>
-          <LinkPreviewCards links={visible} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} />
+        <div
+          ref={body}
+          onDragOver={addLink && (e => { if (e.dataTransfer.types.includes('text/uri-list') || e.dataTransfer.types.includes('text/plain')) { e.preventDefault(); setDragging(true) } })}
+          onDragLeave={addLink && (e => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false) })}
+          onDrop={addLink && (e => {
+            setDragging(false)
+            const href = droppedLink(e.dataTransfer)
+            if (!href) return
+            e.preventDefault()
+            setAdding({ url: href })
+          })}
+          className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
+        >
+          <LinkPreviewCards links={visible} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onNew={addLink} />
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !visible.length && (
-            <EmptyMessage emoji={EMPTY.list}>{links.length ? 'All links are hidden' : 'No website links found'}</EmptyMessage>
+            <>
+              <EmptyMessage emoji={EMPTY.list}>{links.length ? 'All links are hidden' : 'No website links found'}</EmptyMessage>
+              {addLink && <div className="flex justify-center"><Button variant="secondary" onClick={() => addLink()}><Plus />Add link</Button></div>}
+            </>
           )}
-        </>
+        </div>
       )}</WidgetFrame>
+      {adding && <AddLinkSheet services={services} folder={folder} links={links} url={adding.url} target={adding.target} onClose={() => setAdding(null)} />}
       {picking && <FolderSheet title="Select folder" folders={folders} onPick={pick} onClose={() => setPicking(false)} />}
       {showHidden && (
         <BottomSheet title="Hidden links" wide onClose={() => setShowHidden(false)}>
@@ -76,8 +115,9 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   )
 }
 
-// Under a small title per subfolder (its path below the selected folder), and under it one per note (its name), nested
-function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle }) {
+// Under a small title per subfolder (its path below the selected folder), and under it one per note (its name), nested,
+// each note's cards ending with a New link card (`onNew`, not in Hidden links) that adds to that note
+function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew }) {
   if (!links.length) return null
   return (
     <div className="flex flex-col gap-space-sm">
@@ -100,6 +140,12 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
                       onToggle={() => onToggle(link.href)}
                     />
                   ))}
+                  {onNew && (
+                    <CardTile
+                      titleFirst className="border-dashed bg-transparent" onClick={() => onNew({ target: { kind: 'file', path: `${folder ? folder + '/' : ''}${file}` } })}
+                      title={<span className="flex items-center gap-space-sm text-muted-foreground"><Plus className="size-4" />New link</span>}
+                    />
+                  )}
                 </div>
               </div>
             ))}
