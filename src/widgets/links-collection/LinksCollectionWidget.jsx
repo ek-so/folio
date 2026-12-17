@@ -119,8 +119,8 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
             )}
             {hiddenLinks.length > 0 && (
               <Button variant="ghost" size="icon" className="relative" aria-label={`Hidden links, ${hiddenLinks.length}`} tooltip="Hidden links" onClick={() => setShowHidden(true)}>
-                <EyeSlash />
-                <Badge aria-hidden className="pointer-events-none absolute right-0.5 top-0.5 h-4 min-w-4 justify-center px-1 py-0 text-[10px] leading-none tabular-nums">{hiddenLinks.length}</Badge>
+                <EyeSlash className="-translate-x-1 translate-y-1" />
+                <Badge aria-hidden className="pointer-events-none absolute -right-1 -top-1 h-5 min-w-5 justify-center bg-success px-1 py-0 text-xs font-semibold leading-none tabular-nums text-success-foreground">{hiddenLinks.length}</Badge>
               </Button>
             )}
           </>
