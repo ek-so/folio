@@ -13,6 +13,8 @@ import AddLinkSheet from './AddLinkSheet.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
 import { collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
+const SHOWN = 16 // cards a note shows before Show more
+
 export default function LinksCollectionWidget({ id, services, onRemove }) {
   const { config, entries, notes } = services
   const file = config.read(collectionsPath(id))
@@ -128,12 +130,15 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
 // with their ▸, and stay open while searching
 function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew, searching = false }) {
   const [closed, setClosed] = useState(() => new Set())
+  const [expanded, setExpanded] = useState(() => new Set()) // notes showing all their cards
   if (!links.length) return null
   const flip = key => setClosed(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
-  const notes = (group, files) => files.map(({ file, links }) => (
+  const notes = (group, files) => files.map(({ file, links }) => {
+    const all = searching || expanded.has(file) || links.length <= SHOWN
+    return (
     <Group key={file} title={file.split('/').pop().replace(/\.md$/, '')} small={!!group} open={searching || !closed.has(`f:${file}`)} onToggle={() => flip(`f:${file}`)}>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm pb-space-sm">
-        {links.map(link => (
+        {(all ? links : links.slice(0, SHOWN)).map(link => (
           <LinkPreviewCard
             key={JSON.stringify([folder, link.href])}
             link={link}
@@ -150,9 +155,15 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
             title={<span className="flex items-center gap-space-sm text-muted-foreground"><Plus className="size-4" />New link</span>}
           />
         )}
+        {!searching && links.length > SHOWN && (
+          <Button variant="ghost" className="col-span-full justify-self-start" onClick={() => setExpanded(prev => { const next = new Set(prev); if (!next.delete(file)) next.add(file); return next })}>
+            {all ? 'Show less' : `Show ${links.length - SHOWN} more`}
+          </Button>
+        )}
       </div>
     </Group>
-  ))
+    )
+  })
   return (
     <div className="flex flex-col gap-space-xs">
       {groupLinks(links).map(({ group, files }) => group
