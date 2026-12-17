@@ -18,6 +18,7 @@ export const EMPTY = {
   updates: '🕊️', // no updates
   graph: '🌌', // nothing to draw
   links: '✨', // no broken links
+  webLinks: '🔗', // a links collection with no links to show
   reminders: '🔕', // no reminders have come due
 }
 

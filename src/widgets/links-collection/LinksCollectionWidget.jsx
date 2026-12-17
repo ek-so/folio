@@ -105,7 +105,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           {searching && visible.length > 0 && !found.length && <EmptyMessage emoji={EMPTY.found}>No links found</EmptyMessage>}
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !visible.length && (
-            <EmptyBox emoji={EMPTY.list} action={addLink && <Button variant="secondary" onClick={() => addLink()}><Plus />Add link</Button>}>
+            <EmptyBox emoji={EMPTY.webLinks} action={addLink && <Button variant="secondary" onClick={() => addLink()}><Plus />Add link</Button>}>
               {links.length ? 'All links are hidden' : 'No website links found'}
             </EmptyBox>
           )}
