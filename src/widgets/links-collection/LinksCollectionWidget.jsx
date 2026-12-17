@@ -137,7 +137,7 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
     const all = searching || expanded.has(file) || links.length <= SHOWN
     return (
     <Group key={file} title={file.split('/').pop().replace(/\.md$/, '')} small={!!group} open={searching || !closed.has(`f:${file}`)} onToggle={() => flip(`f:${file}`)}>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm pb-space-sm">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm pb-space-sm pl-2">
         {(all ? links : links.slice(0, SHOWN)).map(link => (
           <LinkPreviewCard
             key={JSON.stringify([folder, link.href])}
