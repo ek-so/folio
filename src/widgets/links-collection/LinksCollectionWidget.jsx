@@ -70,6 +70,9 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         title="Links collection"
         subtitle={settings ? folder || services.repoName : undefined}
         noun="links collection widget"
+        controls={visible.length > 0 && (
+          <SearchInput placeholder="Search links…" aria-label="Search links" value={query} onChange={e => setQuery(e.target.value)} wrapperClassName="w-72 min-w-0 shrink" />
+        )}
         onRemove={onRemove}
         canEdit={services.canEdit}
         ready={file.ready}
@@ -98,9 +101,6 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           })}
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
-          {visible.length > 0 && (
-            <SearchInput placeholder="Search links…" aria-label="Search links" value={query} onChange={e => setQuery(e.target.value)} wrapperClassName="mb-space-sm" />
-          )}
           <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onNew={addLink} searching={searching} />
           {searching && visible.length > 0 && !found.length && <EmptyMessage emoji={EMPTY.found}>No links found</EmptyMessage>}
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
