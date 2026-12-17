@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Camera, Eye, EyeSlash, PencilSimple, Trash } from '@phosphor-icons/react'
+import { ArrowSquareRight, Camera, Eye, EyeSlash, PencilSimple, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import BottomSheet, { SheetActions } from '@/components/BottomSheet.jsx'
 import ConfirmModal from '@/components/ConfirmModal.jsx'
@@ -10,12 +10,14 @@ import { CardTile } from '@/components/ui/card-tile.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import { useBlob } from '@/hooks/useBlob.js'
 import { captureLinkPreview, previewPaths } from './captureLinkPreview.js'
+import MoveLinkSheet from './MoveLinkSheet.jsx'
 import { withLinkTitle, withoutLink } from './linksCollection.js'
 
 export default function LinkPreviewCard({ link, folder, services, hidden, canEdit, onToggle }) {
   const { href, label } = link
   const notePath = link.file && `${folder ? folder + '/' : ''}${link.file}` // the note the card shows it under
   const [removing, setRemoving] = useState(false)
+  const [moving, setMoving] = useState(false)
   const [titling, setTitling] = useState(null) // the title being edited, while its sheet is open
   const [paths, setPaths] = useState(null)
   const [picking, setPicking] = useState(false)
@@ -90,6 +92,9 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
               <DropdownMenuItem disabled={!notePath || services.notes[notePath] === undefined || services.locked(notePath)} onSelect={() => setTitling(label === link.hostname ? '' : label)}>
                 <PencilSimple /> Edit title…
               </DropdownMenuItem>
+              <DropdownMenuItem disabled={!notePath || services.notes[notePath] === undefined || services.locked(notePath)} onSelect={() => setMoving(true)}>
+                <ArrowSquareRight /> Move to…
+              </DropdownMenuItem>
               <DropdownMenuItem disabled={busy || !path || !supported || services.locked(path)} onSelect={startCapture}>
                 <Camera />{busy ? 'Capturing…' : !supported ? 'Capture unavailable' : entry ? 'Replace preview…' : 'Capture preview…'}
               </DropdownMenuItem>
@@ -103,6 +108,7 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
           ]} />
         )}
       />
+      {moving && <MoveLinkSheet services={services} folder={folder} link={link} onClose={() => setMoving(false)} />}
       {titling !== null && (
         <BottomSheet title="Edit title" description={href} onClose={() => setTitling(null)}>
           <form onSubmit={e => { e.preventDefault(); saveTitle() }} className="flex flex-col gap-3">

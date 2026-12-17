@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks, linkText, withLinkTitle, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
+import { collectionLinks, hasLink, withWritten, writtenLink, linkText, withLinkTitle, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -102,4 +102,14 @@ test('gives a link a title, changes it, or takes it off', () => {
   const text = '- https://a.com/\n- [Old](https://a.com/)\n- <https://a.com/>\n- https://b.com/\n---\n'
   expect(withLinkTitle(text, 'https://a.com/', 'New')).toBe('- [New](https://a.com/)\n- [New](https://a.com/)\n- [New](https://a.com/)\n- https://b.com/\n---\n')
   expect(withLinkTitle('- [Old](https://a.com/)\n', 'https://a.com/', '')).toBe('- https://a.com/\n')
+})
+
+test('finds a link as written, to move it as it is', () => {
+  const text = '---\nurl: https://p.com/\n---\n- [My site](https://a.com/)\n- <https://b.com/>\n'
+  expect(writtenLink(text, 'https://a.com/')).toBe('[My site](https://a.com/)')
+  expect(writtenLink(text, 'https://b.com/')).toBe('<https://b.com/>')
+  expect(writtenLink(text, 'https://p.com/')).toBeNull()
+  expect(hasLink(text, 'https://a.com/')).toBe(true)
+  expect(hasLink(text, 'https://z.com/')).toBe(false)
+  expect(withWritten('# T\n', '[My site](https://a.com/)')).toBe('# T\n\n- [My site](https://a.com/)\n')
 })

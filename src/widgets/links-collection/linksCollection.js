@@ -80,8 +80,11 @@ export function webLink(input) {
 // The link as written in a note: [title](href), or the bare address without a title (brackets in a title are escaped)
 export const linkText = (href, title = '') => title.trim() ? `[${title.trim().replace(/([[\]\\])/g, '\\$1')}](${href})` : href
 
+// A note's `text` with a link, as `written`, added as a list item at its end
+export const withWritten = (text, written) => `${text.replace(/\n*$/, '')}${text.trim() ? '\n\n' : ''}- ${written}\n`
+
 // A note's `text` with the link added as a list item at its end
-export const withLink = (text, href, title) => `${text.replace(/\n*$/, '')}${text.trim() ? '\n\n' : ''}- ${linkText(href, title)}\n`
+export const withLink = (text, href, title) => withWritten(text, linkText(href, title))
 
 // Where in `folder` a link can go, as the rows of its structure in tree order: { kind: 'folder' | 'file' | 'new', path, depth }.
 // Each folder (the selected one without a row of its own) lists its notes, then New note, then its subfolders. Technical
@@ -133,3 +136,15 @@ export function withLinkTitle(text, href, title) {
   const spans = linkSpans(text).filter(span => { try { return new URL(span.href).href === href } catch { return false } })
   return spans.reverse().reduce((next, { start, end, href: written }) => next.slice(0, start) + linkText(written, title) + next.slice(end), text)
 }
+
+const matches = (span, href) => { try { return new URL(span.href).href === href } catch { return false } }
+
+// The first body occurrence of the web link `href` in `text`, as written there ("[title](address)", "<address>" or the bare
+// address), or null; so it can be written elsewhere as it is. A link in a property isn't found
+export function writtenLink(text, href) {
+  const span = linkSpans(text).find(s => matches(s, href))
+  return span ? text.slice(span.start, span.end) : null
+}
+
+// Whether the body of `text` has the web link `href`
+export const hasLink = (text, href) => linkSpans(text).some(span => matches(span, href))

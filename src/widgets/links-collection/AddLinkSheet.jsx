@@ -1,18 +1,15 @@
 import { useState } from 'react'
-import { Info, Plus } from '@phosphor-icons/react'
+import { Info } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import BottomSheet, { SheetActions } from '@/components/BottomSheet.jsx'
-import FileIcon from '@/components/FileIcon.jsx'
 import TitleNameFields from '@/components/TitleNameFields.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
-import { ListRow } from '@/components/ui/list-row.jsx'
 import { useTitleName } from '@/hooks/useTitleName.js'
+import DestinationList, { noteName, unavailableNote } from './DestinationList.jsx'
 import { destinationRows, webLink, withLink } from './linksCollection.js'
 
-const noteName = path => path.split('/').pop().replace(/\.md$/, '')
-const INDENT = 'calc(var(--space) * 2)'
 
 // Writes a link into one of the collection folder's notes, or into a new one: the folder's structure lists its notes and,
 // in every folder, New note… (a title and a file name, like any new note). `target`: where it starts, { kind: 'file' | 'new', path }
@@ -31,7 +28,7 @@ export default function AddLinkSheet({ services, folder, file, links, url: start
   const fields = useTitleName()
   const href = webLink(url)
   const existing = href && links.find(link => link.href === href)
-  const unavailable = path => services.locked(path) ? 'This note is locked' : services.notes[path] === undefined ? 'This note isn’t on this device yet' : null
+  const unavailable = path => unavailableNote(services, path)
 
   function submit(e) {
     e.preventDefault()
@@ -71,33 +68,7 @@ export default function AddLinkSheet({ services, folder, file, links, url: start
           </p>
         )}
         {!file && <Label>Save in</Label>}
-        {!file && <ul className="-mx-space-xs flex max-h-72 min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain" data-no-pull>
-          {rows.map(row => {
-            const indent = <span aria-hidden className="shrink-0" style={{ width: `calc(${INDENT} * ${row.depth})` }} />
-            if (row.kind === 'folder') {
-              return <li key={`d:${row.path}`}><ListRow leading={indent} icon={<FileIcon path={row.path} dir />} title={row.path.split('/').pop()} disabled /></li>
-            }
-            if (row.kind === 'file') {
-              const why = unavailable(row.path)
-              return (
-                <li key={`f:${row.path}`}>
-                  <ListRow
-                    leading={indent} icon={<FileIcon path={row.path} />} title={noteName(row.path)} disabled={!!why} tooltip={why}
-                    active={target.kind === 'file' && target.path === row.path} onClick={() => { setTarget({ kind: 'file', path: row.path }); setError('') }}
-                  />
-                </li>
-              )
-            }
-            return (
-              <li key={`n:${row.path}`}>
-                <ListRow
-                  leading={indent} icon={<Plus className="size-5 shrink-0" />} title="New note…"
-                  active={target.kind === 'new' && target.path === row.path} onClick={() => { setTarget({ kind: 'new', path: row.path }); setError('') }}
-                />
-              </li>
-            )
-          })}
-        </ul>}
+        {!file && <DestinationList services={services} folder={folder} target={target} onTarget={next => { setTarget(next); setError('') }} />}
         {target.kind === 'new' && <TitleNameFields fields={fields} onEdit={() => setError('')} />}
         {error && <p className="text-destructive-ink text-xs">{error}</p>}
         <SheetActions>
