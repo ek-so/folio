@@ -136,7 +136,7 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
   const notes = (group, files) => files.map(({ file, links }) => {
     const all = searching || expanded.has(file) || links.length <= SHOWN
     return (
-    <Group key={file} title={file.split('/').pop().replace(/\.md$/, '')} small={!!group} open={searching || !closed.has(`f:${file}`)} onToggle={() => flip(`f:${file}`)}>
+    <Group key={file} title={file.split('/').pop().replace(/\.md$/, '')} open={searching || !closed.has(`f:${file}`)} onToggle={() => flip(`f:${file}`)}>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm pb-space-sm pl-2">
         {(all ? links : links.slice(0, SHOWN)).map(link => (
           <LinkPreviewCard
@@ -175,7 +175,7 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
 
 // An accordion: its bold title with a ▸ on the left (▾ while open), what it holds under it beside a line that starts
 // under the ▸. Custom: the app has no accordion and shadcn's needs a package we don't have
-function Group({ title, small, open, onToggle, children }) {
+function Group({ title, open, onToggle, children }) {
   return (
     <div>
       <button
@@ -183,7 +183,7 @@ function Group({ title, small, open, onToggle, children }) {
         className="flex min-h-control w-full items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
       >
         <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
-        <span className={cn('min-w-0 truncate font-semibold', small ? 'text-sm' : 'text-base')}>{title}</span>
+        <span className={'min-w-0 truncate text-base font-semibold'}>{title}</span>
       </button>
       {open && <div className="ml-2 border-l border-border pl-space-sm">{children}</div>}
     </div>
