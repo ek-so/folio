@@ -6,8 +6,8 @@ import FolderSheet from '@/components/FolderSheet.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { SearchInput } from '@/components/ui/search-input.jsx'
-import { CardTile } from '@/components/ui/card-tile.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
+import { Tray, TrayFooter } from '@/components/ui/tray.jsx'
 import { cn } from '@/lib/utils.js'
 import AddLinkSheet from './AddLinkSheet.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
@@ -134,58 +134,61 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   )
 }
 
-// One accordion per subfolder (its path below the selected folder), and inside it one per note (its name), nested, each
-// note's cards ending with a New link card (`onNew`, not in Hidden links or while searching) that adds to that note. Both close
-// with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it only while open),
-// and stay open while searching
+// One accordion per subfolder (its path below the selected folder), and in it a tray per note, like a board's column: its
+// name with a ▸, its cards, then Show more and New link (`TrayFooter`; `onNew`: not in Hidden links or while searching).
+// Both close with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it
+// only while open) and stay open while searching
 function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew, searching = false, closed: kept, onFlip }) {
   const [localClosed, setClosed] = useState(() => new Set())
   const closed = kept ?? localClosed
   const [expanded, setExpanded] = useState(() => new Set()) // notes showing all their cards
   if (!links.length) return null
   const flip = key => onFlip ? onFlip(key) : setClosed(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
-  const notes = (group, files) => files.map(({ file, links }) => {
+  const notes = files => files.map(({ file, links }) => {
     const all = searching || expanded.has(file) || links.length <= SHOWN
     return (
-    <Group key={file} title={file.split('/').pop().replace(/\.md$/, '')} open={searching || !closed.has(`f:${file}`)} onToggle={() => flip(`f:${file}`)}>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm pb-space-sm pl-2">
-        {(all ? links : links.slice(0, SHOWN)).map(link => (
-          <LinkPreviewCard
-            key={JSON.stringify([folder, link.href])}
-            link={link}
-            folder={folder}
-            services={services}
-            hidden={hidden}
-            canEdit={canEdit}
-            onToggle={() => onToggle(link.href)}
-          />
-        ))}
-        {onNew && !searching && (
-          <CardTile
-            titleFirst className="border-dashed bg-transparent" onClick={() => onNew({ target: { kind: 'file', path: `${folder ? folder + '/' : ''}${file}` } })}
-            title={<span className="flex items-center gap-space-sm text-muted-foreground"><Plus className="size-4" />New link</span>}
-          />
+      <Tray key={file}>
+        <button
+          type="button" aria-expanded={searching || !closed.has(`f:${file}`)} onClick={() => flip(`f:${file}`)}
+          className="flex min-h-control-md w-full items-center gap-1 rounded-sm pl-space-xs pr-space-xs text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', (searching || !closed.has(`f:${file}`)) && 'rotate-90')} />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{file.split('/').pop().replace(/\.md$/, '')}</span>
+        </button>
+        {(searching || !closed.has(`f:${file}`)) && (
+          <>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
+              {(all ? links : links.slice(0, SHOWN)).map(link => (
+                <LinkPreviewCard
+                  key={JSON.stringify([folder, link.href])}
+                  link={link}
+                  folder={folder}
+                  services={services}
+                  hidden={hidden}
+                  canEdit={canEdit}
+                  onToggle={() => onToggle(link.href)}
+                />
+              ))}
+            </div>
+            <TrayFooter
+              more={all ? 0 : links.length - SHOWN} onShowMore={() => setExpanded(prev => new Set(prev).add(file))}
+              newLabel="New link" onNew={onNew && !searching ? () => onNew({ target: { kind: 'file', path: `${folder ? folder + '/' : ''}${file}` } }) : undefined}
+            />
+          </>
         )}
-        {!searching && links.length > SHOWN && (
-          <Button variant="ghost" className="col-span-full justify-self-start" onClick={() => setExpanded(prev => { const next = new Set(prev); if (!next.delete(file)) next.add(file); return next })}>
-            {all ? 'Show less' : `Show ${links.length - SHOWN} more`}
-          </Button>
-        )}
-      </div>
-    </Group>
+      </Tray>
     )
   })
   return (
-    <div className="flex flex-col gap-space-xs">
+    <div className="flex flex-col gap-space-sm">
       {groupLinks(links).map(({ group, files }) => group
-        ? <Group key={group} title={group.split('/').join(' / ')} open={searching || !closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(group, files)}</Group>
-        : <div key="" className="flex flex-col gap-space-xs">{notes(group, files)}</div>)}
+        ? <Group key={group} title={group.split('/').join(' / ')} open={searching || !closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(files)}</Group>
+        : <div key="" className="flex flex-col gap-space-sm">{notes(files)}</div>)}
     </div>
   )
 }
 
-// An accordion: its bold title with a ▸ on the left (▾ while open), what it holds under it beside a line that starts
-// under the ▸. Custom: the app has no accordion and shadcn's needs a package we don't have
+// An accordion: its bold title with a ▸ on the left (▾ while open), what it holds under it. Custom: the app has no accordion and shadcn's needs a package we don't have
 function Group({ title, open, onToggle, children }) {
   return (
     <div>
@@ -196,7 +199,7 @@ function Group({ title, open, onToggle, children }) {
         <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
         <span className={'min-w-0 truncate text-base font-semibold'}>{title}</span>
       </button>
-      {open && <div className="ml-2 border-l border-border pl-space-sm">{children}</div>}
+      {open && <div className="flex flex-col gap-space-sm pb-space-xs">{children}</div>}
     </div>
   )
 }
