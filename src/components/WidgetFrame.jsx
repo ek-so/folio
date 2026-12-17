@@ -37,7 +37,7 @@ export default function WidgetFrame({ icon, onRename, title, subtitle, noun, con
     <section className={cn('flex shrink-0 flex-col gap-space-sm', className)}>
       <div className="flex min-h-control items-center gap-space-sm">
         <span className={cn('flex shrink-0 items-center gap-space-sm pl-space-xs', expandControls && 'hidden md:flex')}>
-          {own?.icon}
+          {own?.icon && <span className="flex size-8 items-center justify-center rounded-full bg-success/15 text-success-ink">{own.icon}</span>}
           {icon}
         </span>
         <h2 className={cn('flex min-w-0 flex-1 flex-col px-space-xs', expandControls && 'sr-only md:not-sr-only md:max-w-1/2 md:flex-initial md:px-space-xs')}>
