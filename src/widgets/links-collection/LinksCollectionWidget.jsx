@@ -31,6 +31,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const body = useRef(null)
   const canEdit = services.canEdit && !!settings
   const hidden = new Set(settings?.hidden)
+  const closedGroups = new Set(settings?.closed)
   const visible = links.filter(link => !hidden.has(link.href))
   const found = filterLinks(visible, query)
   const searching = !!query.trim()
@@ -62,6 +63,15 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
     const hidden = new Set(current.hidden)
     if (!hidden.delete(href)) hidden.add(href)
     return writeCollection(config, id, { ...current, hidden: [...hidden] })(ch)
+  })
+
+  // Which accordions are closed, kept with the widget (`closed` in its settings: how it's shown, so it syncs like its hidden links)
+  const flipGroup = key => services.update(ch => {
+    const current = parseCollection(config.readIn(ch, collectionsPath(id)))
+    if (!current) return ch
+    const closed = new Set(current.closed)
+    if (!closed.delete(key)) closed.add(key)
+    return writeCollection(config, id, { ...current, closed: [...closed] })(ch)
   })
 
   return (
@@ -101,7 +111,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           })}
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
-          <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onNew={addLink} searching={searching} />
+          <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onNew={addLink} searching={searching} closed={canEdit ? closedGroups : undefined} onFlip={canEdit ? flipGroup : undefined} />
           {searching && visible.length > 0 && !found.length && <EmptyMessage emoji={EMPTY.found}>No links found</EmptyMessage>}
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !visible.length && (
@@ -126,12 +136,14 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
 
 // One accordion per subfolder (its path below the selected folder), and inside it one per note (its name), nested, each
 // note's cards ending with a New link card (`onNew`, not in Hidden links or while searching) that adds to that note. Both close
-// with their ▸, and stay open while searching
-function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew, searching = false }) {
-  const [closed, setClosed] = useState(() => new Set())
+// with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it only while open),
+// and stay open while searching
+function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onNew, searching = false, closed: kept, onFlip }) {
+  const [localClosed, setClosed] = useState(() => new Set())
+  const closed = kept ?? localClosed
   const [expanded, setExpanded] = useState(() => new Set()) // notes showing all their cards
   if (!links.length) return null
-  const flip = key => setClosed(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
+  const flip = key => onFlip ? onFlip(key) : setClosed(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
   const notes = (group, files) => files.map(({ file, links }) => {
     const all = searching || expanded.has(file) || links.length <= SHOWN
     return (

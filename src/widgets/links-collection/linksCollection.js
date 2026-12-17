@@ -12,6 +12,7 @@ export function parseCollection(text) {
   return {
     folder: data.folder,
     hidden: Array.isArray(data.hidden) ? data.hidden.filter(href => typeof href === 'string') : [],
+    closed: Array.isArray(data.closed) ? data.closed.filter(key => typeof key === 'string') : [],
   }
 }
 

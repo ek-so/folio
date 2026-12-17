@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
+import { collectionLinks, parseCollection, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -68,4 +68,9 @@ test('filters links by every word in their title, address, note or folder', () =
   expect(filterLinks(links, 'b.org home')).toEqual([links[1]])
   expect(filterLinks(links, 'work ideas')).toEqual([links[0]])
   expect(filterLinks(links, 'alpha home')).toEqual([])
+})
+
+test('reads the closed accordions of a collection, none when missing', () => {
+  expect(parseCollection('{"folder":"a","closed":["d:x",3,"f:y.md"]}')).toEqual({ folder: 'a', hidden: [], closed: ['d:x', 'f:y.md'] })
+  expect(parseCollection('{"folder":"a"}').closed).toEqual([])
 })
