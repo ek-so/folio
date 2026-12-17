@@ -77,8 +77,11 @@ export function webLink(input) {
   } catch { return null }
 }
 
+// The link as written in a note: [title](href), or the bare address without a title (brackets in a title are escaped)
+export const linkText = (href, title = '') => title.trim() ? `[${title.trim().replace(/([[\]\\])/g, '\\$1')}](${href})` : href
+
 // A note's `text` with the link added as a list item at its end
-export const withLink = (text, href) => `${text.replace(/\n*$/, '')}${text.trim() ? '\n\n' : ''}- ${href}\n`
+export const withLink = (text, href, title) => `${text.replace(/\n*$/, '')}${text.trim() ? '\n\n' : ''}- ${linkText(href, title)}\n`
 
 // Where in `folder` a link can go, as the rows of its structure in tree order: { kind: 'folder' | 'file' | 'new', path, depth }.
 // Each folder (the selected one without a row of its own) lists its notes, then New note, then its subfolders. Technical
@@ -122,4 +125,11 @@ export function withoutLink(text, href) {
       : next.slice(0, start) + next.slice(end)
   }
   return next
+}
+
+// A note's `text` with every body occurrence of the web link `href` (as `collectionLinks` keys it) given `title`, as
+// [title](address), or written bare when `title` is empty. A link in a property is left alone
+export function withLinkTitle(text, href, title) {
+  const spans = linkSpans(text).filter(span => { try { return new URL(span.href).href === href } catch { return false } })
+  return spans.reverse().reduce((next, { start, end, href: written }) => next.slice(0, start) + linkText(written, title) + next.slice(end), text)
 }

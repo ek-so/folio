@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
+import { collectionLinks, linkText, withLinkTitle, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -90,4 +90,16 @@ test('removes a link from a note’s body: its whole line when it stands alone, 
   expect(withoutLink(text, 'https://a.com/')).toBe('# T\n\n- [Site](https://b.com/x)\n- keep  here\n\nSee [B](https://b.com/x) too.\n')
   expect(withoutLink(text, 'https://b.com/x')).toBe('# T\n\n- https://a.com/\n- keep https://a.com/ here\n\nSee  too.\n')
   expect(withoutLink('---\nurl: https://a.com/\n---\ntext', 'https://a.com/')).toBe('---\nurl: https://a.com/\n---\ntext')
+})
+
+test('writes a link with or without a title', () => {
+  expect(linkText('https://a.com/')).toBe('https://a.com/')
+  expect(linkText('https://a.com/', ' My [site] ')).toBe('[My \\[site\\]](https://a.com/)')
+  expect(withLink('# T\n', 'https://a.com/', 'Alpha')).toBe('# T\n\n- [Alpha](https://a.com/)\n')
+})
+
+test('gives a link a title, changes it, or takes it off', () => {
+  const text = '- https://a.com/\n- [Old](https://a.com/)\n- <https://a.com/>\n- https://b.com/\n---\n'
+  expect(withLinkTitle(text, 'https://a.com/', 'New')).toBe('- [New](https://a.com/)\n- [New](https://a.com/)\n- [New](https://a.com/)\n- https://b.com/\n---\n')
+  expect(withLinkTitle('- [Old](https://a.com/)\n', 'https://a.com/', '')).toBe('- https://a.com/\n')
 })

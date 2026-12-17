@@ -18,10 +18,11 @@ const INDENT = 'calc(var(--space) * 2)'
 // in every folder, New note… (a title and a file name, like any new note). `target`: where it starts, { kind: 'file' | 'new', path }
 // (a note, or a folder for a new note); else the first note, else New note in the folder itself. `file`: a collection of one
 // note, which is the only place (no Save in). A link the collection
-// already has says where it is, and can still be added. The link is added as a local change (`services.editNoteText`, `addNote`)
+// already has says where it is, and can still be added. A link title (optional) is written as [title](link), else the bare link. The link is added as a local change (`services.editNoteText`, `addNote`)
 export default function AddLinkSheet({ services, folder, file, links, url: startUrl = '', target: start, onClose }) {
   const rows = destinationRows(folder, services.entries, services.folders)
   const [url, setUrl] = useState(startUrl)
+  const [linkTitle, setLinkTitle] = useState('')
   const [target, setTarget] = useState(() => {
     const first = rows.find(r => r.kind === 'file') ?? rows.find(r => r.kind === 'new')
     return file ? { kind: 'file', path: file } : start ?? { kind: first.kind, path: first.path }
@@ -37,11 +38,11 @@ export default function AddLinkSheet({ services, folder, file, links, url: start
     if (!href) return setError('Enter a web address, like https://example.com.')
     if (target.kind === 'file') {
       if (unavailable(target.path)) return setError(unavailable(target.path))
-      services.editNoteText(target.path, text => withLink(text, href))
+      services.editNoteText(target.path, text => withLink(text, href, linkTitle))
       toast.success(`Link added to ${noteName(target.path)}`)
     } else {
       if (!fields.title.trim()) return setError('Enter a title for the new note.')
-      const made = services.addNote(target.path, fields.name.trim(), fields.title.trim(), withLink('', href))
+      const made = services.addNote(target.path, fields.name.trim(), fields.title.trim(), withLink('', href, linkTitle))
       if (made.error) return setError(made.error)
       services.update(made.change)
       toast.success(`Link added to ${noteName(made.path)}`)
@@ -58,6 +59,10 @@ export default function AddLinkSheet({ services, folder, file, links, url: start
             type="url" placeholder="https://example.com" value={url} autoFocus={!startUrl} autoCorrect="off" autoCapitalize="none"
             onChange={e => { setUrl(e.target.value); setError('') }}
           />
+        </Label>
+        <Label className="flex-col items-start gap-1.5 leading-5">
+          Link title (optional)
+          <Input type="text" placeholder="Shown on the card" value={linkTitle} autoCapitalize="sentences" onChange={e => setLinkTitle(e.target.value)} />
         </Label>
         {existing && (
           <p className="flex items-start gap-space-sm text-xs text-muted-foreground">
