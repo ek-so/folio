@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretRight, EyeSlash, FolderOpen, Note, Plus } from '@phosphor-icons/react'
+import { CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
@@ -38,6 +38,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const found = filterLinks(visible, query)
   const searching = !!query.trim()
   const hiddenLinks = links.filter(link => hidden.has(link.href))
+  const foundHidden = searching ? filterLinks(hiddenLinks, query) : []
   const addLink = canEdit && !adding ? start => setAdding(start ?? {}) : undefined
 
   // A web address dropped on the widget, or pasted while the pointer is over it, opens Add link with it filled in
@@ -57,6 +58,11 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   // What it reads, `{ folder }` or `{ file }`; `first` makes a new note, in the same step
   const pick = (next, first = ch => ch) => services.update(ch => writeCollection(config, id, { ...settings, file: undefined, ...next })(first(ch)))
   const noteGone = !!source && !entries[source]
+  const unhide = hrefs => services.update(ch => {
+    const current = parseCollection(config.readIn(ch, collectionsPath(id)))
+    if (!current) return ch
+    return writeCollection(config, id, { ...current, hidden: current.hidden.filter(href => !hrefs.includes(href)) })(ch)
+  })
   const toggle = href => services.update(ch => {
     const current = parseCollection(config.readIn(ch, collectionsPath(id)))
     if (!current) return ch
@@ -80,8 +86,13 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         title="Links collection"
         subtitle={settings ? (source ? source.replace(/\.md$/, '') : folder || services.repoName) : undefined}
         noun="links collection widget"
-        controls={visible.length > 0 && (
-          <SearchInput placeholder="Search links…" aria-label="Search links" value={query} onChange={e => setQuery(e.target.value)} wrapperClassName="w-72 min-w-0 shrink" />
+        controls={links.length > 0 && (
+          <>
+            <SearchInput icon={MagnifyingGlass} placeholder="Search links…" aria-label="Search links" value={query} onChange={e => setQuery(e.target.value)} wrapperClassName="w-56 min-w-0 shrink" />
+            {hiddenLinks.length > 0 && (
+              <Button variant="ghost" size="icon" aria-label="Hidden links" tooltip={`Hidden links (${hiddenLinks.length})`} onClick={() => setShowHidden(true)}><EyeSlash /></Button>
+            )}
+          </>
         )}
         onRemove={onRemove}
         canEdit={services.canEdit}
@@ -92,9 +103,6 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           <>
             <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking(true)}><FolderOpen /> Select folder or note…</DropdownMenuItem>
             <DropdownMenuItem disabled={!addLink} onSelect={() => addLink()}><Plus /> Add link…</DropdownMenuItem>
-            <DropdownMenuItem disabled={!settings} onSelect={() => setShowHidden(true)}>
-              <EyeSlash /> Hidden links
-            </DropdownMenuItem>
           </>
         }
       >{() => (
@@ -114,7 +122,20 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
           <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onNew={addLink} searching={searching} single={!!source} closed={canEdit ? closedGroups : undefined} onFlip={canEdit ? flipGroup : undefined} />
-          {searching && visible.length > 0 && !found.length && <EmptyMessage emoji={EMPTY.found}>No links found</EmptyMessage>}
+          {foundHidden.length > 0 && (
+            <Tray className="mt-space-sm">
+              <div className="flex min-h-control-md items-center gap-1 pl-space-sm pr-space-xs text-sm font-semibold"><EyeSlash className="size-4 shrink-0 text-muted-foreground" />Hidden</div>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
+                {foundHidden.map(link => (
+                  <LinkPreviewCard key={JSON.stringify([folder, link.href])} link={link} folder={folder} services={services} hidden canEdit={canEdit} onToggle={() => toggle(link.href)} />
+                ))}
+              </div>
+              <Button variant="ghost-quiet" disabled={!canEdit} className="justify-start gap-2 px-3 text-sm font-normal" onClick={() => unhide(foundHidden.map(link => link.href))}>
+                <Eye /> Show {foundHidden.length === 1 ? 'this link' : `these ${foundHidden.length} links`}
+              </Button>
+            </Tray>
+          )}
+          {searching && !found.length && !foundHidden.length && <EmptyMessage emoji={EMPTY.found}>No links found</EmptyMessage>}
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !visible.length && (
             <EmptyBox emoji={EMPTY.webLinks} action={addLink && <Button variant="secondary" onClick={() => addLink()}><Plus />Add link</Button>}>
