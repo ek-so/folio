@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks } from './linksCollection.js'
+import { collectionLinks, groupLinks } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -12,10 +12,19 @@ test('collects distinct web links from a folder’s Markdown body and properties
 
   expect(collectionLinks('reading', entries, notes)).toEqual({
     links: [
-      { href: 'https://example.com/', label: 'A site', hostname: 'example.com' },
-      { href: 'https://example.com/property', label: 'example.com', hostname: 'example.com' },
-      { href: 'https://example.org/article', label: 'example.org', hostname: 'example.org' },
+      { href: 'https://example.com/', label: 'A site', hostname: 'example.com', group: '' },
+      { href: 'https://example.com/property', label: 'example.com', hostname: 'example.com', group: '' },
+      { href: 'https://example.org/article', label: 'example.org', hostname: 'example.org', group: 'sub' },
     ],
     missing: 1,
   })
+})
+
+test('groups links by the subfolder of their first note, the folder’s own first', () => {
+  const link = (href, group) => ({ href, label: href, hostname: 'x', group })
+  expect(groupLinks([link('a', 'b/c'), link('d', ''), link('e', 'a'), link('f', 'b/c')])).toEqual([
+    { group: '', links: [link('d', '')] },
+    { group: 'a', links: [link('e', 'a')] },
+    { group: 'b/c', links: [link('a', 'b/c'), link('f', 'b/c')] },
+  ])
 })

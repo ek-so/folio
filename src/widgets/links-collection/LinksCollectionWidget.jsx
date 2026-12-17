@@ -6,7 +6,8 @@ import FolderSheet from '@/components/FolderSheet.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
-import { collectionLinks, collectionsPath, parseCollection, writeCollection } from './linksCollection.js'
+import { SectionTitle } from '@/components/ui/section-title.jsx'
+import { collectionLinks, collectionsPath, groupLinks, parseCollection, writeCollection } from './linksCollection.js'
 
 export default function LinksCollectionWidget({ id, services, onRemove }) {
   const { config, entries, notes } = services
@@ -75,20 +76,29 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   )
 }
 
+// Under a small title per subfolder (its path below the selected folder) for links from a subfolder
 function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle }) {
   if (!links.length) return null
+  const groups = groupLinks(links)
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
-      {links.map(link => (
-        <LinkPreviewCard
-          key={JSON.stringify([folder, link.href])}
-          link={link}
-          folder={folder}
-          services={services}
-          hidden={hidden}
-          canEdit={canEdit}
-          onToggle={() => onToggle(link.href)}
-        />
+    <div className="flex flex-col gap-space-sm">
+      {groups.map(({ group, links }) => (
+        <section key={group}>
+          {group && <SectionTitle className="pl-0">{group.split('/').join(' / ')}</SectionTitle>}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm">
+            {links.map(link => (
+              <LinkPreviewCard
+                key={JSON.stringify([folder, link.href])}
+                link={link}
+                folder={folder}
+                services={services}
+                hidden={hidden}
+                canEdit={canEdit}
+                onToggle={() => onToggle(link.href)}
+              />
+            ))}
+          </div>
+        </section>
       ))}
     </div>
   )

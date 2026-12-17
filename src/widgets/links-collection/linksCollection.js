@@ -22,9 +22,10 @@ export function collectionLinks(folder, entries, notes) {
   const prefix = folder ? folder + '/' : ''
   const links = new Map()
   let missing = 0
-  for (const [path, entry] of Object.entries(entries)) {
+  for (const [path, entry] of Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))) {
     if (!path.startsWith(prefix) || !path.endsWith('.md') || isTechnical(path.slice(prefix.length)) || entry.mode === SYMLINK_MODE) continue
     const text = notes[path]
+    const group = path.slice(prefix.length).split('/').slice(0, -1).join('/')
     if (text === undefined) { missing++; continue }
     const values = (frontMatter(text)?.props ?? []).flatMap(prop => prop.value)
     const spans = [...linkSpans(text), ...values.flatMap(linkSpans)]
@@ -33,8 +34,16 @@ export function collectionLinks(folder, entries, notes) {
       let url
       try { url = new URL(href) } catch { continue }
       if (links.has(url.href)) continue
-      links.set(url.href, { href: url.href, label: (!bare && label.trim()) || url.hostname, hostname: url.hostname })
+      links.set(url.href, { href: url.href, label: (!bare && label.trim()) || url.hostname, hostname: url.hostname, group })
     }
   }
   return { links: [...links.values()], missing }
+}
+
+// Links under the subfolder of the selected folder their first note is in: the folder's own first (group ''), then the
+// subfolders by path, each with its whole path. A link in several folders stays in the first one (`collectionLinks`)
+export function groupLinks(links) {
+  const groups = new Map()
+  for (const link of links) groups.set(link.group, [...(groups.get(link.group) ?? []), link])
+  return [...groups].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b))).map(([group, links]) => ({ group, links }))
 }
