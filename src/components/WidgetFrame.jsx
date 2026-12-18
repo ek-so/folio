@@ -45,7 +45,7 @@ export default function WidgetFrame({ icon, onRename, title, subtitle, noun, con
           {subtitle && (
             <>
               <span aria-hidden="true" className="text-muted-foreground">·</span>
-              <span className="truncate text-sm text-muted-foreground" title={subtitle}>{subtitle}</span>
+              <span className="truncate text-base text-muted-foreground" title={subtitle}>{subtitle}</span>
             </>
           )}
         </h2>
