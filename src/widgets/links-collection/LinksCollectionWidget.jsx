@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CaretDown, CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
+import { useGridColumns } from '@/hooks/useGridColumns.js'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
@@ -18,7 +19,7 @@ import SourceSheet from './SourceSheet.jsx'
 import { collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
 const LINK_GRID = 'grid grid-cols-1 gap-space-sm @[18.5rem]:grid-cols-2 md:@[38rem]:grid-cols-3 md:@[51rem]:grid-cols-4 md:@[64rem]:grid-cols-5 md:@[77rem]:grid-cols-6'
-const SHOWN = 16 // cards a note shows before Show more
+const SHOWN_ROWS = 4
 
 export default function LinksCollectionWidget({ id, services, onRemove }) {
   const { config, entries, notes } = services
@@ -170,6 +171,26 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   )
 }
 
+function NoteLinks({ links, expanded, onExpand, add, unavailable, children }) {
+  const [grid, setGrid] = useState(null)
+  const limit = useGridColumns(grid) * SHOWN_ROWS
+  const all = expanded || links.length <= limit
+  return (
+    <div ref={setGrid} className={LINK_GRID}>
+      {(all ? links : links.slice(0, limit)).map(children)}
+      {(!all || add) && (
+        <Button
+          variant="ghost-quiet" className="h-auto min-h-control min-w-0 self-stretch rounded-lg border border-dashed border-border"
+          disabled={all && !!unavailable}
+          onClick={all ? add : onExpand}
+        >
+          {all ? <><Plus /> New link</> : <><CaretDown /> Show {links.length - limit} more</>}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 // One accordion per subfolder (its path below the selected folder), and in it a tray per note, like a board's column: its
 // name with a ▸, its cards, then Show more or New link. The header + also adds to this note.
 // Both close with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it
@@ -185,7 +206,6 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
     const path = `${folder ? folder + '/' : ''}${file}`
     const add = onNew && (() => onNew({ target: { kind: 'file', path } }))
     const unavailable = add && unavailableNote(services, path)
-    const all = searching || expanded.has(file) || links.length <= SHOWN
     return (
       <Tray key={file} className="@container">
         <div className="flex items-center gap-space-xs">
@@ -208,8 +228,12 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
           </div>
         </div>
         {open && (
-          <div className={LINK_GRID}>
-            {(all ? links : links.slice(0, SHOWN)).map(link => (
+          <NoteLinks
+            links={links} expanded={searching || expanded.has(file)}
+            onExpand={() => setExpanded(prev => new Set(prev).add(file))}
+            add={searching ? null : add} unavailable={unavailable}
+          >
+            {link => (
               <LinkPreviewCard
                 key={JSON.stringify([folder, link.href])}
                 link={link}
@@ -220,17 +244,8 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
                 onToggle={() => onToggle(link.href)}
                 onRelinked={onRelinked}
               />
-            ))}
-            {(!all || (add && !searching)) && (
-              <Button
-                variant="ghost-quiet" className="h-auto min-h-control min-w-0 self-stretch rounded-lg border border-dashed border-border"
-                disabled={all && !!unavailable}
-                onClick={all ? add : () => setExpanded(prev => new Set(prev).add(file))}
-              >
-                {all ? <><Plus /> New link</> : <><CaretDown /> Show {links.length - SHOWN} more</>}
-              </Button>
             )}
-          </div>
+          </NoteLinks>
         )}
       </Tray>
     )
