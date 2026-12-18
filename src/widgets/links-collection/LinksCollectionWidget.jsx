@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
+import { CaretDown, CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
@@ -9,8 +9,9 @@ import { SearchInput } from '@/components/ui/search-input.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import ItemMenu from '@/components/ItemMenu.jsx'
 import { fileItem } from '@/lib/folderNotes.js'
-import { Tray, TrayFooter } from '@/components/ui/tray.jsx'
+import { Tray } from '@/components/ui/tray.jsx'
 import { cn } from '@/lib/utils.js'
+import { unavailableNote } from './DestinationList.jsx'
 import LinkSheet from './LinkSheet.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
 import SourceSheet from './SourceSheet.jsx'
@@ -170,7 +171,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
 }
 
 // One accordion per subfolder (its path below the selected folder), and in it a tray per note, like a board's column: its
-// name with a ▸, its cards, including New link, then Show more (`TrayFooter`; `onNew`: not in Hidden links or while searching).
+// name with a ▸, its cards, then Show more or New link. The header + also adds to this note.
 // Both close with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it
 // only while open) and stay open while searching
 function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onFlip }) {
@@ -181,6 +182,9 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
   const flip = key => onFlip ? onFlip(key) : setClosed(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
   const notes = files => files.map(({ file, links }) => {
     const open = searching || !closed.has(`f:${file}`)
+    const path = `${folder ? folder + '/' : ''}${file}`
+    const add = onNew && (() => onNew({ target: { kind: 'file', path } }))
+    const unavailable = add && unavailableNote(services, path)
     const all = searching || expanded.has(file) || links.length <= SHOWN
     return (
       <Tray key={file} className="@container">
@@ -194,36 +198,39 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
             </span>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold">{file.split('/').pop().replace(/\.md$/, '')}</span>
           </button>
-          <ItemMenu item={fileItem(`${folder ? folder + '/' : ''}${file}`)} inList label={`Actions for ${file.split('/').pop()}`} />
+          <div className="flex items-center gap-space-sm">
+            {add && (
+              <Button variant="ghost-quiet" size="icon-md" aria-label="New link" tooltip={unavailable || 'New link'} disabled={!!unavailable} onClick={add}>
+                <Plus />
+              </Button>
+            )}
+            <ItemMenu item={fileItem(path)} inList label={`Actions for ${file.split('/').pop()}`} />
+          </div>
         </div>
         {open && (
-          <>
-            <div className={LINK_GRID}>
-              {(all ? links : links.slice(0, SHOWN)).map(link => (
-                <LinkPreviewCard
-                  key={JSON.stringify([folder, link.href])}
-                  link={link}
-                  folder={folder}
-                  services={services}
-                  hidden={hidden}
-                  canEdit={canEdit}
-                  onToggle={() => onToggle(link.href)}
-                  onRelinked={onRelinked}
-                />
-              ))}
-              {onNew && !searching && (
-                <Button
-                  variant="ghost-quiet" className="h-auto min-h-control min-w-0 self-stretch rounded-lg border border-dashed border-border"
-                  onClick={() => onNew({ target: { kind: 'file', path: `${folder ? folder + '/' : ''}${file}` } })}
-                >
-                  <Plus /> New link
-                </Button>
-              )}
-            </div>
-            <TrayFooter
-              more={all ? 0 : links.length - SHOWN} onShowMore={() => setExpanded(prev => new Set(prev).add(file))}
-            />
-          </>
+          <div className={LINK_GRID}>
+            {(all ? links : links.slice(0, SHOWN)).map(link => (
+              <LinkPreviewCard
+                key={JSON.stringify([folder, link.href])}
+                link={link}
+                folder={folder}
+                services={services}
+                hidden={hidden}
+                canEdit={canEdit}
+                onToggle={() => onToggle(link.href)}
+                onRelinked={onRelinked}
+              />
+            ))}
+            {(!all || (add && !searching)) && (
+              <Button
+                variant="ghost-quiet" className="h-auto min-h-control min-w-0 self-stretch rounded-lg border border-dashed border-border"
+                disabled={all && !!unavailable}
+                onClick={all ? add : () => setExpanded(prev => new Set(prev).add(file))}
+              >
+                {all ? <><Plus /> New link</> : <><CaretDown /> Show {links.length - SHOWN} more</>}
+              </Button>
+            )}
+          </div>
         )}
       </Tray>
     )
