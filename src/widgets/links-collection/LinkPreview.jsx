@@ -67,7 +67,7 @@ export default function LinkPreview({ href, preview, image, removed, busy, dragg
           e.target.value = ''
         }}
       />
-      <div className={cn('overflow-hidden rounded-md', dragging && 'ring-2 ring-ring')}>
+      <div className={cn('relative overflow-hidden rounded-md', dragging && 'ring-2 ring-ring')}>
         {image ? <DraftImage image={image} /> : entry ? <PreviewImage key={entry.sha} sha={entry.sha} /> : (
           <div className="relative rounded-md border border-dashed border-border bg-secondary">
             <EmptyMessage emoji={EMPTY.files} className="px-space py-8">
@@ -78,6 +78,11 @@ export default function LinkPreview({ href, preview, image, removed, busy, dragg
               <span className="mt-space-xs hidden md:block">Drop or paste a screenshot here</span>
             </EmptyMessage>
           </div>
+        )}
+        {dragging && hasImage && (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 px-space text-center text-base font-semibold text-white">
+            Drop to replace image
+          </span>
         )}
       </div>
       {hasImage && <p className="text-xs text-muted-foreground">All cards with this URL share the preview.</p>}
