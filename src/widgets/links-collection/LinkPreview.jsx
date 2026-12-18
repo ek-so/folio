@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, ImageSquare, Trash } from '@phosphor-icons/react'
+import { EMPTY, EmptyMessage } from '@/components/EmptyState.jsx'
 import ConfirmModal from '@/components/ConfirmModal.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
@@ -67,11 +68,15 @@ export default function LinkPreview({ href, preview, image, removed, busy, dragg
       />
       <div className={cn('overflow-hidden rounded-md', dragging && 'ring-2 ring-ring')}>
         {image ? <DraftImage image={image} /> : entry ? <PreviewImage key={entry.sha} sha={entry.sha} /> : (
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => picker.current.click()}
-            className="h-auto w-full flex-col whitespace-normal rounded-md border border-dashed border-border py-space">
-            <span className="flex items-center gap-space-sm"><ImageSquare />Choose image</span>
-            <span className="hidden text-xs font-normal text-muted-foreground md:block">Drop or paste a screenshot here</span>
-          </Button>
+          <div className="relative rounded-md border border-dashed border-border bg-secondary">
+            <EmptyMessage emoji={EMPTY.files} className="px-space py-8">
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => picker.current.click()}
+                className="h-auto p-0 text-foreground after:absolute after:inset-0 hover:bg-transparent">
+                Choose image
+              </Button>
+              <span className="mt-space-xs hidden md:block">Drop or paste a screenshot here</span>
+            </EmptyMessage>
+          </div>
         )}
       </div>
       {hasImage && <p className="text-xs text-muted-foreground">All cards with this URL share the preview.</p>}
