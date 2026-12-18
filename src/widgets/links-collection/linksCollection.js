@@ -84,7 +84,7 @@ export const siteIcon = href => `${new URL(href).origin}/favicon.ico`
 export const linkText = (href, title = '') => title.trim() ? `[${title.trim().replace(/([[\]\\])/g, '\\$1')}](${href})` : href
 
 // A note's `text` with a link, as `written`, added as a list item at its end
-export const withWritten = (text, written) => `${text.replace(/\n*$/, '')}${text.trim() ? '\n\n' : ''}- ${written}\n`
+export const withWritten = (text, written) => `${text.replace(/(?:\r?\n[ \t]*)+$/, '')}${text.trim() ? '\n' : ''}- ${written}\n`
 
 // A note's `text` with the link added as a list item at its end
 export const withLink = (text, href, title) => withWritten(text, linkText(href, title))

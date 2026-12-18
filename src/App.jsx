@@ -417,7 +417,7 @@ export default function App() {
     const path = `${folder ? `${folder}/${name}` : name}.md`
     const error = nameError(name) || createError(changes, virtual, [path])
     if (error) return { error }
-    return { path, change: ch => add(ch, repo.remote.files, path, Object.entries(values).reduce((t, [k, v]) => withValue(t, k, v), withKeys(`# ${title || name}\n\n`, keys)) + body) }
+    return { path, change: ch => add(ch, repo.remote.files, path, Object.entries(values).reduce((t, [k, v]) => withValue(t, k, v), withKeys(`# ${title || name}\n${body ? '' : '\n'}`, keys)) + body) }
   }
 
   function handleCreate(name, title, date) {

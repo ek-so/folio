@@ -40,7 +40,8 @@ test('reads a web address from typed text', () => {
 })
 
 test('adds a link as a list item at the end of a note', () => {
-  expect(withLink('# Title\n\nText\n', 'https://a.com/')).toBe('# Title\n\nText\n\n- https://a.com/\n')
+  expect(withLink('# Title\n\nText\n', 'https://a.com/')).toBe('# Title\n\nText\n- https://a.com/\n')
+  expect(withLink('- https://b.com/\n\n', 'https://a.com/')).toBe('- https://b.com/\n- https://a.com/\n')
   expect(withLink('', 'https://a.com/')).toBe('- https://a.com/\n')
 })
 
@@ -95,7 +96,7 @@ test('removes a link from a note’s body: its whole line when it stands alone, 
 test('writes a link with or without a title', () => {
   expect(linkText('https://a.com/')).toBe('https://a.com/')
   expect(linkText('https://a.com/', ' My [site] ')).toBe('[My \\[site\\]](https://a.com/)')
-  expect(withLink('# T\n', 'https://a.com/', 'Alpha')).toBe('# T\n\n- [Alpha](https://a.com/)\n')
+  expect(withLink('# T\n', 'https://a.com/', 'Alpha')).toBe('# T\n- [Alpha](https://a.com/)\n')
 })
 
 test('gives a link a title, changes it, or takes it off', () => {
@@ -111,7 +112,7 @@ test('finds a link as written, to move it as it is', () => {
   expect(writtenLink(text, 'https://p.com/')).toBeNull()
   expect(hasLink(text, 'https://a.com/')).toBe(true)
   expect(hasLink(text, 'https://z.com/')).toBe(false)
-  expect(withWritten('# T\n', '[My site](https://a.com/)')).toBe('# T\n\n- [My site](https://a.com/)\n')
+  expect(withWritten('# T\n', '[My site](https://a.com/)')).toBe('# T\n- [My site](https://a.com/)\n')
 })
 
 test('edits a link’s address along with its title', () => {
