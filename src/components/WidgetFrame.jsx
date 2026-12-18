@@ -17,7 +17,7 @@ export const WidgetContext = createContext(null)
 
 // What every widget on a view is framed by (board, planner, pinned): its title row, then its body in one of its states.
 // Title row: type icon, optional note emoji, its name (WidgetContext's, else `title`; bold; with `onRename`, always
-// `title`: a Note widget's is its note's, and its Rename renames the note) with `subtitle` under it (muted: a widget's folder), then
+// `title`: a Note widget's is its note's, and its Rename renames the note) with a muted `subtitle` after a middle dot, then
 // `controls` (the widget's own, such as the planner's calendar / list) and ⋯ (MoreMenu): the widget's
 // own `menu` items (or `menu(close)`, for an item that closes the menu itself: an Emoji sub menu), then Rename (WidgetContext's `onRename`)
 // and Move to view (a sub menu of the other views: the widget goes, as it is, to the end of the one picked), then Remove widget (red, Trash; `onRemove`, disabled
@@ -40,9 +40,14 @@ export default function WidgetFrame({ icon, onRename, title, subtitle, noun, con
           {own?.icon && <span className="flex size-control items-center justify-center rounded-full bg-success/15 text-success-ink">{own.icon}</span>}
           {icon}
         </span>
-        <h2 className={cn('flex min-w-0 flex-1 flex-col px-space-xs', expandControls && 'sr-only md:not-sr-only md:max-w-1/2 md:flex-initial md:px-space-xs')}>
-          <span className="truncate text-base font-bold">{onRename !== undefined ? title : own?.name ?? title}</span>
-          {subtitle !== undefined && <span className="truncate text-sm text-muted-foreground">{subtitle}</span>}
+        <h2 className={cn('flex min-w-0 flex-1 items-baseline gap-space-xs px-space-xs', expandControls && 'sr-only md:not-sr-only md:max-w-1/2 md:flex-initial md:px-space-xs')}>
+          <span className={cn('truncate text-base font-bold', subtitle && 'max-w-2/3 shrink-0')}>{onRename !== undefined ? title : own?.name ?? title}</span>
+          {subtitle && (
+            <>
+              <span aria-hidden="true" className="text-muted-foreground">·</span>
+              <span className="truncate text-sm text-muted-foreground" title={subtitle}>{subtitle}</span>
+            </>
+          )}
         </h2>
         {controls}
         <MoreMenu
