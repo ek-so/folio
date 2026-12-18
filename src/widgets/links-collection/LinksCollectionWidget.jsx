@@ -16,7 +16,7 @@ import LinkPreviewCard from './LinkPreviewCard.jsx'
 import SourceSheet from './SourceSheet.jsx'
 import { collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
-const LINK_GRID = 'grid grid-cols-1 gap-space-sm @[18.5rem]:grid-cols-2 md:@[35rem]:grid-cols-3 md:@[47rem]:grid-cols-4 md:@[59rem]:grid-cols-5 md:@[71rem]:grid-cols-6'
+const LINK_GRID = 'grid grid-cols-1 gap-space-sm @[18.5rem]:grid-cols-2 md:@[38rem]:grid-cols-3 md:@[51rem]:grid-cols-4 md:@[64rem]:grid-cols-5 md:@[77rem]:grid-cols-6'
 const SHOWN = 16 // cards a note shows before Show more
 
 export default function LinksCollectionWidget({ id, services, onRemove }) {
