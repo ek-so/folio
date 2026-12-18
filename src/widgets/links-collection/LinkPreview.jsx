@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState } from 'react'
+import { Camera, ImageSquare, Trash } from '@phosphor-icons/react'
+import ConfirmModal from '@/components/ConfirmModal.jsx'
+import { Button } from '@/components/ui/button.jsx'
+import { Input } from '@/components/ui/input.jsx'
+import { Label } from '@/components/ui/label.jsx'
+import { useBlob } from '@/hooks/useBlob.js'
+import { previewPaths } from './captureLinkPreview.js'
+
+export function useLinkPreview(services, folder, href) {
+  const [result, setResult] = useState(null)
+  useEffect(() => {
+    if (!href) return
+    let active = true
+    previewPaths(folder, href).then(
+      paths => { if (active) setResult({ folder, href, paths }) },
+      () => { if (active) setResult({ folder, href, error: 'Couldn’t load the preview address.' }) },
+    )
+    return () => { active = false }
+  }, [folder, href])
+  const current = result?.href === href && result?.folder === folder ? result : null
+  const paths = current?.paths
+  const stored = paths && [paths.saved, paths.legacy].filter(path => services.previewEntry(path))
+  return { paths, stored, entry: stored?.length ? services.previewEntry(stored[0]) : null, error: current?.error }
+}
+
+export function PreviewImage({ sha }) {
+  const { base64, error } = useBlob(sha)
+  if (base64) return <img src={`data:image/jpeg;base64,${base64}`} alt="" className="aspect-video w-full object-cover" />
+  return (
+    <span className="flex aspect-video w-full items-center justify-center bg-muted px-space text-muted-foreground">
+      {error === 'offline' ? 'Preview unavailable offline' : error ? 'Preview couldn’t load' : 'Loading preview…'}
+    </span>
+  )
+}
+
+function DraftImage({ image }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const url = URL.createObjectURL(image)
+    ref.current.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [image])
+  return <img ref={ref} alt="Selected screenshot" className="aspect-video w-full object-contain" />
+}
+
+// A button opens the native image picker. The surrounding form handles drops and pastes.
+export default function LinkPreview({ href, preview, image, removed, busy, onImage, onRemove }) {
+  const picker = useRef(null)
+  const [choosing, setChoosing] = useState(null)
+  const [confirming, setConfirming] = useState(false)
+  const entry = !removed && preview.entry
+  const hasImage = image || entry
+  const canCapture = typeof navigator.mediaDevices?.getDisplayMedia === 'function'
+  const picking = href && choosing === href
+
+  return (
+    <div className="flex flex-col gap-space-sm">
+      <Label htmlFor="link-screenshot">Preview (optional)</Label>
+      <Input id="link-screenshot" ref={picker} type="file" accept="image/*" className="hidden" disabled={busy}
+        onChange={e => {
+          const file = e.target.files[0]
+          if (file) onImage(file)
+          e.target.value = ''
+        }}
+      />
+      <Button type="button" variant="secondary" disabled={busy} onClick={() => picker.current.click()}
+        className="h-auto w-full flex-col overflow-hidden whitespace-normal rounded-md border border-dashed border-border p-0">
+        {image ? <DraftImage image={image} /> : entry ? <PreviewImage key={entry.sha} sha={entry.sha} /> : null}
+        <span className="flex items-center gap-space-sm py-space-sm">
+          <ImageSquare />{hasImage ? 'Replace image' : 'Choose image'}
+        </span>
+        {!hasImage && <span className="hidden pb-space text-xs font-normal text-muted-foreground md:block">Drop or paste a screenshot here</span>}
+      </Button>
+      {hasImage && <p className="text-xs text-muted-foreground">All cards with this URL share the preview.</p>}
+      <div className="flex items-center gap-space-sm">
+        {canCapture && <Button type="button" variant="secondary" disabled={busy || !href} onClick={() => {
+          if (picking) {
+            setChoosing(null)
+            return onImage()
+          }
+          window.open(href, '_blank', 'noopener,noreferrer')
+          setChoosing(href)
+        }}><Camera />{picking ? 'Choose tab' : 'Capture preview'}</Button>}
+        {hasImage && <Button type="button" variant="ghost-destructive" className="ml-auto" disabled={busy} onClick={() => setConfirming(true)}>
+          <Trash />Remove
+        </Button>}
+      </div>
+      {picking && <p className="text-xs text-muted-foreground">Once the site loads, choose its tab to capture a screenshot.</p>}
+      {confirming && <ConfirmModal title="Remove preview?"
+        description={image ? 'Discard the selected image and return to the previous preview.' : 'Saving will remove the preview for all cards with this URL, including any older preview in this folder.'}
+        onClose={() => setConfirming(false)} onConfirm={() => { onRemove(); setConfirming(false) }} />}
+    </div>
+  )
+}

@@ -11,12 +11,12 @@ import ItemMenu from '@/components/ItemMenu.jsx'
 import { fileItem } from '@/lib/folderNotes.js'
 import { Tray, TrayFooter } from '@/components/ui/tray.jsx'
 import { cn } from '@/lib/utils.js'
-import AddLinkSheet from './AddLinkSheet.jsx'
+import LinkSheet from './LinkSheet.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
 import SourceSheet from './SourceSheet.jsx'
 import { collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
-const LINK_GRID = 'grid grid-cols-1 gap-space-sm @[18.5rem]:grid-cols-2 md:@[38rem]:grid-cols-3 md:@[51rem]:grid-cols-4 md:@[64rem]:grid-cols-5 md:@[77rem]:grid-cols-6'
+const LINK_GRID = 'grid auto-rows-fr grid-cols-1 gap-space-sm @[18.5rem]:grid-cols-2 md:@[38rem]:grid-cols-3 md:@[51rem]:grid-cols-4 md:@[64rem]:grid-cols-5 md:@[77rem]:grid-cols-6'
 const SHOWN = 16 // cards a note shows before Show more
 
 export default function LinksCollectionWidget({ id, services, onRemove }) {
@@ -156,7 +156,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           )}
         </div>
       )}</WidgetFrame>
-      {adding && <AddLinkSheet services={services} folder={folder} file={source} links={links} url={adding.url} target={adding.target} onClose={() => setAdding(null)} />}
+      {adding && <LinkSheet services={services} folder={folder} file={source} links={links} url={adding.url} target={adding.target} onClose={() => setAdding(null)} />}
       {picking && <SourceSheet services={services} onPick={pick} onClose={() => setPicking(false)} />}
       {showHidden && (
         <BottomSheet title="Hidden links" wide onClose={() => setShowHidden(false)}>
@@ -170,7 +170,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
 }
 
 // One accordion per subfolder (its path below the selected folder), and in it a tray per note, like a board's column: its
-// name with a ▸, its cards, then Show more and New link (`TrayFooter`; `onNew`: not in Hidden links or while searching).
+// name with a ▸, its cards, including New link, then Show more (`TrayFooter`; `onNew`: not in Hidden links or while searching).
 // Both close with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it
 // only while open) and stay open while searching
 function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onFlip }) {
@@ -209,10 +209,17 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
                   onRelinked={onRelinked}
                 />
               ))}
+              {onNew && !searching && (
+                <Button
+                  variant="ghost-quiet" className="h-auto min-w-0 self-stretch rounded-lg border border-dashed border-border"
+                  onClick={() => onNew({ target: { kind: 'file', path: `${folder ? folder + '/' : ''}${file}` } })}
+                >
+                  <Plus /> New link
+                </Button>
+              )}
             </div>
             <TrayFooter
               more={all ? 0 : links.length - SHOWN} onShowMore={() => setExpanded(prev => new Set(prev).add(file))}
-              newLabel="New link" onNew={onNew && !searching ? () => onNew({ target: { kind: 'file', path: `${folder ? folder + '/' : ''}${file}` } }) : undefined}
             />
           </>
         )}

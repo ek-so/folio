@@ -38,17 +38,35 @@ export async function captureLinkPreview() {
       }),
     ])
     if (!video.videoWidth || !video.videoHeight) throw new Error('The browser tab did not provide an image.')
-    const canvas = document.createElement('canvas')
-    const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight))
-    canvas.width = Math.max(1, Math.round(video.videoWidth * scale))
-    canvas.height = Math.max(1, Math.round(video.videoHeight * scale))
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
-    return new Promise((resolve, reject) => {
-      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Couldn’t create the preview image.')), 'image/jpeg', 0.85)
-    })
+    return previewJpeg(video, video.videoWidth, video.videoHeight)
   } finally {
     clearTimeout(timer)
     stream.getTracks().forEach(track => track.stop())
     video.srcObject = null
+  }
+}
+
+function previewJpeg(source, width, height) {
+  const canvas = document.createElement('canvas')
+  const scale = Math.min(1, 960 / Math.max(width, height))
+  canvas.width = Math.max(1, Math.round(width * scale))
+  canvas.height = Math.max(1, Math.round(height * scale))
+  canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height)
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Couldn’t create the preview image.')), 'image/jpeg', 0.85)
+  })
+}
+
+export async function uploadedPreview(file) {
+  if (!file?.type.startsWith('image/')) throw new Error('Choose an image file.')
+  const image = new Image()
+  image.src = URL.createObjectURL(file)
+  try {
+    await image.decode()
+    return await previewJpeg(image, image.naturalWidth, image.naturalHeight)
+  } catch (cause) {
+    throw new Error('Couldn’t read this image. Try a PNG or JPEG.', { cause })
+  } finally {
+    URL.revokeObjectURL(image.src)
   }
 }
