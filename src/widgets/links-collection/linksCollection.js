@@ -92,11 +92,18 @@ export const withLink = (text, href, title) => withWritten(text, linkText(href, 
 // Where in `folder` a link can go, as the rows of its structure in tree order: { kind: 'folder' | 'file' | 'new', path, depth }.
 // Each folder (the selected one without a row of its own) lists its notes, then New note, then its subfolders. Technical
 // folders, symlinks and other files are left out
-export function destinationRows(folder, entries, folders) {
+export function destinationRows(folder, entries, folders, query = '') {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length) folder = '' // Search the whole repository, independent of the collection.
   const prefix = folder ? folder + '/' : ''
   const inside = path => path.startsWith(prefix) && !isTechnical(path.slice(prefix.length))
   const dirs = folders.filter(f => f !== folder && inside(f))
   const notes = Object.entries(entries).filter(([path, entry]) => path.endsWith('.md') && entry.mode !== SYMLINK_MODE && inside(path)).map(([path]) => path)
+  if (words.length) {
+    return notes.filter(path => words.every(word => path.toLowerCase().includes(word)))
+      .sort((a, b) => a.localeCompare(b))
+      .map(path => ({ kind: 'file', path, depth: 0, description: dirOf(path) || '/' }))
+  }
   const rows = []
   const walk = (dir, depth) => {
     if (dir !== folder) rows.push({ kind: 'folder', path: dir, depth: depth - 1 })

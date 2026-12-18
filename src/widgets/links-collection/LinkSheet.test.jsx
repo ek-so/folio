@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { TooltipProvider } from '@/components/ui/tooltip.jsx'
+import MoveLinkSheet from './MoveLinkSheet.jsx'
 import LinkSheet from './LinkSheet.jsx'
 
 vi.mock('./captureLinkPreview.js', () => ({
@@ -101,4 +103,30 @@ test('Save in closes after selection and adds the link to the selected note', as
   expect(field.getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(screen.getByRole('button', { name: 'Add link' }))
   expect(services.editNoteText).toHaveBeenCalledWith('b.md', expect.any(Function))
+})
+
+test('Move searches all notes and requires a current selection before moving', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+  const notes = { 'work/source.md': '[Example](https://example.com/)', 'work/local.md': '', 'books/reading.md': '' }
+  const services = {
+    notes, folders: ['work', 'books'], entries: Object.fromEntries(Object.keys(notes).map(path => [path, {}])),
+    locked: () => false, editNoteText: vi.fn((path, edit) => { notes[path] = edit(notes[path]) }),
+  }
+  render(<TooltipProvider><MoveLinkSheet folder="work" services={services} link={{ ...link, file: 'source.md' }} onClose={vi.fn()} /></TooltipProvider>)
+  const search = screen.getByLabelText('Move to')
+  const move = screen.getByRole('button', { name: 'Move' })
+  expect(screen.queryByText('reading')).toBeNull()
+  fireEvent.change(search, { target: { value: 'BOOKS read' } })
+  expect(move.disabled).toBe(true)
+  fireEvent.click(screen.getByText('reading'))
+  expect(services.editNoteText).not.toHaveBeenCalled()
+  fireEvent.change(search, { target: { value: 'missing' } })
+  expect(move.disabled).toBe(true)
+  fireEvent.click(screen.getByLabelText('Clear search'))
+  expect(screen.getByText('local')).toBeTruthy()
+  fireEvent.change(search, { target: { value: 'reading' } })
+  fireEvent.click(screen.getByText('reading'))
+  fireEvent.click(move)
+  expect(notes['books/reading.md']).toContain('[Example](https://example.com/)')
+  expect(notes['work/source.md']).not.toContain(href)
 })
