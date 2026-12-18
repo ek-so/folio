@@ -319,10 +319,11 @@ export default function App() {
     config.write(VIEWS_PATH, serializeViews(next))(ch))
 
   // A new widget of `type` on view `viewId`, set up by `change` (id => ch => ch, from its Setup)
-  function addWidgetTo(viewId, type, change = () => ch => ch) {
+  function addWidgetTo(viewId, type, change = () => ch => ch, initialName) {
     if (!viewsReady || !repo.remote) return
     const { views: next, id } = addWidget(views, viewId, type)
-    update(ch => change(id)(viewsChange(ch, next)))
+    const named = initialName ? renameWidget(next, viewId, id, initialName) : next
+    update(ch => change(id)(viewsChange(ch, named)))
   }
 
   // Add widget: its Setup asks what it needs first, if it has one
@@ -917,7 +918,7 @@ export default function App() {
             <Later compact>
               <Setup
                 services={widgetServices}
-                onCreate={change => { addWidgetTo(adding.viewId, adding.type, change); setAdding(null) }}
+                onCreate={(change, initialName) => { addWidgetTo(adding.viewId, adding.type, change, initialName); setAdding(null) }}
                 onClose={() => setAdding(null)}
               />
             </Later>

@@ -12,7 +12,7 @@ import linksCollection from './links-collection/index.js'
 //   title(id, services)        optional: its name in Edit widgets (else its label)
 //   named: false               optional: its name is always `title`'s, never its own (a Note widget: its note's)
 //   Setup                     ({ services, onCreate, onClose }): asks what's needed before it exists, then
-//                             onCreate(id => change) with the changes that set it up (ch => ch)
+//                             onCreate(id => change, initialName?) with its setup change (ch => ch) and optional starting name
 //   moved(ch, id, from, to, isDir, services)  `ch` after a file or folder moved (renames and moves anywhere)
 //   removed(ch, id, services)                 `ch` after the widget is removed (its settings go)
 //   tree(id, services)                        optional: what it shows, for the title bar's view tree: nodes
