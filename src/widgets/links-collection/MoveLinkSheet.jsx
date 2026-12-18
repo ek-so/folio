@@ -43,7 +43,7 @@ export default function MoveLinkSheet({ services, folder, link, onClose }) {
   }
 
   return (
-    <BottomSheet title="Move link" description={link.href} onClose={onClose}>
+    <BottomSheet title="Move link" description={<span className="block truncate">{link.href}</span>} onClose={onClose}>
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col gap-3">
         <Label>Move to</Label>
         <DestinationList
