@@ -296,7 +296,7 @@ function LinkControls({ open, setOpen, query, setQuery, hiddenCount, onHidden })
       )}
       {hiddenCount > 0 && (
         <Button variant="ghost" size="icon" className="relative" aria-label={`Hidden links, ${hiddenCount}`} tooltip="Hidden links" onClick={onHidden}>
-          <EyeSlash className="-translate-x-1 translate-y-1" />
+          <EyeSlash />
           <Badge aria-hidden className="pointer-events-none absolute -right-1 -top-1 h-5 min-w-5 justify-center bg-success px-1 py-0 text-xs font-semibold leading-none tabular-nums text-success-foreground">{hiddenCount}</Badge>
         </Button>
       )}
