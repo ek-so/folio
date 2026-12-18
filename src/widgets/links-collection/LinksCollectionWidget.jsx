@@ -189,7 +189,9 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
             type="button" aria-expanded={open} onClick={() => flip(`f:${file}`)}
             className="flex min-h-control-md min-w-0 flex-1 items-center gap-1 rounded-sm pl-space-xs pr-space-xs text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
+            <span className="flex size-control-sm shrink-0 items-center justify-center">
+              <CaretRight className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
+            </span>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold">{file.split('/').pop().replace(/\.md$/, '')}</span>
           </button>
           <ItemMenu item={fileItem(`${folder ? folder + '/' : ''}${file}`)} inList label={`Actions for ${file.split('/').pop()}`} />
