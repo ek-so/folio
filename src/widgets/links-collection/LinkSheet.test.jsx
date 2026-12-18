@@ -84,3 +84,21 @@ test('removal archives the shared image only on Save', async () => {
   expect(services.archive).toHaveBeenCalledWith('preview.jpg')
   expect(services.editNoteText).not.toHaveBeenCalled()
 })
+
+test('Save in closes after selection and adds the link to the selected note', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+  const services = {
+    locked: () => false, previewEntry: () => undefined, editNoteText: vi.fn(),
+    entries: { 'a.md': {}, 'b.md': {} }, folders: [], notes: { 'a.md': '', 'b.md': '' },
+  }
+  render(<LinkSheet folder="" services={services} url={href} onClose={vi.fn()} />)
+  const field = screen.getByLabelText('Save in')
+  expect(field.value).toBe('a')
+  fireEvent.click(field)
+  fireEvent.click(await screen.findByText('b'))
+  expect(field.value).toBe('b')
+  expect(field.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(screen.getByRole('button', { name: 'Add link' }))
+  expect(services.editNoteText).toHaveBeenCalledWith('b.md', expect.any(Function))
+})

@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { Info } from '@phosphor-icons/react'
+import { CaretDown, Info } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import BottomSheet, { SheetActions } from '@/components/BottomSheet.jsx'
 import TitleNameFields from '@/components/TitleNameFields.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover.jsx'
+import { useSingleOpen } from '@/hooks/useSingleOpen.jsx'
 import { useTitleName } from '@/hooks/useTitleName.js'
 import DestinationList, { noteName, unavailableNote } from './DestinationList.jsx'
 import LinkPreview, { useLinkPreview } from './LinkPreview.jsx'
@@ -23,6 +25,7 @@ export default function LinkSheet({ services, folder, file, links = [], link, on
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [choosing, setChoosing] = useSingleOpen()
   const [target, setTarget] = useState(() => {
     if (file) return { kind: 'file', path: file }
     if (start) return start
@@ -132,8 +135,27 @@ export default function LinkSheet({ services, folder, file, links = [], link, on
           <LinkPreview href={href} preview={preview} image={image} removed={removed} busy={pending}
             dragging={dragging} onImage={selectImage}
             onRemove={() => { if (image) setImage(null); else setRemoved(true) }} />
-          {!file && <Label>Save in</Label>}
-          {!file && <DestinationList services={services} folder={folder} target={target} onTarget={next => { setTarget(next); setError('') }} />}
+          {!file && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="link-destination">Save in</Label>
+              <Popover open={choosing} onOpenChange={setChoosing} modal>
+                <div className="relative">
+                  <PopoverTrigger asChild>
+                    <Input id="link-destination" type="button" className="cursor-pointer truncate pr-control text-left"
+                      value={target.kind === 'file' ? target.path.slice(folder ? folder.length + 1 : 0).replace(/\.md$/, '') : target.path === folder ? 'New note…' : `New note in ${target.path}`} />
+                  </PopoverTrigger>
+                  <CaretDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                </div>
+                <PopoverContent aria-label="Save in" className="w-[var(--radix-popover-trigger-width)]">
+                  <DestinationList services={services} folder={folder} target={target} onTarget={next => {
+                    setTarget(next)
+                    setError('')
+                    setChoosing(false)
+                  }} />
+                </PopoverContent>
+              </Popover>
+            </div>
+          )}
           {target.kind === 'new' && <TitleNameFields fields={fields} onEdit={() => setError('')} />}
         </fieldset>
         {(error || preview.error) && <p role="alert" className="text-destructive-ink text-xs">{error || preview.error}</p>}
