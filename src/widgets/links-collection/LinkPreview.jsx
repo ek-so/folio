@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, ImageSquare, Trash } from '@phosphor-icons/react'
+import { ArrowClockwise, Camera, Trash } from '@phosphor-icons/react'
 import { EMPTY, EmptyMessage } from '@/components/EmptyState.jsx'
 import ConfirmModal from '@/components/ConfirmModal.jsx'
 import { Button } from '@/components/ui/button.jsx'
@@ -54,6 +54,7 @@ export default function LinkPreview({ href, preview, image, removed, busy, dragg
   const entry = !removed && preview.entry
   const hasImage = image || entry
   const canCapture = typeof navigator.mediaDevices?.getDisplayMedia === 'function'
+  const actionLabel = canCapture ? 'sr-only @[25rem]:not-sr-only' : 'sr-only @[17rem]:not-sr-only'
   const picking = href && choosing === href
 
   return (
@@ -80,21 +81,21 @@ export default function LinkPreview({ href, preview, image, removed, busy, dragg
         )}
       </div>
       {hasImage && <p className="text-xs text-muted-foreground">All cards with this URL share the preview.</p>}
-      <div className="flex flex-wrap items-center gap-space-sm">
-        {canCapture && <Button type="button" variant="ghost" disabled={busy || !href} onClick={() => {
+      <div className="@container flex items-center gap-space-sm">
+        {canCapture && <Button type="button" variant="ghost" className="px-space-sm" disabled={busy || !href} onClick={() => {
           if (picking) {
             setChoosing(null)
             return onImage()
           }
           window.open(href, '_blank', 'noopener,noreferrer')
           setChoosing(href)
-        }}><Camera />{picking ? 'Choose tab' : 'Capture preview'}</Button>}
-        {hasImage && <div className="ml-auto flex flex-wrap items-center gap-space-sm">
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => picker.current.click()}>
-            <ImageSquare />Replace image
+        }}><Camera /><span className={hasImage ? 'sr-only @[18rem]:not-sr-only' : undefined}>{picking ? 'Choose tab' : 'Capture preview'}</span></Button>}
+        {hasImage && <div className="ml-auto flex items-center gap-space-sm">
+          <Button type="button" variant="ghost" className="px-space-sm" disabled={busy} onClick={() => picker.current.click()}>
+            <ArrowClockwise /><span className={actionLabel}>Replace</span>
           </Button>
-          <Button type="button" variant="ghost-destructive" disabled={busy} onClick={() => setConfirming(true)}>
-            <Trash />Remove
+          <Button type="button" variant="ghost-destructive" className="px-space-sm" disabled={busy} onClick={() => setConfirming(true)}>
+            <Trash /><span className={actionLabel}>Remove</span>
           </Button>
         </div>}
       </div>
