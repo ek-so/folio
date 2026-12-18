@@ -4,6 +4,7 @@ import ConfirmModal from '@/components/ConfirmModal.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
+import { cn } from '@/lib/utils.js'
 import { useBlob } from '@/hooks/useBlob.js'
 import { previewPaths } from './captureLinkPreview.js'
 
@@ -45,7 +46,7 @@ function DraftImage({ image }) {
 }
 
 // A button opens the native image picker. The surrounding form handles drops and pastes.
-export default function LinkPreview({ href, preview, image, removed, busy, onImage, onRemove }) {
+export default function LinkPreview({ href, preview, image, removed, busy, dragging, onImage, onRemove }) {
   const picker = useRef(null)
   const [choosing, setChoosing] = useState(null)
   const [confirming, setConfirming] = useState(false)
@@ -64,17 +65,18 @@ export default function LinkPreview({ href, preview, image, removed, busy, onIma
           e.target.value = ''
         }}
       />
-      <Button type="button" variant="secondary" disabled={busy} onClick={() => picker.current.click()}
-        className="h-auto w-full flex-col overflow-hidden whitespace-normal rounded-md border border-dashed border-border p-0">
-        {image ? <DraftImage image={image} /> : entry ? <PreviewImage key={entry.sha} sha={entry.sha} /> : null}
-        <span className="flex items-center gap-space-sm py-space-sm">
-          <ImageSquare />{hasImage ? 'Replace image' : 'Choose image'}
-        </span>
-        {!hasImage && <span className="hidden pb-space text-xs font-normal text-muted-foreground md:block">Drop or paste a screenshot here</span>}
-      </Button>
+      <div className={cn('overflow-hidden rounded-md', dragging && 'ring-2 ring-ring')}>
+        {image ? <DraftImage image={image} /> : entry ? <PreviewImage key={entry.sha} sha={entry.sha} /> : (
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => picker.current.click()}
+            className="h-auto w-full flex-col whitespace-normal rounded-md border border-dashed border-border py-space">
+            <span className="flex items-center gap-space-sm"><ImageSquare />Choose image</span>
+            <span className="hidden text-xs font-normal text-muted-foreground md:block">Drop or paste a screenshot here</span>
+          </Button>
+        )}
+      </div>
       {hasImage && <p className="text-xs text-muted-foreground">All cards with this URL share the preview.</p>}
-      <div className="flex items-center gap-space-sm">
-        {canCapture && <Button type="button" variant="secondary" disabled={busy || !href} onClick={() => {
+      <div className="flex flex-wrap items-center gap-space-sm">
+        {canCapture && <Button type="button" variant="ghost" disabled={busy || !href} onClick={() => {
           if (picking) {
             setChoosing(null)
             return onImage()
@@ -82,9 +84,14 @@ export default function LinkPreview({ href, preview, image, removed, busy, onIma
           window.open(href, '_blank', 'noopener,noreferrer')
           setChoosing(href)
         }}><Camera />{picking ? 'Choose tab' : 'Capture preview'}</Button>}
-        {hasImage && <Button type="button" variant="ghost-destructive" className="ml-auto" disabled={busy} onClick={() => setConfirming(true)}>
-          <Trash />Remove
-        </Button>}
+        {hasImage && <div className="ml-auto flex flex-wrap items-center gap-space-sm">
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => picker.current.click()}>
+            <ImageSquare />Replace image
+          </Button>
+          <Button type="button" variant="ghost-destructive" disabled={busy} onClick={() => setConfirming(true)}>
+            <Trash />Remove
+          </Button>
+        </div>}
       </div>
       {picking && <p className="text-xs text-muted-foreground">Once the site loads, choose its tab to capture a screenshot.</p>}
       {confirming && <ConfirmModal title="Remove preview?"

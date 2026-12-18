@@ -129,10 +129,9 @@ export default function LinkSheet({ services, folder, file, links = [], link, on
               <span className="min-w-0">Already in this collection{existing.file ? `, in ${existing.group ? `${existing.group.split('/').join(' / ')} / ` : ''}${noteName(existing.file)}` : ''}. You can still add it.</span>
             </p>
           )}
-          <div className={dragging ? 'rounded-md ring-2 ring-ring' : undefined}>
-            <LinkPreview href={href} preview={preview} image={image} removed={removed} busy={pending} onImage={selectImage}
-              onRemove={() => { if (image) setImage(null); else setRemoved(true) }} />
-          </div>
+          <LinkPreview href={href} preview={preview} image={image} removed={removed} busy={pending}
+            dragging={dragging} onImage={selectImage}
+            onRemove={() => { if (image) setImage(null); else setRemoved(true) }} />
           {!file && <Label>Save in</Label>}
           {!file && <DestinationList services={services} folder={folder} target={target} onTarget={next => { setTarget(next); setError('') }} />}
           {target.kind === 'new' && <TitleNameFields fields={fields} onEdit={() => setError('')} />}
