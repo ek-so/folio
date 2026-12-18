@@ -63,7 +63,8 @@ export default function NoteWidget({ id, services, onRemove }) {
     <WidgetFrame
       icon={settings && iconOf(settings.path)}
       onRename={found ? () => setRenaming(true) : null}
-      title={noteWidgetTitle(settings, services.notes)} noun="Note widget" menu={menu} onRemove={onRemove} canEdit={services.canEdit}
+      title={noteWidgetTitle(settings, services.notes)} subtitle={settings?.path.replace(/\.md$/, '')}
+      noun="Note widget" menu={menu} onRemove={onRemove} canEdit={services.canEdit}
       ready={file.ready} readable={!!settings}
     >{() => (
       <div className="relative">

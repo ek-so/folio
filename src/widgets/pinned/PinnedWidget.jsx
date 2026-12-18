@@ -11,7 +11,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { useDragSensors } from '@/hooks/useDragSensors.js'
 import { useGridColumns } from '@/hooks/useGridColumns.js'
 import { cn, own, isPortaled } from '@/lib/utils.js'
-import { displayName, itemsIn } from '@/lib/files.js'
+import { displayName, itemsIn, parentOf } from '@/lib/files.js'
 import { fileItem } from '@/lib/folderNotes.js'
 import { plural } from '@/lib/plural.js'
 import { parsePinned, settingsOf, settingsWrite, addedItem, removedItem, replacedItem, reorderedItem, isPinnedFolder } from './pinned.js'
@@ -30,6 +30,7 @@ import { EmptyMessage, EMPTY } from '@/components/EmptyState.jsx'
 export default function PinnedWidget({ id, services, onRemove }) {
   const file = settingsOf(services.config.read, id)
   const settings = file.ready && file.text !== undefined ? parsePinned(file.text) : null
+  const sources = settings?.items.map(({ path }) => isPinnedFolder(path) ? path : parentOf(path) || services.repoName)
   const canEdit = services.canEdit && !!settings
   const change = next => ch => settingsWrite(services.config, id, next)(ch)
   const save = next => services.update(change(next))
@@ -77,7 +78,7 @@ export default function PinnedWidget({ id, services, onRemove }) {
   // Its dialogs sit beside its frame
   return <>
     <WidgetFrame
-      title="Pinned" noun="Pinned widget" menu={menu} onRemove={onRemove} canEdit={services.canEdit}
+      title="Pinned" subtitle={sources?.length ? [...new Set(sources)].join(', ') : undefined} noun="Pinned widget" menu={menu} onRemove={onRemove} canEdit={services.canEdit}
       ready={file.ready} readable={!!settings}
     >{body}</WidgetFrame>
     {adding && (

@@ -96,7 +96,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
     <>
       <WidgetFrame
         title="Links collection"
-        subtitle={settings ? (source && !found.length ? source.replace(/\.md$/, '') : folder || services.repoName) : undefined}
+        subtitle={settings ? (source ? source.replace(/\.md$/, '') : folder || services.repoName) : undefined}
         noun="links collection widget"
         expandControls={searchOpen && links.length > 0}
         controls={links.length > 0 && (
