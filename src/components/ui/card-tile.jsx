@@ -11,9 +11,11 @@ export function TileIcon({ tint, children }) {
 // it (`tall`: two lines tall even for a short name, so tiles are the same height; File manager
 // sets it when any name in the folder wraps), `trailing` (⋯) in the top right corner. Takes the same
 // props as ListRow (plus `tint`: { className, style } of the square behind the icon), so a list and its cards show the same things.
-// `titleFirst` puts a left-aligned title above edge-to-edge media with room for its menu.
+// `titleFirst` puts a left-aligned title above edge-to-edge media with room for its menu; `side` puts the media on the
+// left (two fifths of the tile, at least its own ratio tall, filling the tile's height when the title is taller) and the
+// left-aligned title in the rest (a link's preview card).
 // `className` and `tileProps` (drag and drop) go on the tile itself.
-export function CardTile({ icon, media, title, titleFirst, trailing, onClick, tint, tall, dimmed, changed, disabled, tooltip, className, tileProps }) {
+export function CardTile({ icon, media, title, titleFirst, side, trailing, onClick, tint, tall, dimmed, changed, disabled, tooltip, className, tileProps }) {
   // The tooltip is on the whole row, so it also explains a row that can't be opened
   return (
     <Tip content={tooltip}>
@@ -21,7 +23,7 @@ export function CardTile({ icon, media, title, titleFirst, trailing, onClick, ti
       {...tileProps}
       className={cn(
         'group relative flex flex-col rounded-lg border border-border',
-        titleFirst ? 'bg-card hover-lift' : 'transition-colors hover:bg-secondary/60 has-[[data-state=open]]:bg-secondary/60',
+        titleFirst || side ? 'bg-card hover-lift' : 'transition-colors hover:bg-secondary/60 has-[[data-state=open]]:bg-secondary/60',
         className,
       )}
     >
@@ -30,17 +32,20 @@ export function CardTile({ icon, media, title, titleFirst, trailing, onClick, ti
         onClick={onClick}
         disabled={disabled}
         className={cn(
-          'flex min-w-0 flex-1 flex-col rounded-sm text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default',
-          titleFirst ? 'items-start text-left' : 'items-center gap-2 px-2 pb-3 pt-space text-center',
+          'flex min-w-0 flex-1 rounded-sm text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default',
+          side ? 'flex-row items-stretch text-left' : 'flex-col',
+          titleFirst ? 'items-start text-left' : !side && 'items-center gap-2 px-2 pb-3 pt-space text-center',
           dimmed && 'opacity-50',
         )}
       >
-        {!titleFirst && (media ?? <TileIcon tint={tint}>{icon}</TileIcon>)}
+        {side && media && <span className="flex w-2/5 shrink-0 overflow-hidden rounded-l-lg border-r border-border [&>*]:h-full">{media}</span>}
+        {!titleFirst && !side && (media ?? <TileIcon tint={tint}>{icon}</TileIcon>)}
         <span className={cn(
-          'line-clamp-2 w-full break-words',
+          'w-full break-words',
+          side ? 'min-w-0 flex-1 self-center' : 'line-clamp-2',
           tall && 'min-h-[2lh]',
-          titleFirst && 'p-space',
-          titleFirst && trailing && 'pr-[calc(var(--spacing-control-md)+var(--space)*2)]',
+          (titleFirst || side) && 'p-space',
+          (titleFirst || side) && trailing && 'pr-[calc(var(--spacing-control-md)+var(--space)*2)]',
         )}>
           <span data-card-label>
             {title}
@@ -49,7 +54,7 @@ export function CardTile({ icon, media, title, titleFirst, trailing, onClick, ti
         </span>
         {titleFirst && media && <span className="mt-auto block w-full overflow-hidden rounded-b-lg border-t border-border">{media}</span>}
       </button>
-      {trailing && <div className={cn('absolute', titleFirst ? 'right-2.5 top-2.5' : 'right-1 top-1')}>{trailing}</div>}
+      {trailing && <div className={cn('absolute', titleFirst || side ? 'right-2.5 top-2.5' : 'right-1 top-1')}>{trailing}</div>}
     </div>
     </Tip>
   )

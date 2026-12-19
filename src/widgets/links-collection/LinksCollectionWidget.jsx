@@ -18,7 +18,9 @@ import LinkPreviewCard from './LinkPreviewCard.jsx'
 import SourceSheet from './SourceSheet.jsx'
 import { collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
-const LINK_GRID = 'grid grid-cols-1 gap-space-sm @[18.5rem]:grid-cols-2 md:@[38rem]:grid-cols-3 md:@[51rem]:grid-cols-4 md:@[64rem]:grid-cols-5 md:@[77rem]:grid-cols-6'
+// Link cards side by side (a preview on the left, its title on the right): one column on a phone and in a narrow place, two from
+// 40rem on a computer
+const LINK_GRID = 'grid grid-cols-1 gap-space-sm md:@[40rem]:grid-cols-2'
 const SHOWN_ROWS = 4
 
 export default function LinksCollectionWidget({ id, services, onRemove }) {
