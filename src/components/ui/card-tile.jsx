@@ -7,6 +7,19 @@ export function TileIcon({ tint, children }) {
   return <span style={tint?.style} className={cn('flex size-12 shrink-0 items-center justify-center rounded-sm transition-colors', tint?.className)}>{children}</span>
 }
 
+// The menu floats above the full-width label. Only its button intercepts clicks.
+export function CardMenuOverlay({ children, iconTile = false }) {
+  return (
+    <div className={cn(
+      'pointer-events-none absolute z-10 rounded-sm bg-linear-to-r from-transparent pl-space-lg [&_button]:pointer-events-auto',
+      'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:has-[[data-state=open]]:opacity-100',
+      iconTile ? 'right-1 top-1 via-background via-45% to-background' : 'right-2.5 top-2.5 via-card via-45% to-card',
+    )}>
+      {children}
+    </div>
+  )
+}
+
 // One tile of the cards layout (File manager): `icon` large on top, `title` under
 // it (`tall`: two lines tall even for a short name, so tiles are the same height; File manager
 // sets it when any name in the folder wraps), `trailing` (⋯) in the top right corner. Takes the same
@@ -49,8 +62,6 @@ export function CardTile({ icon, media, title, titleFirst, side, trailing, onCli
           side ? 'min-w-0 flex-1 self-center' : 'line-clamp-2',
           tall && 'min-h-[2lh]',
           (titleFirst || side) && 'p-space',
-          titleFirst && trailing && 'pr-[calc(var(--spacing-control-md)+var(--space)*2)]',
-          side && trailing && 'pr-[calc(var(--spacing-control-md)+0.625rem+var(--space-xs))]', // 4px from the ⋯ (10px in from the edge)
         )}>
           <span data-card-label>
             {title}
@@ -59,7 +70,7 @@ export function CardTile({ icon, media, title, titleFirst, side, trailing, onCli
         </span>
         {titleFirst && media && <span className="mt-auto block w-full overflow-hidden rounded-b-lg border-t border-border">{media}</span>}
       </button>
-      {trailing && <div className={cn('absolute', titleFirst || side ? 'right-2.5 top-2.5' : 'right-1 top-1')}>{trailing}</div>}
+      {trailing && <CardMenuOverlay iconTile={!titleFirst && !side}>{trailing}</CardMenuOverlay>}
     </div>
     </Tip>
   )

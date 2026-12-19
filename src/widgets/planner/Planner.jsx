@@ -214,8 +214,8 @@ export default function Planner({ id, services, onRemove }) {
       const day = after && dayKey(after)
       if (day !== (before && dayKey(before))) toastMoved(path, day, () => act.setProperty(path, DATE, old ?? ''))
     }
-    const cardMenu = (path, inRow) => off ? undefined : (
-      <CardMenu {...cardActions(path, notes[path], act, services)} onDone={services.locked(path) ? undefined : () => markDone(path)} inRow={inRow} />
+    const cardMenu = path => off ? undefined : (
+      <CardMenu {...cardActions(path, notes[path], act, services)} onDone={services.locked(path) ? undefined : () => markDone(path)} />
     )
     // A locked card (lib/locks.js): no value changes, no dragging to another day
     const cardProps = path => {
@@ -279,7 +279,7 @@ export default function Planner({ id, services, onRemove }) {
               {sectionTitle(group.label, group.first)}
               <div className="flex flex-col gap-0.5 rounded-lg border border-border bg-card p-space-xs">
                 {group.cards.filter(c => rows.has(c.path)).map(({ path, overdue }) => (
-                  <TaskRow key={path} path={path} text={notes[path]} overdue={overdue} locked={services.locked(path)} menu={cardMenu(path, true)} onOpen={openFile} />
+                  <TaskRow key={path} path={path} text={notes[path]} overdue={overdue} locked={services.locked(path)} menu={cardMenu(path)} onOpen={openFile} />
                 ))}
               </div>
               <TrayFooter more={hidden} onShowMore={() => setExpanded(e => new Set(e).add(`list:${group.key}`))} onShowLess={less ? fold(`list:${group.key}`) : undefined} />

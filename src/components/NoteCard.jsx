@@ -1,3 +1,4 @@
+import { CardMenuOverlay } from './ui/card-tile.jsx'
 import { forwardRef } from 'react'
 import { cn, isPortaled } from '@/lib/utils.js'
 import { openLink } from '@/lib/previewLinks.js'
@@ -55,7 +56,7 @@ const NoteCard = forwardRef(function NoteCard({ path, text, dir, placeholderKeys
       role="button"
       tabIndex={0}
       onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); props.onClick?.(e) } }}
-      className={cn('group flex w-full cursor-pointer touch-manipulation select-none flex-col gap-space-xs rounded-lg border border-border bg-card p-space text-left outline-none hover-lift focus-visible:ring-1 focus-visible:ring-ring', NO_CALLOUT, className)}
+      className={cn('group relative flex w-full cursor-pointer touch-manipulation select-none flex-col gap-space-xs rounded-lg border border-border bg-card p-space text-left outline-none hover-lift focus-visible:ring-1 focus-visible:ring-ring', NO_CALLOUT, className)}
       {...props}
     >
       <div className={CARD_ROW}>
@@ -64,7 +65,7 @@ const NoteCard = forwardRef(function NoteCard({ path, text, dir, placeholderKeys
           {locked && <LockMark />}
           {text === undefined ? fileName(path) : noteTitle(text, fileName(path))}
         </span>
-        {menu}
+        {menu && <CardMenuOverlay>{menu}</CardMenuOverlay>}
       </div>
       {detail && <p className="break-words pt-space-xs text-sm text-muted-foreground">{detail}</p>}
       <PropertyBadges afterDescription={important.length > 0 && (

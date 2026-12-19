@@ -129,7 +129,7 @@ function PinnedCard({ path, dir, found, services, files, canMove, onTakeOut, onR
   const menu = (
     <div className="contents" {...own}>
       <ItemMenu
-        item={found ? item : null} inList hoverReveal label={`Actions for ${displayName(path)}`} className="-my-1.5 -mr-1.5"
+        item={found ? item : null} inList hoverReveal label={`Actions for ${displayName(path)}`}
         remove={{ label: 'Remove from widget', onSelect: onTakeOut }}
       />
       {replacing && (

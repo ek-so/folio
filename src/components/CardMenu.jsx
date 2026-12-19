@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import ColumnSubmenu from '@/components/ColumnSubmenu.jsx'
 import BottomSheet, { SheetActions } from '@/components/BottomSheet.jsx'
-import { cn, own } from '@/lib/utils.js'
+import { own } from '@/lib/utils.js'
 import { fileItem } from '@/lib/folderNotes.js'
 import { properties, valueList, DESCRIPTION } from '@/lib/frontmatter.js'
 import ItemMenu from './ItemMenu.jsx'
@@ -22,14 +22,14 @@ export const cardActions = (path, text, act, services) => ({
 // A card's ⋯, a board's and a planner's (hidden until the card is hovered with a mouse, always shown on touch): its file's
 // ItemMenu (Open in File manager, the core, Remove) with what only a card offers on top: Mark as done (only with `onDone`, a
 // planner's), Add / Edit description (`description`, its text; only with `onDescription`, a note on this device) and Move
-// to column (only with `columns`, a board's: a submenu of its columns, `column` the card's key; `onMove(key)`). `inRow`: in a list row (a planner's list view), which has its own padding:
-// none pulled into the corner. Its dialogs are in a `contents` div so a click in them stays theirs, never the card's.
-export default function CardMenu({ path, description, columns, column, onDone, onDescription, onMove, inRow }) {
+// to column (only with `columns`, a board's: a submenu of its columns, `column` the card's key; `onMove(key)`).
+// Its dialogs are in a `contents` div so a click in them stays theirs, never the card's.
+export default function CardMenu({ path, description, columns, column, onDone, onDescription, onMove }) {
   const [editing, setEditing] = useState(false) // the description's dialog is open
   return (
     <div className="contents" {...own}>
       <ItemMenu
-        item={fileItem(path)} inList hoverReveal label="Card actions" className={cn(!inRow && '-my-1.5 -mr-1.5')}
+        item={fileItem(path)} inList hoverReveal label="Card actions"
         extra={<>
           {onDone && <DropdownMenuItem onSelect={onDone}><CheckCircle /> Mark as done</DropdownMenuItem>}
           {onDescription && <DropdownMenuItem onSelect={() => setEditing(true)}><TextAlignLeft /> {description ? 'Edit' : 'Add'} description</DropdownMenuItem>}
