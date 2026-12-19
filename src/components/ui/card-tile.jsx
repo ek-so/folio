@@ -24,6 +24,8 @@ export function CardTile({ icon, media, title, titleFirst, side, trailing, onCli
       className={cn(
         'group relative flex flex-col rounded-lg border border-border',
         titleFirst || side ? 'bg-card hover-lift' : 'transition-colors hover:bg-secondary/60 has-[[data-state=open]]:bg-secondary/60',
+        // Paint the outline over the preview so fading it on hover exposes the image all the way to the edge.
+        side && 'border-transparent after:pointer-events-none after:absolute after:-inset-px after:rounded-lg after:border after:border-border after:transition-colors hover:after:border-transparent',
         className,
       )}
     >
@@ -40,7 +42,7 @@ export function CardTile({ icon, media, title, titleFirst, side, trailing, onCli
       >
         {/* 3:2 of the tile's height, a title line and a line under it with the padding (2.375rem + 2 × --space), set as a width:
             Safari gives no width from an aspect ratio on a height that comes from the text beside it */}
-        {side && media && <span className="relative w-[calc((2.375rem+var(--space)*2)*1.5)] shrink-0 self-stretch overflow-hidden rounded-l-lg border-r border-border [&>*]:absolute [&>*]:inset-0 [&>*]:size-full">{media}</span>}
+        {side && media && <span className="relative -my-px -ml-px w-[calc((2.375rem+var(--space)*2)*1.5+1px)] shrink-0 self-stretch overflow-hidden rounded-l-lg border-r border-border [&>*]:absolute [&>*]:inset-0 [&>*]:size-full">{media}</span>}
         {!titleFirst && !side && (media ?? <TileIcon tint={tint}>{icon}</TileIcon>)}
         <span className={cn(
           'w-full break-words',
