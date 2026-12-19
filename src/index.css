@@ -1,6 +1,13 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@layer components {
+  /* Cancel only the horizontal control gap between two unfilled buttons. */
+  :where(.flex, .inline-flex).gap-space-sm:not(.flex-col, .flex-col-reverse) > [data-empty-button] + [data-empty-button] {
+    margin-inline-start: calc(-1 * var(--space-sm));
+  }
+}
+
 @layer base {
   html, body, #root {
     height: 100%;

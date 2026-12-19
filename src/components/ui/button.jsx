@@ -50,7 +50,7 @@ const Button = React.forwardRef(({ className, variant, size, asChild = false, to
   const Comp = asChild ? Slot : 'button'
   return (
     <Tip content={tooltip} side={tooltipSide}>
-      <Comp ref={ref} className={cn(buttonVariants({ variant, size, className }))} {...props} />
+      <Comp ref={ref} data-empty-button={['ghost', 'ghost-quiet', 'ghost-destructive', 'link'].includes(variant) || undefined} className={cn(buttonVariants({ variant, size, className }))} {...props} />
     </Tip>
   )
 })
