@@ -43,7 +43,7 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
           </span>
         )}
         side
-        title={<><span className="line-clamp-2 font-medium">{label}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{href}</span></>}
+        title={<><span className="block truncate font-medium">{label}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{href}</span></>}
         onClick={openSite}
         trailing={canEdit && (
           <MoreMenu label={`Actions for ${label}`} inRow sections={[

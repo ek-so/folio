@@ -12,8 +12,8 @@ export function TileIcon({ tint, children }) {
 // sets it when any name in the folder wraps), `trailing` (⋯) in the top right corner. Takes the same
 // props as ListRow (plus `tint`: { className, style } of the square behind the icon), so a list and its cards show the same things.
 // `titleFirst` puts a left-aligned title above edge-to-edge media with room for its menu; `side` puts the media on the
-// left (two fifths of the tile, at least its own ratio tall, filling the tile's height when the title is taller) and the
-// left-aligned title in the rest (a link's preview card).
+// left, as tall as the tile and as wide as a screen's ratio (16:9) makes it, and the left-aligned title in the rest (a
+// link's preview card).
 // `className` and `tileProps` (drag and drop) go on the tile itself.
 export function CardTile({ icon, media, title, titleFirst, side, trailing, onClick, tint, tall, dimmed, changed, disabled, tooltip, className, tileProps }) {
   // The tooltip is on the whole row, so it also explains a row that can't be opened
@@ -38,7 +38,7 @@ export function CardTile({ icon, media, title, titleFirst, side, trailing, onCli
           dimmed && 'opacity-50',
         )}
       >
-        {side && media && <span className="flex w-2/5 shrink-0 overflow-hidden rounded-l-lg border-r border-border [&>*]:h-full">{media}</span>}
+        {side && media && <span className="relative aspect-video shrink-0 overflow-hidden rounded-l-lg border-r border-border [&>*]:absolute [&>*]:inset-0 [&>*]:size-full">{media}</span>}
         {!titleFirst && !side && (media ?? <TileIcon tint={tint}>{icon}</TileIcon>)}
         <span className={cn(
           'w-full break-words',
