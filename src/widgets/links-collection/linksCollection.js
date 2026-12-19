@@ -66,6 +66,23 @@ export function groupLinks(links) {
     }))
 }
 
+// A closed folder hides its notes, even if they will be open when it is reopened.
+export function collapseKeys(groups, closed) {
+  const keys = []
+  let open = false
+  for (const { group, files } of groups) {
+    if (group) {
+      keys.push(`d:${group}`)
+      if (!closed.has(`d:${group}`)) open = true
+    }
+    for (const { file } of files) {
+      keys.push(`f:${file}`)
+      if (!group && !closed.has(`f:${file}`)) open = true
+    }
+  }
+  return open ? keys : []
+}
+
 // The web address a typed or dropped text is, as the collection keys links (`URL#href`), or null. A bare "example.com/x"
 // gets https://
 export function webLink(input) {

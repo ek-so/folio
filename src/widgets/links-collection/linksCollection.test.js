@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks, hasLink, withWritten, writtenLink, linkText, withLinkEdited, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, groupLinks, webLink, withLink } from './linksCollection.js'
+import { collectionLinks, hasLink, withWritten, writtenLink, linkText, withLinkEdited, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, collapseKeys, groupLinks, webLink, withLink } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -118,4 +118,11 @@ test('finds a link as written, to move it as it is', () => {
 test('edits a link’s address along with its title', () => {
   expect(withLinkEdited('- [Old](https://a.com/)\n- https://a.com/\n', 'https://a.com/', 'New', 'https://c.com/x')).toBe('- [New](https://c.com/x)\n- [New](https://c.com/x)\n')
   expect(withLinkEdited('- [Old](https://a.com/)\n', 'https://a.com/', '', 'https://c.com/')).toBe('- https://c.com/\n')
+})
+
+test('collapse all includes nested notes but ignores their open state under closed folders', () => {
+  const groups = groupLinks([{ group: '', file: 'a.md' }, { group: 'b', file: 'b/c.md' }])
+  expect(collapseKeys(groups, new Set(['d:b']))).toEqual(['f:a.md', 'd:b', 'f:b/c.md'])
+  expect(collapseKeys(groups, new Set(['f:a.md', 'd:b']))).toEqual([])
+  expect(collapseKeys(groups, new Set(['f:a.md', 'f:b/c.md']))).toContain('d:b')
 })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
+import { ArrowsInLineVertical, CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
 import { useGridColumns } from '@/hooks/useGridColumns.js'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
@@ -16,7 +16,7 @@ import { unavailableNote } from './DestinationList.jsx'
 import LinkSheet from './LinkSheet.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
 import SourceSheet from './SourceSheet.jsx'
-import { collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
+import { collapseKeys, collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
 // Link cards side by side (a preview on the left, its title on the right): one column on a phone; on a computer as many as fit,
 // each at least 20rem, so its text keeps at least twice the preview's width
@@ -42,10 +42,14 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const body = useRef(null)
   const canEdit = services.canEdit && !!settings
   const hidden = new Set(settings?.hidden)
-  const closedGroups = new Set(settings?.closed)
   const visible = links.filter(link => !hidden.has(link.href))
   const found = filterLinks(visible, query)
   const searching = !!query.trim()
+  const [localClosed, setLocalClosed] = useState(() => new Set())
+  const [searchClosed, setSearchClosed] = useState(() => new Set())
+  const closedGroups = searching ? searchClosed : canEdit ? new Set(settings.closed) : localClosed
+  const groups = groupLinks(found)
+  const keys = collapseKeys(groups, closedGroups)
   const hiddenLinks = links.filter(link => hidden.has(link.href))
   const foundHidden = searching ? filterLinks(hiddenLinks, query) : []
   const addLink = canEdit && !adding ? start => setAdding(start ?? {}) : undefined
@@ -87,13 +91,16 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   })
 
   // Which accordions are closed, kept with the widget (`closed` in its settings: how it's shown, so it syncs like its hidden links)
-  const flipGroup = key => services.update(ch => {
-    const current = parseCollection(config.readIn(ch, collectionsPath(id)))
-    if (!current) return ch
-    const closed = new Set(current.closed)
-    if (!closed.delete(key)) closed.add(key)
-    return writeCollection(config, id, { ...current, closed: [...closed] })(ch)
-  })
+  const changeClosed = change => {
+    if (searching) return setSearchClosed(change)
+    if (!canEdit) return setLocalClosed(change)
+    services.update(ch => {
+      const current = parseCollection(config.readIn(ch, collectionsPath(id)))
+      if (!current) return ch
+      const closed = change(new Set(current.closed))
+      return writeCollection(config, id, { ...current, closed: [...closed] })(ch)
+    })
+  }
 
   return (
     <>
@@ -103,7 +110,8 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         noun="links collection widget"
         expandControls={searchOpen && links.length > 0}
         controls={links.length > 0 && (
-          <LinkControls open={searchOpen} setOpen={setSearchOpen} query={query} setQuery={setQuery}
+          <LinkControls open={searchOpen} setOpen={setSearchOpen} query={query} setQuery={value => { setQuery(value); setSearchClosed(new Set()) }}
+            onCollapse={keys.length ? () => changeClosed(prev => new Set([...prev, ...keys])) : undefined}
             hiddenCount={hiddenLinks.length} onHidden={() => setShowHidden(true)} />
         )}
         onRemove={onRemove}
@@ -137,7 +145,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           })}
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
-          <LinkPreviewCards links={found} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} closed={canEdit ? closedGroups : undefined} onFlip={canEdit ? flipGroup : undefined} />
+          <LinkPreviewCards groups={groups} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} closed={closedGroups} onChangeClosed={changeClosed} />
           {foundHidden.length > 0 && (
             <Tray className="@container mt-space-sm">
               <div className="flex min-h-control-md items-center gap-1 pl-space-sm pr-space-xs text-sm font-semibold"><EyeSlash className="size-4 shrink-0 text-muted-foreground" />Hidden</div>
@@ -164,7 +172,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
       {picking && <SourceSheet services={services} onPick={pick} onClose={() => setPicking(false)} />}
       {showHidden && (
         <BottomSheet title="Hidden links" wide onClose={() => setShowHidden(false)}>
-          <LinkPreviewCards links={hiddenLinks} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} onRelinked={relinked} />
+          <LinkPreviewCards groups={groupLinks(hiddenLinks)} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} onRelinked={relinked} />
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !hiddenLinks.length && <EmptyMessage emoji={EMPTY.list}>No hidden links</EmptyMessage>}
         </BottomSheet>
@@ -191,16 +199,16 @@ function NoteLinks({ links, expanded, onExpand, onCollapse, children }) {
 
 // One accordion per subfolder (its path below the selected folder), and in it a tray per note, like a board's column: its
 // name with a ▸, its cards, then Show more or Show less. The header + adds to this note.
-// Both close with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it
-// only while open) and stay open while searching
-function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onFlip }) {
+// Both close with their ▸ (`closed` and `onChangeClosed`: kept in the widget's settings; Hidden links and a read-only view keep it
+// only while open). Each new search starts expanded.
+function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onChangeClosed }) {
   const [localClosed, setClosed] = useState(() => new Set())
   const closed = kept ?? localClosed
   const [expanded, setExpanded] = useState(() => new Set()) // notes showing all their cards
-  if (!links.length) return null
-  const flip = key => onFlip ? onFlip(key) : setClosed(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
+  if (!groups.length) return null
+  const flip = key => (onChangeClosed ?? setClosed)(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
   const notes = files => files.map(({ file, links }) => {
-    const open = searching || !closed.has(`f:${file}`)
+    const open = !closed.has(`f:${file}`)
     const path = `${folder ? folder + '/' : ''}${file}`
     const add = onNew && (() => onNew({ target: { kind: 'file', path } }))
     const unavailable = add && unavailableNote(services, path)
@@ -250,8 +258,8 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
   })
   return (
     <div className="flex flex-col gap-space-sm">
-      {groupLinks(links).map(({ group, files }) => group
-        ? <Group key={group} title={group.split('/').join(' / ')} open={searching || !closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(files)}</Group>
+      {groups.map(({ group, files }) => group
+        ? <Group key={group} title={group.split('/').join(' / ')} open={!closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(files)}</Group>
         : <div key="" className="flex flex-col gap-space-sm">{notes(files)}</div>)}
     </div>
   )
@@ -273,7 +281,7 @@ function Group({ title, open, onToggle, children }) {
   )
 }
 
-function LinkControls({ open, setOpen, query, setQuery, hiddenCount, onHidden }) {
+function LinkControls({ open, setOpen, query, setQuery, onCollapse, hiddenCount, onHidden }) {
   const trigger = useRef(null)
   const returnFocus = useRef(false)
   useEffect(() => {
@@ -305,6 +313,11 @@ function LinkControls({ open, setOpen, query, setQuery, hiddenCount, onHidden })
       ) : (
         <Button ref={trigger} variant={query.trim() ? 'default' : 'ghost'} size="icon" aria-label="Search links" tooltip={query.trim() ? query : 'Search links'} onClick={() => setOpen(true)}>
           <MagnifyingGlass />
+        </Button>
+      )}
+      {onCollapse && (
+        <Button variant="ghost" size="icon" aria-label="Collapse all" tooltip="Collapse all" onClick={onCollapse}>
+          <ArrowsInLineVertical />
         </Button>
       )}
       {hiddenCount > 0 && (
