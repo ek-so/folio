@@ -265,19 +265,22 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
   )
 }
 
-// An accordion: its bold title with a ▸ on the left (▾ while open), what it holds under it. Custom: the app has no accordion and shadcn's needs a package we don't have
+// An accordion: an outlined box with its bold title and a ▸ on the left (▾ while open), the note trays it holds inside it.
+// Its header lines up with a tray's (same padding, row height and text size). Custom: the app has no accordion and shadcn's needs a package we don't have
 function Group({ title, open, onToggle, children }) {
   return (
-    <div>
+    <section className="flex flex-col gap-space-sm rounded-xl border border-border bg-card p-space-sm">
       <button
         type="button" aria-expanded={open} onClick={onToggle}
-        className="flex min-h-[calc(var(--spacing-control-md)+2*var(--space-sm))] w-full items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex min-h-control-md w-full items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
       >
-        <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
-        <span className={'min-w-0 truncate text-base font-semibold'}>{title}</span>
+        <span className="flex size-control-md shrink-0 items-center justify-center">
+          <CaretRight className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
+        </span>
+        <span className="min-w-0 truncate text-sm font-semibold">{title}</span>
       </button>
-      {open && <div className="flex flex-col gap-space-sm pb-space-xs">{children}</div>}
-    </div>
+      {open && children}
+    </section>
   )
 }
 
