@@ -263,7 +263,7 @@ function Group({ title, open, onToggle, children }) {
     <div>
       <button
         type="button" aria-expanded={open} onClick={onToggle}
-        className="flex min-h-control w-full items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex min-h-[calc(var(--spacing-control-md)+2*var(--space-sm))] w-full items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
       >
         <CaretRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
         <span className={'min-w-0 truncate text-base font-semibold'}>{title}</span>
