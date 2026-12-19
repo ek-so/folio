@@ -45,7 +45,8 @@ export function CardTile({ icon, media, title, titleFirst, side, trailing, onCli
           side ? 'min-w-0 flex-1 self-center' : 'line-clamp-2',
           tall && 'min-h-[2lh]',
           (titleFirst || side) && 'p-space',
-          (titleFirst || side) && trailing && 'pr-[calc(var(--spacing-control-md)+var(--space)*2)]',
+          titleFirst && trailing && 'pr-[calc(var(--spacing-control-md)+var(--space)*2)]',
+          side && trailing && 'pr-[calc(var(--spacing-control-md)+0.625rem+var(--space-xs))]', // 4px from the ⋯ (10px in from the edge)
         )}>
           <span data-card-label>
             {title}
