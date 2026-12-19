@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretDown, CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
+import { CaretDown, CaretRight, CaretUp, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
 import { useGridColumns } from '@/hooks/useGridColumns.js'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
@@ -173,22 +173,19 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   )
 }
 
-function NoteLinks({ links, expanded, onExpand, add, unavailable, children }) {
+// A note's cards: the first SHOWN_ROWS rows, then Show N more in the next slot; once shown, Show less folds them back
+// (`onCollapse`; none while searching, which shows them all), then New link (`add`) in the slot after
+const SLOT = 'h-auto min-h-control min-w-0 self-stretch rounded-lg border border-dashed border-border'
+function NoteLinks({ links, expanded, onExpand, onCollapse, add, unavailable, children }) {
   const [grid, setGrid] = useState(null)
   const limit = useGridColumns(grid) * SHOWN_ROWS
   const all = expanded || links.length <= limit
   return (
     <div ref={setGrid} className={LINK_GRID}>
       {(all ? links : links.slice(0, limit)).map(children)}
-      {(!all || add) && (
-        <Button
-          variant="ghost-quiet" className="h-auto min-h-control min-w-0 self-stretch rounded-lg border border-dashed border-border"
-          disabled={all && !!unavailable}
-          onClick={all ? add : onExpand}
-        >
-          {all ? <><Plus /> New link</> : <><CaretDown /> Show {links.length - limit} more</>}
-        </Button>
-      )}
+      {!all && <Button variant="ghost-quiet" className={SLOT} onClick={onExpand}><CaretDown /> Show {links.length - limit} more</Button>}
+      {all && onCollapse && links.length > limit && <Button variant="ghost-quiet" className={SLOT} onClick={onCollapse}><CaretUp /> Show less</Button>}
+      {all && add && <Button variant="ghost-quiet" className={SLOT} disabled={!!unavailable} onClick={add}><Plus /> New link</Button>}
     </div>
   )
 }
@@ -233,6 +230,7 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
           <NoteLinks
             links={links} expanded={searching || expanded.has(file)}
             onExpand={() => setExpanded(prev => new Set(prev).add(file))}
+            onCollapse={searching ? null : () => setExpanded(prev => { const next = new Set(prev); next.delete(file); return next })}
             add={searching ? null : add} unavailable={unavailable}
           >
             {link => (
