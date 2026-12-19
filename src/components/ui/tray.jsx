@@ -24,7 +24,7 @@ export const TRAY_ROW = 'justify-start gap-2 px-3 text-sm font-normal'
 
 // What a tray of cards ends with, the same in every widget (a board's column, a planner's day and list group, a links
 // note): once all its cards show, `newLabel` (`onNew`; `disabled` when it can't be changed) as a dashed slot shaped like a
-// card (DASHED); then, plain and aligned left, Show `more` more (`onShowMore`) while some are folded away, or Show less
+// card (DASHED), its text as small as Show more's; then, plain and aligned left, Show `more` more (`onShowMore`) while some are folded away, or Show less
 // (`onShowLess`, given once they were shown) to fold them again. `grid`: inside the cards' grid of columns (a planner's day, a links note): the slot takes the next cell, Show
 // more / less a row of its own, one column wide
 export function TrayFooter({ more, onShowMore, onShowLess, newLabel, onNew, disabled, grid }) {
@@ -32,7 +32,7 @@ export function TrayFooter({ more, onShowMore, onShowLess, newLabel, onNew, disa
   return (
     <>
       {!more && onNew && (
-        <Button variant="ghost-quiet" disabled={disabled} className={cn('h-auto min-h-control min-w-0 self-stretch rounded-lg border', DASHED)} onClick={onNew}>
+        <Button variant="ghost-quiet" disabled={disabled} className={cn('h-auto min-h-control min-w-0 gap-2 self-stretch rounded-lg border text-sm font-normal', DASHED)} onClick={onNew}>
           <Plus /> {newLabel}
         </Button>
       )}
