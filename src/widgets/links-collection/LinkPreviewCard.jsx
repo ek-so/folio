@@ -46,7 +46,7 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
         title={<><span className="block truncate font-medium">{label}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{href}</span></>}
         onClick={openSite}
         trailing={canEdit && (
-          <MoreMenu label={`Actions for ${label}`} inRow sections={[
+          <MoreMenu label={`Actions for ${label}`} inRow reveal sections={[
             <>
               <DropdownMenuItem disabled={!notePath || services.notes[notePath] === undefined || services.locked(notePath)} onSelect={() => setEditing(true)}>
                 <PencilSimple /> Edit link…
