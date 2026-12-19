@@ -173,8 +173,8 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   )
 }
 
-// A note's cards: the first SHOWN_ROWS rows, then New link (`add`) in the next slot, dashed; under them, plain and a card
-// wide, Show N more (`onExpand`) and, once shown, Show less (`onCollapse`; none while searching, which shows them all)
+// A note's cards: the first SHOWN_ROWS rows and under them, plain and a card wide, Show N more (`onExpand`); once all show,
+// New link (`add`) in the next slot, dashed, then Show less (`onCollapse`; none while searching, which shows them all)
 function NoteLinks({ links, expanded, onExpand, onCollapse, add, unavailable, children }) {
   const [grid, setGrid] = useState(null)
   const limit = useGridColumns(grid) * SHOWN_ROWS
@@ -185,7 +185,7 @@ function NoteLinks({ links, expanded, onExpand, onCollapse, add, unavailable, ch
     <>
       <div ref={setGrid} className={LINK_GRID}>
         {(all ? links : links.slice(0, limit)).map(children)}
-        {add && (
+        {all && add && (
           <Button variant="ghost-quiet" className={cn('h-auto min-h-control min-w-0 self-stretch rounded-lg border', DASHED)} disabled={!!unavailable} onClick={add}>
             <Plus /> New link
           </Button>
