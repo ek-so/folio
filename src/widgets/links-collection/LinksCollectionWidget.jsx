@@ -19,8 +19,8 @@ import SourceSheet from './SourceSheet.jsx'
 import { collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
 
 // Link cards side by side (a preview on the left, its title on the right): one column on a phone; on a computer as many as fit,
-// each at least 17rem, so its text keeps at least one and a half times the preview's width
-const LINK_GRID = 'grid grid-cols-1 gap-space-sm md:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]'
+// each at least 20rem, so its text keeps at least twice the preview's width
+const LINK_GRID = 'grid grid-cols-1 gap-space-sm md:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]'
 const SHOWN_ROWS = 4
 
 export default function LinksCollectionWidget({ id, services, onRemove }) {
