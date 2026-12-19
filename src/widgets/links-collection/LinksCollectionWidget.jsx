@@ -217,7 +217,7 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
         <div className="flex items-center gap-space-xs">
           <button
             type="button" aria-expanded={open} onClick={() => flip(`f:${file}`)}
-            className="flex min-h-control-md min-w-0 flex-1 items-center gap-1 rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex min-h-control-md min-w-0 flex-1 items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
           >
             <span className="flex size-control-md shrink-0 items-center justify-center">
               <CaretRight className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
