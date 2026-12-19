@@ -192,7 +192,7 @@ function NoteLinks({ links, expanded, onExpand, onCollapse, add, unavailable, ch
         )}
       </div>
       {/* On the same grid, so it's a card wide, in the first column */}
-      {more && <div className={LINK_GRID}><Button variant="ghost-quiet" className="w-full" onClick={more.onClick}>{more.label}</Button></div>}
+      {more && <div className={LINK_GRID}><Button variant="ghost-quiet" className="w-full justify-start" onClick={more.onClick}>{more.label}</Button></div>}
     </>
   )
 }
