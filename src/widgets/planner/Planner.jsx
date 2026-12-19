@@ -5,7 +5,7 @@ import { DndContext, DragOverlay, useDroppable, pointerWithin } from '@dnd-kit/c
 import { SortableContext, useSortable, arrayMove, rectSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useDragSensors } from '@/hooks/useDragSensors.js'
-import { cn } from '@/lib/utils.js'
+import { cn, DASHED } from '@/lib/utils.js'
 import { Button } from '@/components/ui/button.jsx'
 import { Separator } from '@/components/ui/separator.jsx'
 import { Segmented } from '@/components/ui/segmented.jsx'
@@ -461,7 +461,7 @@ function PlannerCard({ path, dashed, locked, onOpen, onOpenFolder, files, ...pro
       ref={setNodeRef}
       path={path} locked={locked} files={files} {...props}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn(NO_CALLOUT, dashed && 'border-dashed border-muted-foreground/50', isDragging && 'opacity-40')}
+      className={cn(NO_CALLOUT, dashed && DASHED, isDragging && 'opacity-40')}
       onClick={cardClick(path, files, onOpen, onOpenFolder)}
       {...attributes} aria-disabled={undefined} {...ownListeners(listeners)}
     />

@@ -37,3 +37,7 @@ export function focusQuietly(el, select = false) {
 export function cn(...inputs) {
   return twMerge(clsx(inputs))
 }
+
+// Every dashed outline (a card that's gone, undated or late; a slot to add one; a drop area): the planner's, a dash in
+// the muted text color at half strength, over the element's own border
+export const DASHED = 'border-dashed border-muted-foreground/50'

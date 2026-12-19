@@ -20,7 +20,7 @@ import { useOverflows } from '@/hooks/useOverflows.js'
 import { useIsDesktop } from '@/hooks/useIsDesktop.js'
 import { clampSize, NOTE_HEIGHT } from '@/lib/resize.js'
 import { editNote } from '@/lib/changes.js'
-import { cn, isPortaled } from '@/lib/utils.js'
+import { cn, isPortaled, DASHED } from '@/lib/utils.js'
 import { PinPicker } from '../pinned/PinnedSetup.jsx'
 import { noteSettings, noteWrite, notePath, noteWidgetTitle } from './note.js'
 
@@ -125,7 +125,7 @@ function NotePreviewCard({ path, height, services, onReplace }) {
       onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (found) services.openFile(path); else onReplace?.() } }}
       onClick={onClick}
       style={{ height }}
-      className={cn('relative cursor-pointer overflow-hidden rounded-lg border border-border bg-card outline-none hover-lift focus-visible:ring-1 focus-visible:ring-ring', !found && 'border-dashed border-muted-foreground/50')}
+      className={cn('relative cursor-pointer overflow-hidden rounded-lg border border-border bg-card outline-none hover-lift focus-visible:ring-1 focus-visible:ring-ring', !found && DASHED)}
     >
       {!found ? (
         <EmptyMessage>This note is gone.{onReplace ? ' Tap to select another.' : ''}</EmptyMessage>

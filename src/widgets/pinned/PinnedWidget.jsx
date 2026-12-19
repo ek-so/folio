@@ -10,7 +10,7 @@ import { SortableContext, useSortable, rectSortingStrategy } from '@dnd-kit/sort
 import { CSS } from '@dnd-kit/utilities'
 import { useDragSensors } from '@/hooks/useDragSensors.js'
 import { useGridColumns } from '@/hooks/useGridColumns.js'
-import { cn, own, isPortaled } from '@/lib/utils.js'
+import { cn, own, isPortaled, DASHED } from '@/lib/utils.js'
 import { displayName, itemsIn, parentOf } from '@/lib/files.js'
 import { fileItem } from '@/lib/folderNotes.js'
 import { plural } from '@/lib/plural.js'
@@ -145,7 +145,7 @@ function PinnedCard({ path, dir, found, services, files, canMove, onTakeOut, onR
       dir={dir}
       location={location}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn(!found && 'border-dashed border-muted-foreground/50', isDragging && 'opacity-40')}
+      className={cn(!found && DASHED, isDragging && 'opacity-40')}
       onClick={open}
       {...attributes} aria-disabled={undefined} {...ownListeners(listeners)}
     />

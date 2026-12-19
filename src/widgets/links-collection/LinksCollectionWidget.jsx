@@ -11,7 +11,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import ItemMenu from '@/components/ItemMenu.jsx'
 import { fileItem } from '@/lib/folderNotes.js'
 import { Tray } from '@/components/ui/tray.jsx'
-import { cn } from '@/lib/utils.js'
+import { cn, DASHED } from '@/lib/utils.js'
 import { unavailableNote } from './DestinationList.jsx'
 import LinkSheet from './LinkSheet.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
@@ -186,7 +186,7 @@ function NoteLinks({ links, expanded, onExpand, onCollapse, add, unavailable, ch
       <div ref={setGrid} className={LINK_GRID}>
         {(all ? links : links.slice(0, limit)).map(children)}
         {add && (
-          <Button variant="ghost-quiet" className="h-auto min-h-control min-w-0 self-stretch rounded-lg border border-dashed border-border" disabled={!!unavailable} onClick={add}>
+          <Button variant="ghost-quiet" className={cn('h-auto min-h-control min-w-0 self-stretch rounded-lg border', DASHED)} disabled={!!unavailable} onClick={add}>
             <Plus /> New link
           </Button>
         )}

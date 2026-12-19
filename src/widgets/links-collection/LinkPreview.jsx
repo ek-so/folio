@@ -5,7 +5,7 @@ import ConfirmModal from '@/components/ConfirmModal.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
-import { cn } from '@/lib/utils.js'
+import { cn, DASHED } from '@/lib/utils.js'
 import { useBlob } from '@/hooks/useBlob.js'
 import { previewPaths } from './captureLinkPreview.js'
 
@@ -69,7 +69,7 @@ export default function LinkPreview({ href, preview, image, removed, busy, dragg
       />
       <div className={cn('relative overflow-hidden rounded-md', dragging && 'ring-2 ring-ring')}>
         {image ? <DraftImage image={image} /> : entry ? <PreviewImage key={entry.sha} sha={entry.sha} /> : (
-          <div className="relative rounded-md border border-dashed border-border bg-secondary">
+          <div className={cn('relative rounded-md border bg-secondary', DASHED)}>
             <EmptyMessage emoji={EMPTY.files} className="px-space py-8">
               <Button type="button" variant="ghost" disabled={busy} onClick={() => picker.current.click()}
                 className="h-auto p-0 text-foreground after:absolute after:inset-0 hover:bg-transparent">
