@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button.jsx'
 import { useMemo, useState } from 'react'
 import { Plus, ListBullets } from '@phosphor-icons/react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
@@ -52,7 +53,7 @@ export default function PinnedWidget({ id, services, onRemove }) {
   }
 
   // Only when its settings are read (WidgetFrame shows the other states)
-  const body = () => !settings.items.length ? <EmptyMessage emoji={EMPTY.pinned}>Nothing pinned yet. Pin a note or folder from ⋯.</EmptyMessage>
+  const body = () => !settings.items.length ? <EmptyMessage emoji={EMPTY.pinned}>Nothing pinned yet.</EmptyMessage>
     : (
       <DndContext sensors={canEdit ? sensors : []} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <div ref={setGrid} className={cn('grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-space-sm', columns > 1 && 'auto-rows-fr')}>
@@ -78,6 +79,7 @@ export default function PinnedWidget({ id, services, onRemove }) {
   // Its dialogs sit beside its frame
   return <>
     <WidgetFrame
+      controls={<Button variant="ghost" size="icon" aria-label="Pin note or folder" tooltip="Pin note or folder" disabled={!canEdit} onClick={() => setAdding(true)}><Plus /></Button>}
       title="Pinned" subtitle={sources?.length ? [...new Set(sources)].join(', ') : undefined} noun="Pinned widget" menu={menu} onRemove={onRemove} canEdit={services.canEdit}
       ready={file.ready} readable={!!settings}
     >{body}</WidgetFrame>

@@ -173,9 +173,8 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   )
 }
 
-// A note's cards: the first SHOWN_ROWS rows, then the trays' footer (TrayFooter) in the grid: New link (`add`) once all
-// show, Show more (`onExpand`) / Show less (`onCollapse`; none while searching, which shows them all)
-function NoteLinks({ links, expanded, onExpand, onCollapse, add, unavailable, children }) {
+// Show the first SHOWN_ROWS rows unless expanded or searching.
+function NoteLinks({ links, expanded, onExpand, onCollapse, children }) {
   const [grid, setGrid] = useState(null)
   const limit = useGridColumns(grid) * SHOWN_ROWS
   const all = expanded || links.length <= limit
@@ -185,14 +184,13 @@ function NoteLinks({ links, expanded, onExpand, onCollapse, add, unavailable, ch
       <TrayFooter
         grid more={all ? 0 : links.length - limit} onShowMore={onExpand}
         onShowLess={expanded && onCollapse && links.length > limit ? onCollapse : undefined}
-        newLabel="New link" onNew={add ?? undefined} disabled={!!unavailable}
       />
     </div>
   )
 }
 
 // One accordion per subfolder (its path below the selected folder), and in it a tray per note, like a board's column: its
-// name with a ▸, its cards, then Show more or New link. The header + also adds to this note.
+// name with a ▸, its cards, then Show more or Show less. The header + adds to this note.
 // Both close with their ▸ (`closed` and `onFlip`: kept in the widget's settings; Hidden links and a read-only view keep it
 // only while open) and stay open while searching
 function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onFlip }) {
@@ -232,7 +230,6 @@ function LinkPreviewCards({ links, folder, services, canEdit, hidden = false, on
             links={links} expanded={searching || expanded.has(file)}
             onExpand={() => setExpanded(prev => new Set(prev).add(file))}
             onCollapse={searching ? null : () => setExpanded(prev => { const next = new Set(prev); next.delete(file); return next })}
-            add={searching ? null : add} unavailable={unavailable}
           >
             {link => (
               <LinkPreviewCard

@@ -282,7 +282,7 @@ export default function Planner({ id, services, onRemove }) {
                   <TaskRow key={path} path={path} text={notes[path]} overdue={overdue} locked={services.locked(path)} menu={cardMenu(path, true)} onOpen={openFile} />
                 ))}
               </div>
-              <TrayFooter more={hidden} onShowMore={() => setExpanded(e => new Set(e).add(`list:${group.key}`))} onShowLess={less ? fold(`list:${group.key}`) : undefined} newLabel="New task" onNew={() => act.newCard(group.first)} disabled={off} />
+              <TrayFooter more={hidden} onShowMore={() => setExpanded(e => new Set(e).add(`list:${group.key}`))} onShowLess={less ? fold(`list:${group.key}`) : undefined} />
             </Tray>
           )
         })}
@@ -322,7 +322,7 @@ export default function Planner({ id, services, onRemove }) {
                   <PlannerCard key={path} {...cardProps(path)} menu={cardMenu(path)} overdue={overdue} dashed={overdue || undated} locked={services.locked(path)} onOpen={openFile} onOpenFolder={openFolder} />
                 ))}
               </SortableContext>
-              <TrayFooter grid more={more} onShowMore={() => setExpanded(e => new Set(e).add(selected))} onShowLess={expanded.has(selected) && folded ? fold(selected) : undefined} newLabel="New task" onNew={() => act.newCard(selected)} disabled={off} />
+              <TrayFooter grid more={more} onShowMore={() => setExpanded(e => new Set(e).add(selected))} onShowLess={expanded.has(selected) && folded ? fold(selected) : undefined} />
             </div>
           )}
         </Tray>
