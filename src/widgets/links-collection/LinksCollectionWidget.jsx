@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CaretDown, CaretRight, CaretUp, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
+import { CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
 import { useGridColumns } from '@/hooks/useGridColumns.js'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
@@ -10,8 +10,8 @@ import { SearchInput } from '@/components/ui/search-input.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import ItemMenu from '@/components/ItemMenu.jsx'
 import { fileItem } from '@/lib/folderNotes.js'
-import { Tray } from '@/components/ui/tray.jsx'
-import { cn, DASHED } from '@/lib/utils.js'
+import { Tray, TrayFooter } from '@/components/ui/tray.jsx'
+import { cn } from '@/lib/utils.js'
 import { unavailableNote } from './DestinationList.jsx'
 import LinkSheet from './LinkSheet.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
@@ -173,27 +173,21 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   )
 }
 
-// A note's cards: the first SHOWN_ROWS rows and under them, plain and a card wide, Show N more (`onExpand`); once all show,
-// New link (`add`) in the next slot, dashed, then Show less (`onCollapse`; none while searching, which shows them all)
+// A note's cards: the first SHOWN_ROWS rows, then the trays' footer (TrayFooter) in the grid: New link (`add`) once all
+// show, Show more (`onExpand`) / Show less (`onCollapse`; none while searching, which shows them all)
 function NoteLinks({ links, expanded, onExpand, onCollapse, add, unavailable, children }) {
   const [grid, setGrid] = useState(null)
   const limit = useGridColumns(grid) * SHOWN_ROWS
   const all = expanded || links.length <= limit
-  const more = !all ? { onClick: onExpand, label: <><CaretDown /> Show {links.length - limit} more</> }
-    : onCollapse && links.length > limit ? { onClick: onCollapse, label: <><CaretUp /> Show less</> } : null
   return (
-    <>
-      <div ref={setGrid} className={LINK_GRID}>
-        {(all ? links : links.slice(0, limit)).map(children)}
-        {all && add && (
-          <Button variant="ghost-quiet" className={cn('h-auto min-h-control min-w-0 self-stretch rounded-lg border', DASHED)} disabled={!!unavailable} onClick={add}>
-            <Plus /> New link
-          </Button>
-        )}
-      </div>
-      {/* On the same grid, so it's a card wide, in the first column */}
-      {more && <div className={LINK_GRID}><Button variant="ghost-quiet" className="w-full justify-start" onClick={more.onClick}>{more.label}</Button></div>}
-    </>
+    <div ref={setGrid} className={LINK_GRID}>
+      {(all ? links : links.slice(0, limit)).map(children)}
+      <TrayFooter
+        grid more={all ? 0 : links.length - limit} onShowMore={onExpand}
+        onShowLess={expanded && onCollapse && links.length > limit ? onCollapse : undefined}
+        newLabel="New link" onNew={add ?? undefined} disabled={!!unavailable}
+      />
+    </div>
   )
 }
 

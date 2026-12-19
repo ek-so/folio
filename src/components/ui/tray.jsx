@@ -1,8 +1,7 @@
 import { forwardRef } from 'react'
-import { DotsSixVertical, CaretDown, Plus } from '@phosphor-icons/react'
-import { cn } from '@/lib/utils'
+import { DotsSixVertical, CaretDown, CaretUp, Plus } from '@phosphor-icons/react'
+import { cn, DASHED } from '@/lib/utils'
 import { Button } from './button.jsx'
-import { Separator } from './separator.jsx'
 
 // A tinted, rounded box that groups what's inside it under a small title: a board's column, a planner's day.
 // `className` and other props go on the box (a column's drag and drop).
@@ -23,20 +22,24 @@ export function TrayTitle({ grip, children }) {
 // A tray's own text buttons under its cards (`ghost-quiet`)
 export const TRAY_ROW = 'justify-start gap-2 px-3 text-sm font-normal'
 
-// What a tray of cards ends with: Show `more` more (`onShowMore`; nothing when 0), a separator, then `newLabel`
-// (`onNew`; `disabled` when it can't be changed). Without `onNew` (a planner: its + is in the title), only Show more. `grid`: inside the cards' grid of columns (a planner's day), each
-// button on a row of its own, one column wide, and the separator across them all
-export function TrayFooter({ more, onShowMore, newLabel, onNew, disabled, grid }) {
+// What a tray of cards ends with, the same in every widget (a board's column, a planner's day and list group, a links
+// note): once all its cards show, `newLabel` (`onNew`; `disabled` when it can't be changed) as a dashed slot shaped like a
+// card (DASHED); then, plain and aligned left, Show `more` more (`onShowMore`) while some are folded away, or Show less
+// (`onShowLess`, given once they were shown) to fold them again. Without `onNew` (a planner: its + is in the title), only
+// those. `grid`: inside the cards' grid of columns (a planner's day, a links note): the slot takes the next cell, Show
+// more / less a row of its own, one column wide
+export function TrayFooter({ more, onShowMore, onShowLess, newLabel, onNew, disabled, grid }) {
   const row = cn(TRAY_ROW, grid && 'col-start-1 w-full self-start')
   return (
     <>
-      {more > 0 && <Button variant="ghost-quiet" className={row} onClick={onShowMore}><CaretDown /> Show {more} more</Button>}
-      {more > 0 && onNew && <Separator className={cn('mx-space-xs data-[orientation=horizontal]:w-auto', grid && 'col-span-full')} />}
-      {onNew && (
-        <Button variant="ghost-quiet" disabled={disabled} className={row} onClick={onNew}>
+      {!more && onNew && (
+        <Button variant="ghost-quiet" disabled={disabled} className={cn('h-auto min-h-control min-w-0 self-stretch rounded-lg border', DASHED)} onClick={onNew}>
           <Plus /> {newLabel}
         </Button>
       )}
+      {more > 0
+        ? <Button variant="ghost-quiet" className={row} onClick={onShowMore}><CaretDown /> Show {more} more</Button>
+        : onShowLess && <Button variant="ghost-quiet" className={row} onClick={onShowLess}><CaretUp /> Show less</Button>}
     </>
   )
 }

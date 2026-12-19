@@ -251,7 +251,9 @@ export default function Planner({ id, services, onRemove }) {
     }
     const paths = list.map(c => c.path)
     const visible = new Set(shownCards(paths, expanded.has(selected), dragged, limit))
-    const more = expanded.has(selected) ? 0 : hiddenCards(paths, dragged, limit).length
+    const folded = hiddenCards(paths, dragged, limit).length // folded away when the day isn't expanded
+    const more = expanded.has(selected) ? 0 : folded
+    const fold = key => () => setExpanded(e => { const next = new Set(e); next.delete(key); return next })
     // A section's title row (a day, a group of the list): its name and + (New task on `key`, its first day)
     const sectionTitle = (label, key) => (
       <div className="flex items-center gap-space-xs">
@@ -264,13 +266,14 @@ export default function Planner({ id, services, onRemove }) {
     const groupCards = group => {
       const all = expanded.has(`list:${group.key}`)
       const paths = group.cards.map(c => c.path)
-      return { shown: new Set(shownCards(paths, all)), more: all ? 0 : hiddenCards(paths).length }
+      const folded = hiddenCards(paths).length
+      return { shown: new Set(shownCards(paths, all)), more: all ? 0 : folded, less: all && folded > 0 }
     }
     if (view === 'list') body = (
       <>
         {groups[0]?.key !== 'today' && <Tray>{sectionTitle('Today', today)}<EmptyBox emoji={SORTED.emoji}>{SORTED.text}</EmptyBox></Tray>}
         {groups.map(group => {
-          const { shown: rows, more: hidden } = groupCards(group)
+          const { shown: rows, more: hidden, less } = groupCards(group)
           return (
             <Tray key={group.key}>
               {sectionTitle(group.label, group.first)}
@@ -279,7 +282,7 @@ export default function Planner({ id, services, onRemove }) {
                   <TaskRow key={path} path={path} text={notes[path]} overdue={overdue} locked={services.locked(path)} menu={cardMenu(path, true)} onOpen={openFile} />
                 ))}
               </div>
-              <TrayFooter more={hidden} onShowMore={() => setExpanded(e => new Set(e).add(`list:${group.key}`))} />
+              <TrayFooter more={hidden} onShowMore={() => setExpanded(e => new Set(e).add(`list:${group.key}`))} onShowLess={less ? fold(`list:${group.key}`) : undefined} />
             </Tray>
           )
         })}
@@ -319,7 +322,7 @@ export default function Planner({ id, services, onRemove }) {
                   <PlannerCard key={path} {...cardProps(path)} menu={cardMenu(path)} overdue={overdue} dashed={overdue || undated} locked={services.locked(path)} onOpen={openFile} onOpenFolder={openFolder} />
                 ))}
               </SortableContext>
-              <TrayFooter grid more={more} onShowMore={() => setExpanded(e => new Set(e).add(selected))} />
+              <TrayFooter grid more={more} onShowMore={() => setExpanded(e => new Set(e).add(selected))} onShowLess={expanded.has(selected) && folded ? fold(selected) : undefined} />
             </div>
           )}
         </Tray>

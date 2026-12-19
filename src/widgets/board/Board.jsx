@@ -152,6 +152,7 @@ export default function Board({ id, services, onRemove }) {
                 key={c.key} column={c} canEdit={canEdit} count={items[c.key].length}
                 more={expanded.has(c.key) ? 0 : hiddenCards(items[c.key], drag?.path).length}
                 onShowMore={() => setExpanded(e => new Set(e).add(c.key))}
+                onShowLess={expanded.has(c.key) && hiddenCards(items[c.key], drag?.path).length ? () => setExpanded(e => { const next = new Set(e); next.delete(c.key); return next }) : undefined}
                 onNewCard={() => act.newCard(c.key)}
                 onRename={() => { setColumnValue(c.name); setProperty(board.group) }} onDelete={() => setDeleting(c)}
               >
@@ -226,8 +227,8 @@ export default function Board({ id, services, onRemove }) {
 
 // A column: a drop target for cards; its title moves it (not No status, which stays first).
 // Beside the title its card `count`, which a mouse anywhere over the title row (its top padding too) swaps for ⋯ (Rename / Delete; not No status;
-// on phones and touch both show). Under its cards Show `more` more (`onShowMore`), then a separator and New card.
-function Column({ column, canEdit, count, more, onShowMore, onNewCard, onRename, onDelete, children }) {
+// on phones and touch both show). Under its cards the trays' footer (TrayFooter): New card once all show, Show more / less.
+function Column({ column, canEdit, count, more, onShowMore, onShowLess, onNewCard, onRename, onDelete, children }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: colId(column.key),
     data: { type: 'column', key: column.key },
@@ -264,7 +265,7 @@ function Column({ column, canEdit, count, more, onShowMore, onNewCard, onRename,
         </div>
       )}
       {children}
-      <TrayFooter more={more} onShowMore={onShowMore} newLabel="New card" onNew={onNewCard} disabled={!canEdit} />
+      <TrayFooter more={more} onShowMore={onShowMore} onShowLess={onShowLess} newLabel="New card" onNew={onNewCard} disabled={!canEdit} />
     </Tray>
   )
 }
