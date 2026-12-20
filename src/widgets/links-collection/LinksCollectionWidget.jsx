@@ -215,7 +215,7 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
     const add = onNew && (() => onNew({ target: { kind: 'file', path } }))
     const unavailable = add && unavailableNote(services, path)
     return (
-      <Tray key={file} className="@container">
+      <Tray key={file} className="@container border border-border bg-card">
         <div className="flex items-center gap-space-xs">
           <button
             type="button" aria-expanded={open} onClick={() => flip(`f:${file}`)}
@@ -268,13 +268,13 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
   )
 }
 
-// An accordion: an outlined box with its bold title and a ▸ on the left (▾ while open), the note trays it holds inside it.
+// An accordion: a tinted box with its bold title and a ▸ on the left (▾ while open), the note trays it holds inside it.
 // Its header lines up with a tray's (same padding, row height and text size). Custom: the app has no accordion and shadcn's needs a package we don't have
 function Group({ group, folder, open, onToggle, children }) {
   const parts = group.split('/')
   parts[parts.length - 1] = withoutEmoji(parts.at(-1))
   return (
-    <section className={cn('flex flex-col gap-space-sm rounded-xl border border-border bg-card p-space-sm', open && 'rounded-b-3xl')}>
+    <section className={cn('flex flex-col gap-space-sm rounded-xl bg-secondary/60 p-space-sm', open && 'rounded-b-3xl')}>
       <button
         type="button" aria-expanded={open} onClick={onToggle}
         className="flex min-h-control-md w-full items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
