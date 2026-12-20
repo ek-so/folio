@@ -274,7 +274,7 @@ function Group({ group, folder, open, onToggle, children }) {
   const parts = group.split('/')
   parts[parts.length - 1] = withoutEmoji(parts.at(-1))
   return (
-    <section className="flex flex-col gap-space-sm rounded-xl border border-border bg-card p-space-sm">
+    <section className={cn('flex flex-col gap-space-sm rounded-xl border border-border bg-card p-space-sm', open && 'rounded-b-3xl')}>
       <button
         type="button" aria-expanded={open} onClick={onToggle}
         className="flex min-h-control-md w-full items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
