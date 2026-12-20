@@ -12,6 +12,8 @@ function Toaster({ theme, ...props }) {
       theme={theme}
       className="toaster group"
       position="bottom-center"
+      duration={2500}
+      swipeDirections={['bottom']}
       richColors
       icons={{
         success: <CheckCircle className="size-5" />,

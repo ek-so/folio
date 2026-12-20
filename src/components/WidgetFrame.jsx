@@ -16,7 +16,7 @@ import { EmptyMessage } from './EmptyState.jsx'
 export const WidgetContext = createContext(null)
 
 // What every widget on a view is framed by (board, planner, pinned): its title row, then its body in one of its states.
-// Title row: type icon, optional note emoji, its name (WidgetContext's, else `title`; bold; with `onRename`, always
+// Title row: type icon, its name (WidgetContext's, else `title`; bold; with `onRename`, always
 // `title`: a Note widget's is its note's, and its Rename renames the note) with a muted `subtitle` after a middle dot, then
 // `controls` (the widget's own, such as the planner's calendar / list) and ⋯ (MoreMenu): the widget's
 // own `menu` items (or `menu(close)`, for an item that closes the menu itself: an Emoji sub menu), then Rename (WidgetContext's `onRename`)
@@ -25,7 +25,7 @@ export const WidgetContext = createContext(null)
 // when not `readable`; with `folder` ({ name, missing, folders, sheetTitle, sheetText, onPick }) gone, "Its folder … is gone."
 // and Select folder (FolderSheet: another folder for it); else `children()` (only called then: it may rely on the
 // settings). `className` goes on the frame.
-export default function WidgetFrame({ icon, onRename, title, subtitle, noun, controls, expandControls, menu, onRemove, canEdit, ready, readable, folder, className, children }) {
+export default function WidgetFrame({ onRename, title, subtitle, noun, controls, expandControls, menu, onRemove, canEdit, ready, readable, folder, className, children }) {
   const [relocating, setRelocating] = useState(false) // picking another folder, its own being gone
   const [menuOpen, setMenuOpen] = useState(false)
   const own = useContext(WidgetContext)
@@ -36,9 +36,8 @@ export default function WidgetFrame({ icon, onRename, title, subtitle, noun, con
   return (
     <section className={cn('flex shrink-0 flex-col gap-space-sm', className)}>
       <div className="flex min-h-control items-center gap-space-sm py-space-xs">
-        <span className={cn('flex shrink-0 items-center gap-space-sm pl-space-xs', expandControls && 'hidden md:flex')}>
+        <span className={cn('flex shrink-0 items-center pl-space-xs', expandControls && 'hidden md:flex')}>
           {own?.icon && <span className="flex size-control items-center justify-center rounded-full bg-success/15 text-success-ink">{own.icon}</span>}
-          {icon}
         </span>
         <h2 className={cn('flex min-w-0 flex-1 items-baseline gap-space-xs px-space-xs', expandControls && 'sr-only md:not-sr-only md:max-w-1/2 md:flex-initial md:px-space-xs')}>
           <span className={cn('truncate text-base font-bold', subtitle && 'max-w-2/3 shrink-0')}>{onRename !== undefined ? title : own?.name ?? title}</span>

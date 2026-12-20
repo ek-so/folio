@@ -8,6 +8,8 @@ import { Badge } from '@/components/ui/badge.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { SearchInput } from '@/components/ui/search-input.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
+import FileIcon from '@/components/FileIcon.jsx'
+import { withoutEmoji } from '@/lib/icons.js'
 import ItemMenu from '@/components/ItemMenu.jsx'
 import { fileItem } from '@/lib/folderNotes.js'
 import { Tray, TrayFooter } from '@/components/ui/tray.jsx'
@@ -222,7 +224,8 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
             <span className="flex size-control-md shrink-0 items-center justify-center">
               <CaretRight className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
             </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{file.split('/').pop().replace(/\.md$/, '')}</span>
+            <FileIcon path={path} />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{withoutEmoji(file.split('/').pop().replace(/\.md$/, ''))}</span>
           </button>
           <div className="flex items-center gap-space-sm">
             {add && (
@@ -259,7 +262,7 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
   return (
     <div className="flex flex-col gap-space-sm">
       {groups.map(({ group, files }) => group
-        ? <Group key={group} title={group.split('/').join(' / ')} open={!closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(files)}</Group>
+        ? <Group key={group} group={group} folder={folder} open={!closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(files)}</Group>
         : <div key="" className="flex flex-col gap-space-sm">{notes(files)}</div>)}
     </div>
   )
@@ -267,7 +270,9 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
 
 // An accordion: an outlined box with its bold title and a ▸ on the left (▾ while open), the note trays it holds inside it.
 // Its header lines up with a tray's (same padding, row height and text size). Custom: the app has no accordion and shadcn's needs a package we don't have
-function Group({ title, open, onToggle, children }) {
+function Group({ group, folder, open, onToggle, children }) {
+  const parts = group.split('/')
+  parts[parts.length - 1] = withoutEmoji(parts.at(-1))
   return (
     <section className="flex flex-col gap-space-sm rounded-xl border border-border bg-card p-space-sm">
       <button
@@ -277,7 +282,8 @@ function Group({ title, open, onToggle, children }) {
         <span className="flex size-control-md shrink-0 items-center justify-center">
           <CaretRight className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
         </span>
-        <span className="min-w-0 truncate text-sm font-semibold">{title}</span>
+        <FileIcon path={folder ? folder + '/' + group : group} dir />
+        <span className="min-w-0 truncate text-sm font-semibold">{parts.join(' / ')}</span>
       </button>
       {open && children}
     </section>
