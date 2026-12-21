@@ -10,6 +10,7 @@ import { SearchInput } from '@/components/ui/search-input.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import FileIcon from '@/components/FileIcon.jsx'
 import { withoutEmoji } from '@/lib/icons.js'
+import MoreMenu from '@/components/MoreMenu.jsx'
 import ItemMenu from '@/components/ItemMenu.jsx'
 import { fileItem } from '@/lib/folderNotes.js'
 import { Tray, TrayFooter } from '@/components/ui/tray.jsx'
@@ -262,7 +263,7 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
   return (
     <div className="flex flex-col gap-space-sm">
       {groups.map(({ group, files }) => group
-        ? <Group key={group} group={group} folder={folder} open={!closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(files)}</Group>
+        ? <Group key={group} group={group} folder={folder} onOpenFolder={services.revealFolder} open={!closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(files)}</Group>
         : <div key="" className="flex flex-col gap-space-sm">{notes(files)}</div>)}
     </div>
   )
@@ -270,21 +271,27 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
 
 // An accordion: a tinted box with its bold title and a ▸ on the left (▾ while open), the note trays it holds inside it.
 // Its header lines up with a tray's (same padding, row height and text size). Custom: the app has no accordion and shadcn's needs a package we don't have
-function Group({ group, folder, open, onToggle, children }) {
+function Group({ group, folder, open, onToggle, onOpenFolder, children }) {
+  const path = folder ? folder + '/' + group : group
   const parts = group.split('/')
   parts[parts.length - 1] = withoutEmoji(parts.at(-1))
   return (
     <section className={cn('flex flex-col gap-space-sm rounded-xl bg-secondary/60 p-space-sm', open && 'rounded-b-3xl')}>
-      <button
-        type="button" aria-expanded={open} onClick={onToggle}
-        className="flex min-h-control-md w-full items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
-      >
-        <span className="flex size-control-md shrink-0 items-center justify-center">
-          <CaretRight className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
-        </span>
-        <FileIcon path={folder ? folder + '/' + group : group} dir />
-        <span className="min-w-0 truncate text-sm font-semibold">{parts.join(' / ')}</span>
-      </button>
+      <div className="flex items-center gap-space-sm">
+        <button
+          type="button" aria-expanded={open} onClick={onToggle}
+          className="flex min-h-control-md min-w-0 flex-1 items-center gap-space-xs rounded-sm text-left outline-none hover:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          <span className="flex size-control-md shrink-0 items-center justify-center">
+            <CaretRight className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
+          </span>
+          <FileIcon path={path} dir />
+          <span className="min-w-0 truncate text-sm font-semibold">{parts.join(' / ')}</span>
+        </button>
+        <MoreMenu inRow label={`Actions for ${group}`} sections={[
+          <DropdownMenuItem onSelect={() => onOpenFolder(path)}><FolderOpen /> Open in File manager</DropdownMenuItem>,
+        ]} />
+      </div>
       {open && children}
     </section>
   )
