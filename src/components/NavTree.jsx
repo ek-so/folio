@@ -118,11 +118,11 @@ const showCurrent = box => {
 }
 
 // A view's tree in the popover, the nodes holding the open note expanded
-function ViewTree({ nodes, depth }) {
+function ViewTree({ nodes }) {
   const nav = useContext(NavContext)
   const [expanded, setExpanded] = useState(() => new Set(holding(nodes, nav.current)))
   const toggle = key => setExpanded(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
-  return <ul><NodeRows nodes={nodes} depth={depth} expanded={expanded} onToggle={toggle} /></ul>
+  return <ul><NodeRows nodes={nodes} depth={0} expanded={expanded} onToggle={toggle} /></ul>
 }
 
 // The look of a title that opens a menu: an outlined button in the buttons' own font, with the item's
@@ -143,15 +143,15 @@ export const TitleMenuButton = forwardRef(function TitleMenuButton({ icon, child
 // The folders holding the open item, from the root down (the open folder itself among them): `dir` 'a/b' → ['a', 'a/b']
 const pathTo = dir => dir ? dir.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/')) : []
 
-// The repo's tree in the popover, from the root, only the folders down to the open item expanded (`depth`: under the
-// root row). What you open or close in it lasts while it's open, apart from File manager's own open folders
-function RepoTree({ depth }) {
+// The repo's tree in the popover, from the root, only the folders down to the open item expanded.
+// What you open or close in it lasts while it's open, apart from File manager's own open folders
+function RepoTree() {
   const nav = useContext(NavContext)
   const [expanded, setExpanded] = useState(() => new Set(pathTo(nav.dir)))
   const onToggle = path => setExpanded(prev => { const next = new Set(prev); if (!next.delete(path)) next.add(path); return next })
   return (
     <NavContext.Provider value={{ ...nav, expanded, onToggle }}>
-      <ul><Rows dir="" depth={depth} /></ul>
+      <ul><Rows dir="" depth={0} /></ul>
     </NavContext.Provider>
   )
 }
@@ -182,12 +182,12 @@ export function FolderTreeMenu({ name, changed, badge }) {
       </ButtonGroup>
       <PopoverContent className="w-80 p-space-sm" onCloseAutoFocus={e => e.preventDefault()}>
         <div ref={showCurrent} className="relative max-h-[min(60vh,calc(var(--radix-popover-content-available-height)-1rem))] overflow-y-auto overscroll-y-contain" data-no-pull>
-          {nav.root && <ul><TreeRow depth={0} row={{ icon: nav.root.icon, title: nav.root.title, onClick: () => { setOpen(false); nav.root.onOpen() } }} /></ul>}
+          {nav.root && <ul><ListRow compact icon={nav.root.icon} title={nav.root.title} onClick={() => { setOpen(false); nav.root.onOpen() }} /></ul>}
           {empty
             ? <EmptyMessage size="sm" emoji={EMPTY.folder}>{nav.viewTree ? 'Nothing on this view yet' : 'Empty folder'}</EmptyMessage>
             : (
               <NavContext.Provider value={{ ...nav, onOpenFolder: close(nav.onOpenFolder), onOpenFile: close(nav.onOpenFile) }}>
-                {viewTree ? <ViewTree nodes={viewTree} depth={nav.root ? 1 : 0} /> : <RepoTree depth={nav.root ? 1 : 0} />}
+                {viewTree ? <ViewTree nodes={viewTree} /> : <RepoTree />}
               </NavContext.Provider>
             )}
         </div>
