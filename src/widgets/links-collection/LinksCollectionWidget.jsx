@@ -303,7 +303,7 @@ function Group({ group, folder, open, onToggle, onOpenFolder, children }) {
         ]} />
       </div>
       {open && (
-        <div className="relative flex min-w-0 flex-col gap-space-sm pl-space-lg before:absolute before:inset-y-0 before:left-[calc(var(--spacing-control-md)/2)] before:border-l before:border-border/70">
+        <div className="flex min-w-0 flex-col gap-space-sm pl-space-lg">
           {children}
         </div>
       )}
