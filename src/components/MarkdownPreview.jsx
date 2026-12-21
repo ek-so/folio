@@ -17,6 +17,7 @@ import BlockMenu from './BlockMenu.jsx'
 import { Badge } from './ui/badge.jsx'
 import ImageHandle from './ImageHandle.jsx'
 import TableColumn from './TableColumn.jsx'
+import TableSortMenu from './TableSortMenu.jsx'
 import TableCell from './TableCell.jsx'
 import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, cellValues, checkboxText, movedInOrder, reorderTableRows, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
 import { toast } from 'sonner'
@@ -117,9 +118,19 @@ function blockGrips(root) {
   })
 }
 
+// Without editing, only a table's block gets its ⋯ (for Sort by), at the same `data-block` index
+function tableMenus(root) {
+  [...root.children].filter(el => el.matches('[data-src]')).forEach((block, i) => {
+    if (block.querySelector(':scope > .table-scroll > table')) block.insertAdjacentHTML('afterbegin', `<span class="item-menu" data-block="${i}"></span>`)
+  })
+}
+
 // What a block is called in its ⋯'s dialog
 const BLOCK_NOUNS = { P: 'paragraph', TABLE: 'table', BLOCKQUOTE: 'quote', PRE: 'code block', UL: 'list', OL: 'list', DETAILS: 'accordion', HR: 'divider', H1: 'heading', H2: 'heading', H3: 'heading', H4: 'heading', H5: 'heading', H6: 'heading' }
-const blockNoun = block => BLOCK_NOUNS[[...block.children].find(el => !el.matches('.block-grip, .item-menu'))?.tagName] ?? 'block'
+const blockNoun = block => {
+  const el = [...block.children].find(el => !el.matches('.block-grip, .item-menu'))
+  return BLOCK_NOUNS[el?.matches('.table-scroll') ? 'TABLE' : el?.tagName] ?? 'block' // a table sits in its scroll box
+}
 
 const BLOCKS = 'blocks' // the blocks' ids ("blocks:3"), beside the lists' ("2:1": list, item) and table rows' ("row:0:2": table, row)
 const ROW = 'row'
@@ -393,7 +404,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     if (onChange) rowGrips(tpl.content, tables)
     keepSpaces(tpl.content) // after the tables have read their cells' text: what's written back keeps plain spaces
     const lists = onChange ? listGrips(tpl.content, content) : []
-    const blocks = onChange ? blockGrips(tpl.content) : []
+    const blocks = onChange ? blockGrips(tpl.content) : (tableMenus(tpl.content), [])
     // Images: the width in their alt text ("photo|300") is applied and taken out of the alt; with `onChange`, each in
     // a frame with a spot for its resize handle, where the page's images line up with the markdown's (not in a link)
     const imgs = [...tpl.content.querySelectorAll('img')]
@@ -758,8 +769,14 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
         const { list, item, block } = spot.dataset
         if (block !== undefined) {
           const noun = blockNoun(spot.parentElement)
+          const t = noun === 'table' ? [...ref.current.querySelectorAll('table')].indexOf(spot.parentElement.querySelector('table')) : -1
+          const data = tables[t]
           return createPortal(
-            <BlockMenu noun={noun} removes={noun === 'heading' ? 'Everything under it, down to the next heading of its level or higher, goes with it.' : undefined} onRemove={() => onChange(removeBlock(content, blocks, Number(block)))} />,
+            <BlockMenu
+              noun={noun} removes={noun === 'heading' ? 'Everything under it, down to the next heading of its level or higher, goes with it.' : undefined}
+              extra={data && <TableSortMenu columns={data.columns} sort={sorts[t]} onSort={sort => setSort(t, sort)} />}
+              onRemove={onChange && (() => onChange(removeBlock(content, blocks, Number(block))))}
+            />,
             spot, `menu-block-${block}`)
         }
         const target = lists[list]?.items[item]
@@ -791,7 +808,6 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
             name={col.name} type={col.type} detected={col.detected} picked={col.picked}
             onType={tableSettings.onType && (type => { tableSettings.onType(path, col.name, type); setView(t, v => ({ ...v, filters: { ...v.filters, [c]: null } })) })}
             sort={sorts[t]?.col === Number(c) ? sorts[t].dir : null}
-            onSort={dir => setSort(t, dir ? { col: Number(c), dir } : null)}
             filter={view.filters?.[c]} onFilter={f => setView(t, v => ({ ...v, filters: { ...v.filters, [c]: f } }))}
             values={['select', 'multi'].includes(col.type) ? columnValues(col.type, cells).map(value => ({ value, count: cells.filter(x => col.type === 'multi' ? cellValues(x).includes(value) : x.trim() === value).length })) : []}
           />, spot, `column-${t}-${c}`)

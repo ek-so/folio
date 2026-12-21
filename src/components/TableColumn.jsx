@@ -10,29 +10,29 @@ import { Popover, PopoverTrigger, PopoverContent } from './ui/popover.jsx'
 import { Segmented } from './ui/segmented.jsx'
 import { Separator } from './ui/separator.jsx'
 import { useSingleOpen } from '../hooks/useSingleOpen.jsx'
-import { COLUMN_TYPES, SORT_LABELS, typeLabel, isFiltering } from '../lib/tables.js'
+import { COLUMN_TYPES, typeLabel, isFiltering } from '../lib/tables.js'
 import { cn, own } from '@/lib/utils.js'
 
 export const TYPE_ICONS = { text: TextT, number: Hash, select: TagSimple, multi: ListBullets, date: CalendarBlank, checkbox: CheckSquare, link: LinkSimple }
 
 // A table column's menu in the note preview, in its header (MarkdownPreview): a small button (as a link badge's ⋯, to
 // fit the line) showing the column's type icon, or, accent-colored, its sort arrow or a filled funnel while it sorts or
-// filters. It opens: Type (a sub popover: Automatic, what the cells look like, then every type; `onType(type | null)`,
-// none while the types can't be saved), Sort (`sort` 'asc' | 'desc' | null for Manual, the note's order; `onSort`), and the type's filter (`filter`,
+// filters (`sort`: 'asc' | 'desc' while the table sorts by this column; it's picked in the table's ⋯, TableSortMenu).
+// It opens: Type (a sub popover: Automatic, what the cells look like, then every type; `onType(type | null)`,
+// none while the types can't be saved), and the type's filter (`filter`,
 // `onFilter(filter | null)`, lib/tables.js `cellPasses`): a select's or multi-select's values to tick (`values`:
 // [{ value, count }]), a number's Min and Max, a date's From and To, a checkbox's All / Not done / Done; text and links
-// only sort. Clear filter shows every row again.
-export default function TableColumn({ name, type, detected, picked, onType, sort, onSort, filter, onFilter, values }) {
+// have none. Clear filter shows every row again.
+export default function TableColumn({ name, type, detected, picked, onType, sort, filter, onFilter, values }) {
   const [open, setOpen] = useSingleOpen()
   const filtering = isFiltering(filter)
   const Icon = filtering ? FunnelSimple : sort === 'asc' ? SortAscending : sort === 'desc' ? SortDescending : TYPE_ICONS[type]
-  const [asc, desc] = SORT_LABELS[type]
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost" size="icon" {...own}
-          aria-label={`${name || 'Column'}: ${typeLabel(type)}, sort and filter`} tooltip="Type, sort and filter"
+          aria-label={`${name || 'Column'}: ${typeLabel(type)}, type and filter`} tooltip="Type and filter"
           className={cn('size-control-sm align-middle', filtering || sort ? 'text-primary' : 'text-muted-foreground')}
         >
           <Icon weight={filtering ? 'fill' : 'regular'} />
@@ -40,10 +40,6 @@ export default function TableColumn({ name, type, detected, picked, onType, sort
       </PopoverTrigger>
       <PopoverContent {...own} className="flex w-72 flex-col gap-space-sm" onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
         <TypePicker type={type} detected={detected} picked={picked} onType={onType} />
-        <Separator />
-        <Label>Sort</Label>
-        <Segmented stretch label="Sort" value={sort ?? 'none'} onChange={v => onSort(v === 'none' ? null : v)}
-          options={[['none', 'Manual'], ['asc', asc, SortAscending], ['desc', desc, SortDescending]]} />
         {type !== 'text' && type !== 'link' && <>
           <Separator />
           <Label>Filter</Label>
