@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowSquareRight, Eye, EyeSlash, PencilSimple, Trash } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import ConfirmModal from '@/components/ConfirmModal.jsx'
+import CopyLinkItem from '@/components/CopyLinkItem.jsx'
 import { Favicon } from '@/components/LinkBadge.jsx'
 import MoreMenu from '@/components/MoreMenu.jsx'
 import { CardTile } from '@/components/ui/card-tile.jsx'
@@ -54,6 +55,7 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
               <DropdownMenuItem disabled={!notePath || services.notes[notePath] === undefined || services.locked(notePath)} onSelect={() => setMoving(true)}>
                 <ArrowSquareRight /> Move to…
               </DropdownMenuItem>
+              <CopyLinkItem link={href} />
               <DropdownMenuItem onSelect={onToggle}>
                 {hidden ? <Eye /> : <EyeSlash />}{hidden ? 'Show link' : 'Hide link'}
               </DropdownMenuItem>
