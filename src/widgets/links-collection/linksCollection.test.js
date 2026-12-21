@@ -23,10 +23,21 @@ test('collects distinct web links from a folder’s Markdown body and properties
 test('groups links by the subfolder and note of their first note, the folder’s own first', () => {
   const link = (href, group, file) => ({ href, label: href, hostname: 'x', group, file })
   const [d, e, a, f, g] = [link('d', '', 'z.md'), link('e', 'a', 'a/n.md'), link('a', 'b/c', 'b/c/m.md'), link('f', 'b/c', 'b/c/m.md'), link('g', 'b/c', 'b/c/l.md')]
-  expect(groupLinks([a, d, e, f, g])).toEqual([
-    { group: '', files: [{ file: 'z.md', links: [d] }] },
-    { group: 'a', files: [{ file: 'a/n.md', links: [e] }] },
-    { group: 'b/c', files: [{ file: 'b/c/l.md', links: [g] }, { file: 'b/c/m.md', links: [a, f] }] },
+  const root = groupLinks([a, d, e, f, g])
+  expect(root.files).toEqual([{ file: 'z.md', links: [d] }])
+  expect(root.children.map(dir => dir.group)).toEqual(['a', 'b'])
+  expect(root.children[0].files).toEqual([{ file: 'a/n.md', links: [e] }])
+  expect(root.children[1].children).toEqual([
+    { group: 'b/c', files: [{ file: 'b/c/l.md', links: [g] }, { file: 'b/c/m.md', links: [a, f] }], children: [] },
+  ])
+})
+
+test('folders share a parent with its own notes and collapse together', () => {
+  const root = groupLinks(['obs/nightshift', 'obs', 'obs/onboarding-home'].map(group => ({ group, file: group + '/a.md' })))
+  expect(root.children[0].children.map(dir => dir.group)).toEqual(['obs/nightshift', 'obs/onboarding-home'])
+  expect(collapseKeys(root, new Set(['d:obs']))).toEqual([])
+  expect(collapseKeys(root, new Set())).toEqual([
+    'd:obs', 'f:obs/a.md', 'd:obs/nightshift', 'f:obs/nightshift/a.md', 'd:obs/onboarding-home', 'f:obs/onboarding-home/a.md',
   ])
 })
 

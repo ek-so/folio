@@ -48,39 +48,39 @@ export function collectionLinks(folder, entries, notes, only) {
   return { links: [...links.values()], missing }
 }
 
-// Links under the subfolder of the selected folder their first note is in, then under that note: the folder's own first
-// (group ''), then the subfolders by path, each with its whole path; notes by path. A link in several notes stays in the
-// first one (`collectionLinks`)
+// Keep full relative paths for saved state, including parents with no notes of their own.
 export function groupLinks(links) {
-  const groups = new Map()
+  const node = group => ({ group, files: new Map(), children: new Map() })
+  const root = node('')
   for (const link of links) {
-    const files = groups.get(link.group) ?? new Map()
-    files.set(link.file, [...(files.get(link.file) ?? []), link])
-    groups.set(link.group, files)
+    let dir = root
+    for (const name of link.group ? link.group.split('/') : []) {
+      if (!dir.children.has(name)) dir.children.set(name, node(dir.group ? dir.group + '/' + name : name))
+      dir = dir.children.get(name)
+    }
+    if (!dir.files.has(link.file)) dir.files.set(link.file, [])
+    dir.files.get(link.file).push(link)
   }
-  return [...groups]
-    .sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)))
-    .map(([group, files]) => ({
-      group,
-      files: [...files].sort(([a], [b]) => a.localeCompare(b)).map(([file, links]) => ({ file, links })),
-    }))
+  const sorted = map => [...map].sort(([a], [b]) => a.localeCompare(b))
+  const tree = ({ group, files, children }) => ({
+    group,
+    files: sorted(files).map(([file, links]) => ({ file, links })),
+    children: sorted(children).map(([, child]) => tree(child)),
+  })
+  return tree(root)
 }
 
-// A closed folder hides its notes, even if they will be open when it is reopened.
-export function collapseKeys(groups, closed) {
+// Only top-level rows determine visibility of Collapse all. Close every descendant too.
+export function collapseKeys(root, closed) {
   const keys = []
-  let open = false
-  for (const { group, files } of groups) {
-    if (group) {
-      keys.push(`d:${group}`)
-      if (!closed.has(`d:${group}`)) open = true
-    }
-    for (const { file } of files) {
-      keys.push(`f:${file}`)
-      if (!group && !closed.has(`f:${file}`)) open = true
-    }
+  function collect({ group, files, children }) {
+    if (group) keys.push(`d:${group}`)
+    for (const { file } of files) keys.push(`f:${file}`)
+    children.forEach(collect)
   }
-  return open ? keys : []
+  if (root.files.some(({ file }) => !closed.has(`f:${file}`)) ||
+      root.children.some(({ group }) => !closed.has(`d:${group}`))) collect(root)
+  return keys
 }
 
 // The web address a typed or dropped text is, as the collection keys links (`URL#href`), or null. A bare "example.com/x"

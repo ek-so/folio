@@ -208,7 +208,7 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
   const [localClosed, setClosed] = useState(() => new Set())
   const closed = kept ?? localClosed
   const [expanded, setExpanded] = useState(() => new Set()) // notes showing all their cards
-  if (!groups.length) return null
+  if (!groups.files.length && !groups.children.length) return null
   const flip = key => (onChangeClosed ?? setClosed)(prev => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next })
   const notes = files => files.map(({ file, links }) => {
     const open = !closed.has(`f:${file}`)
@@ -260,23 +260,33 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
       </Tray>
     )
   })
+  function folders(children) {
+    return children.map(({ group, files, children }) => {
+      const key = `d:${group}`
+      const open = !closed.has(key)
+      return (
+        <Group key={group} group={group} folder={folder} onOpenFolder={services.revealFolder} open={open} onToggle={() => flip(key)}>
+          {open && notes(files)}
+          {open && folders(children)}
+        </Group>
+      )
+    })
+  }
   return (
     <div className="flex flex-col gap-space-sm">
-      {groups.map(({ group, files }) => group
-        ? <Group key={group} group={group} folder={folder} onOpenFolder={services.revealFolder} open={!closed.has(`d:${group}`)} onToggle={() => flip(`d:${group}`)}>{notes(files)}</Group>
-        : <div key="" className="flex flex-col gap-space-sm">{notes(files)}</div>)}
+      {notes(groups.files)}
+      {folders(groups.children)}
     </div>
   )
 }
 
-// An accordion: a tinted box with its bold title and a ▸ on the left (▾ while open), the note trays it holds inside it.
+// Only the outer folder has a tinted surface. Subfolders share it and indent one level.
 // Its header lines up with a tray's (same padding, row height and text size). Custom: the app has no accordion and shadcn's needs a package we don't have
 function Group({ group, folder, open, onToggle, onOpenFolder, children }) {
   const path = folder ? folder + '/' + group : group
-  const parts = group.split('/')
-  parts[parts.length - 1] = withoutEmoji(parts.at(-1))
+  const nested = group.includes('/')
   return (
-    <section className={cn('flex flex-col gap-space-sm rounded-xl bg-secondary/60 p-space-sm', open && 'rounded-b-3xl')}>
+    <section className={cn('flex min-w-0 flex-col gap-space-sm', nested ? 'pl-space' : 'rounded-xl bg-secondary/60 p-space-sm', !nested && open && 'rounded-b-3xl')}>
       <div className="flex items-center gap-space-sm">
         <button
           type="button" aria-expanded={open} onClick={onToggle}
@@ -286,13 +296,13 @@ function Group({ group, folder, open, onToggle, onOpenFolder, children }) {
             <CaretRight className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
           </span>
           <FileIcon path={path} dir />
-          <span className="min-w-0 truncate text-sm font-semibold">{parts.join(' / ')}</span>
+          <span className="min-w-0 truncate text-sm font-semibold">{withoutEmoji(group.split('/').at(-1))}</span>
         </button>
         <MoreMenu inRow label={`Actions for ${group}`} sections={[
           <DropdownMenuItem onSelect={() => onOpenFolder(path)}><FolderOpen /> Open in File manager</DropdownMenuItem>,
         ]} />
       </div>
-      {open && children}
+      {children}
     </section>
   )
 }
