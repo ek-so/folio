@@ -29,13 +29,14 @@ const SHOWN_ROWS = 4
 export default function LinksCollectionWidget({ id, services, onRemove }) {
   const { config, entries, notes } = services
   const file = config.read(collectionsPath(id))
-  const settings = parseCollection(file.text)
+  const settings = useMemo(() => parseCollection(file.text), [file.text])
+  const hiddenPaths = settings?.hiddenPaths
   const folder = settings?.folder
   const source = settings?.file // the one note it reads, else its folder
   const folders = ['', ...services.folders]
   const { links, missing } = useMemo(() => folder === undefined
     ? { links: [], missing: 0 }
-    : collectionLinks(folder, entries, notes, source), [folder, entries, notes, source])
+    : collectionLinks(folder, entries, notes, source, hiddenPaths), [folder, entries, notes, source, hiddenPaths])
   const [picking, setPicking] = useState(false) // choosing what to read
   const [showHidden, setShowHidden] = useState(false)
   const [adding, setAdding] = useState(null) // { url?, target? } while the Add link sheet is open
@@ -54,6 +55,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const groups = groupLinks(found)
   const keys = collapseKeys(groups, closedGroups)
   const hiddenLinks = links.filter(link => hidden.has(link.href))
+  const hiddenCount = hiddenLinks.length + (hiddenPaths?.length ?? 0)
   const foundHidden = searching ? filterLinks(hiddenLinks, query) : []
   const addLink = canEdit && !adding ? start => setAdding(start ?? {}) : undefined
 
@@ -85,13 +87,15 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
     if (!current?.hidden.includes(from)) return ch
     return writeCollection(config, id, { ...current, hidden: current.hidden.map(href => href === from ? to : href) })(ch)
   })
-  const toggle = href => services.update(ch => {
+  const toggle = (href, field = 'hidden') => services.update(ch => {
     const current = parseCollection(config.readIn(ch, collectionsPath(id)))
     if (!current) return ch
-    const hidden = new Set(current.hidden)
+    const hidden = new Set(current[field])
     if (!hidden.delete(href)) hidden.add(href)
-    return writeCollection(config, id, { ...current, hidden: [...hidden] })(ch)
+    return writeCollection(config, id, { ...current, [field]: [...hidden] })(ch)
   })
+
+  const togglePath = path => toggle(path, 'hiddenPaths')
 
   // Which accordions are closed, kept with the widget (`closed` in its settings: how it's shown, so it syncs like its hidden links)
   const changeClosed = change => {
@@ -115,7 +119,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         controls={links.length > 0 && (
           <LinkControls open={searchOpen} setOpen={setSearchOpen} query={query} setQuery={value => { setQuery(value); setSearchClosed(new Set()) }}
             onCollapse={keys.length ? () => changeClosed(prev => new Set([...prev, ...keys])) : undefined}
-            hiddenCount={hiddenLinks.length} onHidden={() => setShowHidden(true)} />
+            hiddenCount={hiddenCount} onHidden={() => setShowHidden(true)} />
         )}
         onRemove={onRemove}
         canEdit={services.canEdit}
@@ -148,7 +152,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           })}
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
-          <LinkPreviewCards groups={groups} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} closed={closedGroups} onChangeClosed={changeClosed} />
+          <LinkPreviewCards groups={groups} onHide={canEdit ? togglePath : undefined} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} closed={closedGroups} onChangeClosed={changeClosed} />
           {foundHidden.length > 0 && (
             <Tray className="@container mt-space-sm">
               <div className="flex min-h-control-md items-center gap-1 pl-space-sm pr-space-xs text-sm font-semibold"><EyeSlash className="size-4 shrink-0 text-muted-foreground" />Hidden</div>
@@ -166,7 +170,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
           {!missing && !visible.length && (
             <EmptyBox emoji={EMPTY.webLinks} action={addLink && <Button variant="secondary" onClick={() => addLink()}><Plus />Add link</Button>}>
-              {links.length ? 'All links are hidden' : 'No website links found'}
+              {(links.length || hiddenPaths?.length) ? 'All links are hidden' : 'No website links found'}
             </EmptyBox>
           )}
         </div>
@@ -174,10 +178,17 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
       {adding && <LinkSheet services={services} folder={folder} file={source} links={links} url={adding.url} target={adding.target} onClose={() => setAdding(null)} />}
       {picking && <SourceSheet services={services} onPick={pick} onClose={() => setPicking(false)} />}
       {showHidden && (
-        <BottomSheet title="Hidden links" wide onClose={() => setShowHidden(false)}>
+        <BottomSheet title="Hidden items" wide onClose={() => setShowHidden(false)}>
+          {hiddenPaths?.map(path => (
+            <div key={path} className="flex items-center gap-space-sm">
+              <FileIcon path={path.replace(/\/$/, '')} dir={path.endsWith('/')} />
+              <span className="min-w-0 flex-1 break-all text-sm">{path}</span>
+              <Button variant="ghost" disabled={!canEdit} onClick={() => togglePath(path)}><Eye />Show in widget</Button>
+            </div>
+          ))}
           <LinkPreviewCards groups={groupLinks(hiddenLinks)} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} onRelinked={relinked} />
           {missing > 0 && <EmptyMessage size="sm">Some notes are still loading or unavailable on this device.</EmptyMessage>}
-          {!missing && !hiddenLinks.length && <EmptyMessage emoji={EMPTY.list}>No hidden links</EmptyMessage>}
+          {!missing && !hiddenCount && <EmptyMessage emoji={EMPTY.list}>No hidden items</EmptyMessage>}
         </BottomSheet>
       )}
     </>
@@ -202,9 +213,9 @@ function NoteLinks({ links, expanded, onExpand, onCollapse, children }) {
 
 // One accordion per subfolder (its path below the selected folder), and in it a tray per note, like a board's column: its
 // name with a ▸, its cards, then Show more or Show less. The header + adds to this note.
-// Both close with their ▸ (`closed` and `onChangeClosed`: kept in the widget's settings; Hidden links and a read-only view keep it
+// Both close with their ▸ (`closed` and `onChangeClosed`: kept in the widget's settings; Hidden items and a read-only view keep it
 // only while open). Each new search starts expanded.
-function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onChangeClosed }) {
+function LinkPreviewCards({ groups, onHide, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onChangeClosed }) {
   const [localClosed, setClosed] = useState(() => new Set())
   const closed = kept ?? localClosed
   const [expanded, setExpanded] = useState(() => new Set()) // notes showing all their cards
@@ -234,7 +245,7 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
                 <Plus />
               </Button>
             )}
-            <ItemMenu item={fileItem(path)} inList label={`Actions for ${file.split('/').pop()}`} />
+            <ItemMenu item={fileItem(path)} extra={hideAction(onHide, path)} inList label={`Actions for ${file.split('/').pop()}`} />
           </div>
         </div>
         {open && (
@@ -265,7 +276,7 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
       const key = `d:${group}`
       const open = !closed.has(key)
       return (
-        <Group key={group} group={group} folder={folder} onOpenFolder={services.revealFolder} open={open} onToggle={() => flip(key)}>
+        <Group onHide={onHide} key={group} group={group} folder={folder} onOpenFolder={services.revealFolder} open={open} onToggle={() => flip(key)}>
           {open && notes(files)}
           {open && folders(children)}
         </Group>
@@ -280,9 +291,13 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
   )
 }
 
+function hideAction(onHide, path) {
+  return onHide && <DropdownMenuItem onSelect={() => onHide(path)}><EyeSlash /> Hide from widget</DropdownMenuItem>
+}
+
 // Only the outer folder has a tinted surface. Subfolders share it and indent one level.
 // Its header lines up with a tray's (same padding, row height and text size). Custom: the app has no accordion and shadcn's needs a package we don't have
-function Group({ group, folder, open, onToggle, onOpenFolder, children }) {
+function Group({ onHide, group, folder, open, onToggle, onOpenFolder, children }) {
   const path = folder ? folder + '/' + group : group
   const nested = group.includes('/')
   return (
@@ -299,6 +314,7 @@ function Group({ group, folder, open, onToggle, onOpenFolder, children }) {
           <span className="min-w-0 truncate text-sm font-semibold">{withoutEmoji(group.split('/').at(-1))}</span>
         </button>
         <MoreMenu inRow label={`Actions for ${group}`} sections={[
+          hideAction(onHide, path + '/'),
           <DropdownMenuItem onSelect={() => onOpenFolder(path)}><FolderOpen /> Open in File manager</DropdownMenuItem>,
         ]} />
       </div>
@@ -351,7 +367,7 @@ function LinkControls({ open, setOpen, query, setQuery, onCollapse, hiddenCount,
         </Button>
       )}
       {hiddenCount > 0 && (
-        <Button variant="ghost" size="icon" className="relative" aria-label={`Hidden links, ${hiddenCount}`} tooltip="Hidden links" onClick={onHidden}>
+        <Button variant="ghost" size="icon" className="relative" aria-label={`Hidden items, ${hiddenCount}`} tooltip="Hidden items" onClick={onHidden}>
           <EyeSlash />
           <Badge aria-hidden className="pointer-events-none absolute -right-1 -top-1 h-5 min-w-5 justify-center bg-success px-1 py-0 text-xs font-semibold leading-none tabular-nums text-success-foreground">{hiddenCount}</Badge>
         </Button>

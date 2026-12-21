@@ -83,7 +83,7 @@ test('filters links by every word in their title, address, note or folder', () =
 })
 
 test('reads the closed accordions of a collection, none when missing', () => {
-  expect(parseCollection('{"folder":"a","closed":["d:x",3,"f:y.md"]}')).toEqual({ folder: 'a', hidden: [], closed: ['d:x', 'f:y.md'] })
+  expect(parseCollection('{"folder":"a","closed":["d:x",3,"f:y.md"]}')).toEqual({ folder: 'a', hiddenPaths: [], hidden: [], closed: ['d:x', 'f:y.md'] })
   expect(parseCollection('{"folder":"a"}').closed).toEqual([])
 })
 
@@ -91,7 +91,7 @@ test('a collection of one note reads only that note, and keeps its note, not a f
   const notes = { 'a/one.md': 'https://one.com', 'a/two.md': 'https://two.com' }
   const entries = { 'a/one.md': {}, 'a/two.md': {} }
   expect(collectionLinks('a', entries, notes, 'a/two.md').links.map(link => link.href)).toEqual(['https://two.com/'])
-  expect(parseCollection('{"file":"a/two.md","folder":"x"}')).toEqual({ file: 'a/two.md', folder: 'a', hidden: [], closed: [] })
+  expect(parseCollection('{"file":"a/two.md","folder":"x"}')).toEqual({ file: 'a/two.md', folder: 'a', hiddenPaths: [], hidden: [], closed: [] })
   const written = {}
   writeCollection({ write: (path, text) => { written.text = text } }, 'id', { file: 'a/two.md', folder: 'a', hidden: [], closed: [] })
   expect(JSON.parse(written.text)).toEqual({ file: 'a/two.md', hidden: [], closed: [] })
@@ -136,4 +136,11 @@ test('collapse all includes nested notes but ignores their open state under clos
   expect(collapseKeys(groups, new Set(['d:b']))).toEqual(['f:a.md', 'd:b', 'f:b/c.md'])
   expect(collapseKeys(groups, new Set(['f:a.md', 'd:b']))).toEqual([])
   expect(collapseKeys(groups, new Set(['f:a.md', 'f:b/c.md']))).toContain('d:b')
+})
+
+test('hidden paths exclude descendants before URL deduplication and preserve sibling folders', () => {
+  const notes = { 'a/sub/x.md': 'https://x.org', 'a/y.md': 'https://y.org', 'ab/x.md': 'https://x.org' }
+  const { hiddenPaths } = parseCollection(JSON.stringify({ folder: '', hiddenPaths: ['a/sub/', 'a/y.md'] }))
+  const { links } = collectionLinks('', notes, notes, undefined, hiddenPaths)
+  expect(links.map(link => link.file)).toEqual(['ab/x.md'])
 })

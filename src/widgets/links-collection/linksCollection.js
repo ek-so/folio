@@ -16,6 +16,7 @@ export function parseCollection(text) {
   if (!file && typeof data?.folder !== 'string') return null
   return {
     ...(file ? { file, folder: dirOf(file) } : { folder: data.folder }),
+    hiddenPaths: Array.isArray(data.hiddenPaths) ? data.hiddenPaths.filter(path => typeof path === 'string' && path) : [],
     hidden: Array.isArray(data.hidden) ? data.hidden.filter(href => typeof href === 'string') : [],
     closed: Array.isArray(data.closed) ? data.closed.filter(key => typeof key === 'string') : [],
   }
@@ -25,13 +26,15 @@ export function parseCollection(text) {
 export const writeCollection = (config, id, { file, folder, ...rest }) =>
   config.write(collectionsPath(id), JSON.stringify(file ? { file, ...rest } : { folder, ...rest }, null, 2) + '\n')
 
-export function collectionLinks(folder, entries, notes, only) {
+export function collectionLinks(folder, entries, notes, only, hiddenPaths = []) {
   const prefix = folder ? folder + '/' : ''
   const links = new Map()
   let missing = 0
   for (const [path, entry] of Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))) {
     if (only ? path !== only : !path.startsWith(prefix) || isTechnical(path.slice(prefix.length))) continue
     if (!path.endsWith('.md') || entry.mode === SYMLINK_MODE) continue
+    // Skip before deduplication so a visible note can still show the same URL.
+    if (hiddenPaths.some(key => key.endsWith('/') ? path.startsWith(key) : path === key)) continue
     const text = notes[path]
     const group = path.slice(prefix.length).split('/').slice(0, -1).join('/')
     if (text === undefined) { missing++; continue }
