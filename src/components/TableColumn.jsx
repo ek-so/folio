@@ -20,7 +20,7 @@ export const TYPE_ICONS = { text: TextT, number: Hash, select: TagSimple, multi:
 // filters. It opens: Type (a sub popover: Automatic, what the cells look like, then every type; `onType(type | null)`,
 // none while the types can't be saved), the type's filter (`filter`,
 // `onFilter(filter | null)`, lib/tables.js `cellPasses`): a select's or multi-select's values to tick (`values`:
-// [{ value, count }]), a number's Min and Max, a date's From and To, a checkbox's All / Not done / Done; text and links
+// [{ value, count }]), a number's Min and Max, a date's From and To, a checkbox's All / Not checked / Checked; text and links
 // have none; Clear filter shows every row again), then Sort by (the table's sort, the same in every column's popover:
 // `sort` { col, dir } or null for Manual, the note's order; `columns` the table's, `col` this one's index; `onSort`).
 export default function TableColumn({ name, type, detected, picked, onType, columns, col, sort, onSort, filter, onFilter, values }) {
@@ -91,7 +91,7 @@ function TypePicker({ type, detected, picked, onType }) {
 }
 
 // Sort by, opening a sub popover on its side: Manual, then every column of the table, the sorting one ticked, and under
-// them, while one sorts, its type's two directions (A–Z / Z–A, 1–9 / 9–1, Oldest / Newest, Open / Done first). Picking
+// them, while one sorts, its type's two directions (A–Z / Z–A, 1–9 / 9–1, Oldest / Newest, Not checked / Checked first). Picking
 // another column keeps the direction, ascending at first
 function SortPicker({ columns, sort, onSort }) {
   const [open, setOpen] = useState(false)
@@ -156,7 +156,7 @@ function Filter({ type, filter, onFilter, values }) {
   }
   if (type === 'checkbox') {
     return <Segmented stretch label="Show" value={filter ?? 'all'} onChange={v => onFilter(v === 'all' ? null : v)}
-      options={[['all', 'All'], ['open', 'Not done'], ['done', 'Done']]} />
+      options={[['all', 'All'], ['open', 'Not checked'], ['done', 'Checked']]} />
   }
   const [from, to, read, write, kind] = type === 'number'
     ? ['min', 'max', v => v ?? '', v => v, 'number']

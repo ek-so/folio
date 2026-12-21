@@ -184,7 +184,7 @@ const dateKey = d => d ? ((d.year * 100 + d.month) * 100 + d.day) * 10000 + (d.h
 // How a column of `type` sorts: [label of ascending, label of descending]
 export const SORT_LABELS = {
   text: ['A–Z', 'Z–A'], link: ['A–Z', 'Z–A'], select: ['A–Z', 'Z–A'], multi: ['A–Z', 'Z–A'],
-  number: ['1–9', '9–1'], date: ['Oldest', 'Newest'], checkbox: ['Open first', 'Done first'],
+  number: ['1–9', '9–1'], date: ['Oldest', 'Newest'], checkbox: ['Not checked first', 'Checked first'],
 }
 
 // The rows' order (indexes into `texts`, each row's cell in the column) sorted by the column, `dir` 'asc' or 'desc';
