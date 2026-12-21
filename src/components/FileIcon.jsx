@@ -16,10 +16,10 @@ const ICONS = {
 const FOLDER_TINT = 'bg-folder/10 group-hover:bg-folder/20'
 
 // Background of the square behind a card's icon, matching the icon's color: { className, style }. An emoji's square takes
-// the emoji's own color (lib/emojiColor.js: a light mix of it, darker while its card is hovered).
+// the emoji's own color (lib/emojiColor.js: the tag color nearest its hue, as light as a value badge (--tag-tint), darker while its card is hovered).
 export function iconTint(path, dir, emoji) {
   const color = emoji && emojiColor(emoji)
-  if (color) return { className: 'bg-[color-mix(in_srgb,var(--tint)_14%,transparent)] group-hover:bg-[color-mix(in_srgb,var(--tint)_26%,transparent)]', style: { '--tint': `rgb(${color})` } }
+  if (color) return { className: 'bg-[color-mix(in_srgb,var(--tint)_var(--tag-tint),transparent)] group-hover:bg-[color-mix(in_srgb,var(--tint)_calc(var(--tag-tint)_*_1.7),transparent)]', style: { '--tint': color } }
   return { className: dir ? FOLDER_TINT : ICONS[fileKind(path)][2] }
 }
 
