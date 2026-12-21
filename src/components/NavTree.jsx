@@ -22,7 +22,9 @@ export function TreeRow({ depth, branch, open, onToggle, row }) {
       compact
       rowProps={row.active ? { 'data-current': '' } : undefined}
       leading={<>
-        <span aria-hidden="true" className="shrink-0" style={{ width: `${depth}rem` }} />
+        {Array.from({ length: depth }, (_, level) => (
+          <span key={level} aria-hidden="true" className="relative w-space-lg shrink-0 self-stretch before:absolute before:inset-y-0 before:left-[calc(var(--space-xs)+var(--spacing-control-md)/2)] before:border-l before:border-border/70" />
+        ))}
         {branch ? (
           <Button
             variant="ghost-quiet" size="icon-md" className="ml-space-xs"

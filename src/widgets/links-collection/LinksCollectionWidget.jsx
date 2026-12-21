@@ -216,7 +216,7 @@ function LinkPreviewCards({ groups, folder, services, canEdit, hidden = false, o
     const add = onNew && (() => onNew({ target: { kind: 'file', path } }))
     const unavailable = add && unavailableNote(services, path)
     return (
-      <Tray key={file} className="@container border border-border bg-card">
+      <Tray key={file} className="@container bg-card ring-1 ring-inset ring-border">
         <div className="flex items-center gap-space-xs">
           <button
             type="button" aria-expanded={open} onClick={() => flip(`f:${file}`)}
@@ -286,7 +286,7 @@ function Group({ group, folder, open, onToggle, onOpenFolder, children }) {
   const path = folder ? folder + '/' + group : group
   const nested = group.includes('/')
   return (
-    <section className={cn('flex min-w-0 flex-col gap-space-sm', nested ? 'pl-space' : 'rounded-xl bg-secondary/60 p-space-sm', !nested && open && 'rounded-b-3xl')}>
+    <section className={cn('flex min-w-0 flex-col gap-space-sm', nested ? 'pl-space-sm' : 'rounded-xl bg-secondary/60 p-space-sm', !nested && open && 'rounded-b-3xl')}>
       <div className="flex items-center gap-space-sm">
         <button
           type="button" aria-expanded={open} onClick={onToggle}
@@ -302,7 +302,11 @@ function Group({ group, folder, open, onToggle, onOpenFolder, children }) {
           <DropdownMenuItem onSelect={() => onOpenFolder(path)}><FolderOpen /> Open in File manager</DropdownMenuItem>,
         ]} />
       </div>
-      {children}
+      {open && (
+        <div className="relative flex min-w-0 flex-col gap-space-sm pl-space-lg before:absolute before:inset-y-0 before:left-[calc(var(--spacing-control-md)/2)] before:border-l before:border-border/70">
+          {children}
+        </div>
+      )}
     </section>
   )
 }
