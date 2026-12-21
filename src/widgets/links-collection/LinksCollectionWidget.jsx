@@ -319,7 +319,7 @@ function Group({ onHide, group, folder, open, onToggle, onOpenFolder, children }
         ]} />
       </div>
       {open && (
-        <div className="flex min-w-0 flex-col gap-space-sm pl-space-lg">
+        <div className="flex min-w-0 flex-col gap-space-sm pl-space-sm">
           {children}
         </div>
       )}
