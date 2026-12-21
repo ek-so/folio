@@ -793,8 +793,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           <TableColumn
             name={col.name} type={col.type} detected={col.detected} picked={col.picked}
             onType={tableSettings.onType && (type => { tableSettings.onType(path, col.name, type); setView(t, v => ({ ...v, filters: { ...v.filters, [c]: null } })) })}
-            sort={sorts[t]?.col === Number(c) ? sorts[t].dir : null}
-            onSort={dir => setSort(t, dir ? { col: Number(c), dir } : null)}
+            columns={tables[t].columns} col={Number(c)} sort={sorts[t]} onSort={sort => setSort(t, sort)}
             filter={view.filters?.[c]} onFilter={f => setView(t, v => ({ ...v, filters: { ...v.filters, [c]: f } }))}
             values={['select', 'multi'].includes(col.type) ? columnValues(col.type, cells).map(value => ({ value, count: cells.filter(x => col.type === 'multi' ? cellValues(x).includes(value) : x.trim() === value).length })) : []}
           />, spot, `column-${t}-${c}`)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TextT, Hash, TagSimple, ListBullets, CalendarBlank, CheckSquare, LinkSimple, SortAscending, SortDescending, FunnelSimple, FunnelSimpleX, CaretRight, Check, MagicWand } from '@phosphor-icons/react'
+import { TextT, Hash, TagSimple, ListBullets, CalendarBlank, CheckSquare, LinkSimple, SortAscending, SortDescending, FunnelSimple, FunnelSimpleX, CaretRight, Check, MagicWand, HandGrabbing } from '@phosphor-icons/react'
 import { EmptyMessage, EMPTY } from './EmptyState.jsx'
 import { Button } from './ui/button.jsx'
 import { Checkbox } from './ui/checkbox.jsx'
@@ -21,19 +21,20 @@ export const TYPE_ICONS = { text: TextT, number: Hash, select: TagSimple, multi:
 // none while the types can't be saved), the type's filter (`filter`,
 // `onFilter(filter | null)`, lib/tables.js `cellPasses`): a select's or multi-select's values to tick (`values`:
 // [{ value, count }]), a number's Min and Max, a date's From and To, a checkbox's All / Not done / Done; text and links
-// have none; Clear filter shows every row again), then Sort (`sort` 'asc' | 'desc' | null for Manual, the note's order; `onSort`).
-export default function TableColumn({ name, type, detected, picked, onType, sort, onSort, filter, onFilter, values }) {
+// have none; Clear filter shows every row again), then Sort by (the table's sort, the same in every column's popover:
+// `sort` { col, dir } or null for Manual, the note's order; `columns` the table's, `col` this one's index; `onSort`).
+export default function TableColumn({ name, type, detected, picked, onType, columns, col, sort, onSort, filter, onFilter, values }) {
   const [open, setOpen] = useSingleOpen()
   const filtering = isFiltering(filter)
-  const Icon = filtering ? FunnelSimple : sort === 'asc' ? SortAscending : sort === 'desc' ? SortDescending : TYPE_ICONS[type]
-  const [asc, desc] = SORT_LABELS[type]
+  const dir = sort?.col === col ? sort.dir : null // this column sorts the table
+  const Icon = filtering ? FunnelSimple : dir === 'asc' ? SortAscending : dir === 'desc' ? SortDescending : TYPE_ICONS[type]
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost" size="icon" {...own}
           aria-label={`${name || 'Column'}: ${typeLabel(type)}, sort and filter`} tooltip="Type, sort and filter"
-          className={cn('size-control-sm align-middle', filtering || sort ? 'text-primary' : 'text-muted-foreground')}
+          className={cn('size-control-sm align-middle', filtering || dir ? 'text-primary' : 'text-muted-foreground')}
         >
           <Icon weight={filtering ? 'fill' : 'regular'} />
         </Button>
@@ -51,9 +52,7 @@ export default function TableColumn({ name, type, detected, picked, onType, sort
           )}
         </>}
         <Separator />
-        <Label>Sort</Label>
-        <Segmented stretch label="Sort" value={sort ?? 'none'} onChange={v => onSort(v === 'none' ? null : v)}
-          options={[['none', 'Manual'], ['asc', asc, SortAscending], ['desc', desc, SortDescending]]} />
+        <SortPicker columns={columns} sort={sort} onSort={onSort} />
       </PopoverContent>
     </Popover>
   )
@@ -86,6 +85,51 @@ function TypePicker({ type, detected, picked, onType }) {
             )
           })}
         </ListBox>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+// Sort by, opening a sub popover on its side: Manual, then every column of the table, the sorting one ticked, and under
+// them, while one sorts, its type's two directions (A–Z / Z–A, 1–9 / 9–1, Oldest / Newest, Open / Done first). Picking
+// another column keeps the direction, ascending at first
+function SortPicker({ columns, sort, onSort }) {
+  const [open, setOpen] = useState(false)
+  const current = sort && columns[sort.col]
+  const labels = current && SORT_LABELS[current.type]
+  const tick = on => on && <Check className="mr-space-sm text-primary" />
+  const name = (c, i) => c.name || `Column ${i + 1}`
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" className="w-full justify-start font-normal">
+          {sort?.dir === 'desc' ? <SortDescending /> : <SortAscending />} Sort by
+          <span className="ml-auto truncate text-muted-foreground">{current ? `${name(current, sort.col)} ${labels[sort.dir === 'desc' ? 1 : 0]}` : 'Manual'}</span>
+          <CaretRight className="text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent side="right" align="start" sideOffset={8} {...own}>
+        <ListBox>
+          <li><ListRow icon={<HandGrabbing />} title="Manual" onClick={() => onSort(null)} trailing={tick(!current)} /></li>
+          {columns.map((c, i) => {
+            const TypeIcon = TYPE_ICONS[c.type]
+            return (
+              <li key={i}>
+                <ListRow icon={<TypeIcon />} title={name(c, i)} onClick={() => onSort({ col: i, dir: sort?.dir ?? 'asc' })} trailing={tick(current && sort.col === i)} />
+              </li>
+            )
+          })}
+        </ListBox>
+        {current && <>
+          <Separator className="my-space-sm" />
+          <ListBox>
+            {[['asc', SortAscending], ['desc', SortDescending]].map(([d, DirIcon], k) => (
+              <li key={d}>
+                <ListRow icon={<DirIcon />} title={labels[k]} onClick={() => onSort({ col: sort.col, dir: d })} trailing={tick(sort.dir === d)} />
+              </li>
+            ))}
+          </ListBox>
+        </>}
       </PopoverContent>
     </Popover>
   )
