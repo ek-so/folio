@@ -460,11 +460,15 @@ export default function App() {
   }
 
   // Version history's Restore: the note at `path` back to a version's `text`, and to its name when it had another then
-  // (a taken one gets a number), as local changes like any rename and edit
+  // (a taken one gets a number), as local changes like any rename and edit; its tables' settings follow their columns' names then
   function restoreVersion(path, version, text) {
     const item = fileItem(path)
     const to = version.path === path ? path : freeTarget(changes, item, version.path)
-    const write = ch => editNote(ch, repo.remote?.files ?? {}, to, () => text, links.remoteText)
+    const write = ch => {
+      let before = text
+      const next = editNote(ch, repo.remote?.files ?? {}, to, now => { before = now; return text }, links.remoteText)
+      return tables.edited(to, before, text)(next)
+    }
     if (to === path) {
       window.dispatchEvent(new Event('folio:flush')) // typing in an open note first
       update(write)
@@ -752,6 +756,7 @@ export default function App() {
               edited={changes.edits[entry.orig]}
               onEdit={(content, original) =>
                 update(ch => setEdit(ch, virtual[selectedFile], content, original))}
+              onEdited={(before, after) => update(tables.edited(selectedFile, before, after))}
               onNavigate={openFolder}
               onOpenFile={setSelectedFile}
               columns={fileMoves}

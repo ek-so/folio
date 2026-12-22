@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { getBlob, isNetworkError, isNotText } from '../lib/github.js'
 import { withFixedDates } from '../lib/markdown.js'
+import { noteTables } from '../lib/noteTables.js'
 import { withKeys, withKeysFirst } from '../lib/frontmatter.js'
 
 const SAVE_DELAY_MS = 400
@@ -15,15 +16,19 @@ const fetchOriginal = sha => sha === null ? Promise.resolve('') : getBlob(sha)
 // ends, or the note closes before it does, every date in the note is written in one form
 // (`withFixedDates`) and, when the text was changed, the properties `required` (a planner's date and repeat) it lacks come back, empty
 // (put in `order`, a planner's: description, date, repeat on top);
-// closing the tab saves the typing as it is.
-export function useNote(entry, edited, onEdit, required, order) {
+// closing the tab saves the typing as it is. `onEdited(before, after)` then gets the text as it was and is, for what's kept
+// by what the text says (table settings, by column names): not while typing, when a half-typed table isn't one. It's
+// told early when the app goes to the background or before a sync or a rename, unless a table is broken just then.
+export function useNote(entry, edited, onEdit, required, order, onEdited) {
   const [content, setContent] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null) // why it can't be shown: 'offline' | 'notText' | 'failed'; null when it is
   const originalRef = useRef(null)
   const pendingRef = useRef(null)
   const onEditRef = useRef(onEdit)
+  const onEditedRef = useRef(onEdited)
   const latestRef = useRef(null) // the text as shown
+  const toldRef = useRef(null) // while editing, the text `onEdited` last knew
   const editingRef = useRef(false)
   const startRef = useRef(null)
   const finishRef = useRef(null) // optional formatting limited to the edited accordion // the text when editing began
@@ -38,6 +43,7 @@ export function useNote(entry, edited, onEdit, required, order) {
   const retries = useRef(new Set()) // 'online' listeners loading a version again: removed when the note closes
 
   useEffect(() => { onEditRef.current = onEdit }, [onEdit])
+  useEffect(() => { onEditedRef.current = onEdited }, [onEdited])
 
   function show(value) {
     latestRef.current = value
@@ -48,6 +54,22 @@ export function useNote(entry, edited, onEdit, required, order) {
     if (pendingRef.current === null || originalRef.current === null) return
     onEditRef.current(pendingRef.current, originalRef.current)
     pendingRef.current = null
+  }
+
+  function tellEdited() {
+    const [before, after] = [toldRef.current, latestRef.current]
+    if (before === null || before === after) return
+    toldRef.current = after
+    onEditedRef.current?.(before, after)
+  }
+
+  // Interrupted: saves the typing, and tells of it only while every table is still one
+  function pause() {
+    flush()
+    const [before, after] = [toldRef.current, latestRef.current]
+    if (before === null || before === after) return
+    const count = text => noteTables(text).filter(Boolean).length
+    if (count(after) >= count(before)) tellEdited()
   }
 
   // GitHub's version `sha`: the first one shows this device's text (or it); a later one (e.g. after Sync) is shown only
@@ -78,15 +100,19 @@ export function useNote(entry, edited, onEdit, required, order) {
   useEffect(() => {
     load(entry.sha)
 
-    window.addEventListener('pagehide', flush)
-    window.addEventListener('folio:flush', flush)
+    const hidden = () => { if (document.visibilityState === 'hidden') pause() }
+    window.addEventListener('pagehide', pause)
+    window.addEventListener('folio:flush', pause)
+    document.addEventListener('visibilitychange', hidden)
     return () => {
-      window.removeEventListener('pagehide', flush)
-      window.removeEventListener('folio:flush', flush)
+      window.removeEventListener('pagehide', pause)
+      window.removeEventListener('folio:flush', pause)
+      document.removeEventListener('visibilitychange', hidden)
       for (const retry of retries.current) window.removeEventListener('online', retry)
       const done = fixed()
-      if (done !== latestRef.current) pendingRef.current = done
+      if (done !== latestRef.current) pendingRef.current = latestRef.current = done
       flush()
+      tellEdited()
     }
   }, [])
 
@@ -136,13 +162,16 @@ export function useNote(entry, edited, onEdit, required, order) {
   function beginEdit(finish = null) {
     finishRef.current = finish
     editingRef.current = true
-    startRef.current = latestRef.current
+    startRef.current = toldRef.current = latestRef.current
   }
 
   function endEdit() {
     const done = fixed()
     editingRef.current = false
     if (done !== latestRef.current) change(done)
+    flush()
+    tellEdited()
+    toldRef.current = null
   }
 
   return { content, change, loading, loadError, beginEdit, endEdit }

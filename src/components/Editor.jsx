@@ -37,8 +37,8 @@ const LOAD_ERRORS = {
   failed: "Couldn't open this note: GitHub didn't send it. Try again later.",
 }
 
-export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes, onEditNotes, tagColors, edited, onEdit, onNavigate, onOpenFile, columns, valueScope, backlinks, locked, isLocked, onToggleLock, editAt, onEditAtDone, onAttach }) {
-  const { content, change, loading, loadError, beginEdit, endEdit } = useNote(entry, edited, onEdit, valueScope?.required, valueScope?.order)
+export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes, onEditNotes, tagColors, edited, onEdit, onEdited, onNavigate, onOpenFile, columns, valueScope, backlinks, locked, isLocked, onToggleLock, editAt, onEditAtDone, onAttach }) {
+  const { content, change, loading, loadError, beginEdit, endEdit } = useNote(entry, edited, onEdit, valueScope?.required, valueScope?.order, onEdited)
   // A property's change made on the text as it is after the one just before it, so two in one tap (a date and its
   // reminder) both stay
   const latest = useRef(content)

@@ -22,6 +22,7 @@ import CountSubmenu, { countLabel } from './CountSubmenu.jsx'
 import ProgressRing from './ui/progress-ring.jsx'
 import WidgetPropertyEditor from './WidgetPropertyEditor.jsx'
 import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, columnCount, countsWithValue, cellValues, checkboxText, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
+import { cellText, tableParts } from '../lib/noteTables.js'
 import { toast } from 'sonner'
 import { useTablesContext } from '../hooks/useTables.js'
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core'
@@ -297,14 +298,6 @@ function dropped(content, lists, blocks, active, over, after) {
   return moveListItem(content, lists, [Number(kind), Number(from)], String(over.id).split(':').map(Number), after)
 }
 
-// A table cell's text as read: its link and date badges' spots count as what they show
-function cellText(cell) {
-  const copy = cell.cloneNode(true)
-  copy.querySelectorAll('.link-spot').forEach(s => s.replaceWith(s.dataset.text ?? ''))
-  copy.querySelectorAll('.date-spot').forEach(s => s.replaceWith(s.dataset.label ?? ''))
-  return copy.textContent.trim()
-}
-
 // A cell that is only a link
 const onlyLink = cell => cell.querySelectorAll('.link-spot').length === 1 && !cell.textContent.trim()
 
@@ -320,9 +313,9 @@ const CELL_TYPES = ['select', 'multi', 'date', 'checkbox'] // shown as badges or
 // out); `edit` ({ start, raw }: where the table's markdown is in `content`) only when its rows line up with the markdown's
 function tableColumns(root, content, picked) {
   return [...root.querySelectorAll('table')].map((table, t) => {
-    const heads = [...(table.tHead?.rows[0]?.cells ?? [])]
-    const rows = [...(table.tBodies[0]?.rows ?? [])]
-    if (!heads.length || !rows.length) return null
+    const parts = tableParts(table)
+    if (!parts) return null
+    const { heads, rows } = parts
     const cells = rows.map(tr => [...tr.cells].map(td => ({ text: cellText(td), link: onlyLink(td) })))
     const block = table.closest('[data-src]')
     const start = Number(block?.dataset.src)
