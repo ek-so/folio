@@ -23,15 +23,21 @@ export function emojiColor(emoji) {
   return color
 }
 
-// The hue of each --tag-N, read from index.css (oklch(L C h)), so the colors stay defined in one place
+// The hue of each --tag-N, read from index.css, so the colors stay defined in one place
 function tagHues() {
   const style = getComputedStyle(document.documentElement)
   const hues = []
   for (let i = 0; ; i++) {
-    const match = style.getPropertyValue(`--tag-${i}`).match(/oklch\(\s*[\d.]+\s+[\d.]+\s+([\d.]+)/)
-    if (!match) return hues
-    hues.push(Number(match[1]))
+    const hue = oklchHue(style.getPropertyValue(`--tag-${i}`))
+    if (hue === null) return hues
+    hues.push(hue)
   }
+}
+
+// The hue of an oklch() color as written or as the build minifies it ("oklch(0.65 0.15 27)", "oklch(65% .15 27)"), or null
+export function oklchHue(value) {
+  const match = value.match(/oklch\(\s*\S+\s+\S+\s+([\d.]+)/)
+  return match ? Number(match[1]) : null
 }
 
 const MIN_CHROMA = 0.05 // below it a pixel is grey (or near it) and doesn't vote

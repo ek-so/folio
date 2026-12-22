@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dominantTag } from './emojiColor.js'
+import { dominantTag, oklchHue } from './emojiColor.js'
 
 const HUES = [27, 55, 85, 125, 155, 190, 235, 265, 305, 350]
 // RGBA pixels: [r, g, b, a, count]
@@ -16,5 +16,10 @@ describe('emojiColor', () => {
   it('has no color for grey or empty emojis', () => {
     expect(dominantTag(pixels([30, 30, 30, 255, 20], [200, 200, 200, 255, 20]), HUES)).toBeNull()
     expect(dominantTag(pixels([0, 0, 0, 0, 20]), HUES)).toBeNull()
+  })
+  it('reads a tag hue as written and as the build minifies it', () => {
+    expect(oklchHue(' oklch(0.65 0.15 27)')).toBe(27)
+    expect(oklchHue('oklch(65% .15 27)')).toBe(27)
+    expect(oklchHue('')).toBeNull()
   })
 })
