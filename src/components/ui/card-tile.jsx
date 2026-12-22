@@ -7,13 +7,14 @@ export function TileIcon({ tint, children }) {
   return <span style={tint?.style} className={cn('flex size-12 shrink-0 items-center justify-center rounded-sm transition-colors', tint?.className)}>{children}</span>
 }
 
-// The menu floats above the full-width label. Only its button intercepts clicks.
+// The menu floats above the full-width label, on a gradient of the card's color. Only its button intercepts clicks.
+// `iconTile`: no gradient, as nothing runs under it there (the label is below the icon) and the tile's own color changes on hover.
 export function CardMenuOverlay({ children, iconTile = false }) {
   return (
     <div className={cn(
-      'pointer-events-none absolute z-10 rounded-sm bg-linear-to-r from-transparent pl-space-lg [&_button]:pointer-events-auto',
+      'pointer-events-none absolute z-10 [&_button]:pointer-events-auto',
       'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:has-[[data-state=open]]:opacity-100',
-      iconTile ? 'right-1 top-1 via-background via-45% to-background' : 'right-2.5 top-2.5 via-card via-45% to-card',
+      iconTile ? 'right-1 top-1' : 'right-2.5 top-2.5 rounded-sm bg-linear-to-r from-transparent via-card via-45% to-card pl-space-lg',
     )}>
       {children}
     </div>
