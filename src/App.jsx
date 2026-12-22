@@ -114,7 +114,9 @@ export default function App() {
   const tablesInfo = useMemo(() => ({
     of: tables.of,
     sortOf: tables.sortOf,
+    countsOf: tables.countsOf,
     onSort: tables.canEdit ? (path, header, sort) => update(tables.setSort(path, header, sort)) : undefined,
+    onCounts: tables.canEdit ? (path, header, names) => update(tables.setCounts(path, header, names)) : undefined,
     onType: tables.canEdit ? (path, column, type) => update(tables.setType(path, column, type)) : undefined,
     onOptions: tables.canEdit ? (path, column, type, options) => update(tables.setOptions(path, column, type, options)) : undefined,
     onColor: tables.canEdit ? (path, column, value, color) => update(tables.setColor(path, column, value, color)) : undefined,

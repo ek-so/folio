@@ -18,8 +18,10 @@ import { Badge } from './ui/badge.jsx'
 import ImageHandle from './ImageHandle.jsx'
 import TableColumn from './TableColumn.jsx'
 import TableCell from './TableCell.jsx'
+import CountSubmenu from './CountSubmenu.jsx'
+import ProgressRing from './ui/progress-ring.jsx'
 import WidgetPropertyEditor from './WidgetPropertyEditor.jsx'
-import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, cellValues, checkboxText, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
+import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, columnCount, cellValues, checkboxText, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
 import { toast } from 'sonner'
 import { useTablesContext } from '../hooks/useTables.js'
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core'
@@ -38,7 +40,7 @@ function caretAt(x, y) {
 // Two taps within this time and distance count as a double tap
 export const DOUBLE_TAP_MS = 350
 // What in the preview handles its own taps (a link, an accordion's summary, a grip, a table's menus): never a double tap
-export const OWN_CLICKS = 'a, img, summary, .link-spot, .list-grip, .block-grip, .item-menu, .row-grip, .row-menu, .column-grip, .image-handle, .table-column, .table-cell, .table-filter-empty'
+export const OWN_CLICKS = 'a, img, summary, .link-spot, .list-grip, .block-grip, .item-menu, .row-grip, .row-menu, .column-grip, .image-handle, .table-column, .table-cell, .table-filter-empty, .table-counts'
 const DOUBLE_TAP_PX = 30
 
 const LONG_WORD = /(\S{16,})/
@@ -312,7 +314,8 @@ const CELL_TYPES = ['select', 'multi', 'date', 'checkbox'] // shown as badges or
 // Every table with a header gets a `.table-column` spot in each header cell (TableColumn: `data-table`, the table's
 // index among the note's tables, `data-col`); a select's, multi-select's, date's or checkbox's cell gets a `.table-cell`
 // spot in place of its text (kept hidden) (TableCell: `data-row`, its body row); a number's is aligned right. A column's type is the
-// one picked for its name (`picked`: lib/tables.js), else what its cells look like. Returns, per table index,
+// one picked for its name (`picked`: lib/tables.js), else what its cells look like. Last, a hidden line for its counts (`.table-counts`, a `.table-count` spot per column), shown
+// while it counts any. Returns, per table index,
 // { columns: [{ name, type, detected, picked, ordered }], texts: each body row's cells' text, edit } (each body row's `data-row` its index; null for a table left
 // out); `edit` ({ start, raw }: where the table's markdown is in `content`) only when its rows line up with the markdown's
 function tableColumns(root, content, picked) {
@@ -340,6 +343,7 @@ function tableColumns(root, content, picked) {
       // Its own content stays, hidden: the note's date badges and images are matched to the text by their order
       if (CELL_TYPES.includes(type)) td.innerHTML = `<span hidden>${td.innerHTML}</span><span class="table-cell" data-table="${t}" data-row="${r}" data-col="${c}"></span>`
     }))
+    table.insertAdjacentHTML('beforeend', `<tfoot><tr class="table-counts" hidden>${columns.map(({ type }, c) => `<td${type === 'number' ? ' class="table-number"' : ''}><span class="table-count" data-table="${t}" data-col="${c}"></span></td>`).join('')}</tr></tfoot>`)
     return { columns, texts: cells.map(r => r.map(c => c.text)), edit: md && md.length === rows.length ? { start, raw } : null }
   })
 }
@@ -381,6 +385,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   const [handles, setHandles] = useState([]) // image spots for ImageHandle
   const [columnSpots, setColumnSpots] = useState([]) // table header spots for TableColumn
   const [cellSpots, setCellSpots] = useState([]) // table cell spots for TableCell
+  const [countSpots, setCountSpots] = useState([]) // tables' count line spots for ProgressRing
   const [tableViews, setTableViews] = useState({}) // { table: { filters: { col: filter }, sort } }, while the note is open (`sort` only while sorts can't be saved)
   const [editingColumn, setEditingColumn] = useState(null) // { t, c }: the table column whose values are in the dialog (here, not in its header: a change redraws the table)
   const tableSettings = useTablesContext()
@@ -513,6 +518,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     setHandles([...ref.current.querySelectorAll('.image-handle')])
     setColumnSpots([...ref.current.querySelectorAll('.table-column')])
     setCellSpots([...ref.current.querySelectorAll('.table-cell')])
+    setCountSpots([...ref.current.querySelectorAll('.table-count')])
   }, [withImages])
 
   const [editorHost, setEditorHost] = useState(null)
@@ -558,6 +564,19 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     return sort && data.columns[sort.col] ? sortedRows(data.columns[sort.col].type, data.texts.map(r => r[sort.col] ?? ''), sort.dir, picked[data.columns[sort.col].name]?.options) : data.texts.map((_, r) => r)
   }
 
+  // Whether a table's filters all let a row show
+  const rowShows = (t, r) => Object.entries(tableViews[t]?.filters ?? {}).every(([c, f]) => !tables[t].columns[c] || cellPasses(tables[t].columns[c].type, tables[t].texts[r][c] ?? '', f))
+
+  // The columns each table's count line counts, by name: saved as its sort is
+  const counted = tables.map((data, t) => data ? tableSettings.countsOf(path, keys[t]).filter(name => data.columns.some(c => c.name === name)) : [])
+  const countedKey = JSON.stringify(counted)
+  useLayoutEffect(() => {
+    ref.current.querySelectorAll('table').forEach((table, t) => {
+      const line = table.querySelector('.table-counts')
+      if (line) line.hidden = !counted[t]?.length
+    })
+  }, [withImages, countedKey])
+
   // Rows sorted by a column, those a filter leaves out hidden; a table with none left says so in a row of its own
   useLayoutEffect(() => {
     ref.current.querySelectorAll('table').forEach((table, t) => {
@@ -570,7 +589,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
       table.classList.toggle('table-filtered', Object.values(view.filters ?? {}).some(isFiltering)) // its rows can't be dragged (placeRowGrips)
       orderOf(t).forEach(r => body.append(rows[r]))
       rows.forEach((tr, r) => {
-        tr.hidden = !Object.entries(view.filters ?? {}).every(([c, f]) => !data.columns[c] || cellPasses(data.columns[c].type, data.texts[r][c] ?? '', f))
+        tr.hidden = !rowShows(t, r)
       })
       if (rows.every(tr => tr.hidden)) {
         body.insertAdjacentHTML('beforeend', `<tr class="table-filter-empty"><td colspan="${data.columns.length}">No rows match the filters.</td></tr>`)
@@ -879,8 +898,11 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
         const { list, item, block } = spot.dataset
         if (block !== undefined) {
           const noun = blockNoun(spot.parentElement)
+          const t = noun === 'table' ? spot.parentElement.querySelector('.table-counts .table-count')?.dataset.table : undefined
           return createPortal(
-            <BlockMenu noun={noun} removes={noun === 'heading' ? 'Everything under it, down to the next heading of its level or higher, goes with it.' : undefined} onRemove={() => onChange(removeBlock(content, blocks, Number(block)))} />,
+            <BlockMenu noun={noun} removes={noun === 'heading' ? 'Everything under it, down to the next heading of its level or higher, goes with it.' : undefined}
+              extra={tables[t] && tableSettings.onCounts && <CountSubmenu columns={tables[t].columns} counted={counted[t]} onChange={names => tableSettings.onCounts(path, keys[t], names)} />}
+              onRemove={() => onChange(removeBlock(content, blocks, Number(block)))} />,
             spot, `menu-block-${block}`)
         }
         const target = lists[list]?.items[item]
@@ -927,6 +949,13 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
             type={col.type} name={col.name} text={tables[t].texts[r][c] ?? ''} column={column}
             onChange={onChange && tables[t].edit ? text => { writeCells(t, [{ row: Number(r), col: Number(c), text }]); column.onWrite(text) } : undefined}
           />, spot, `cell-${t}-${r}-${c}`)
+      })}
+      {countSpots.map(spot => {
+        const { table: t, col: c } = spot.dataset
+        const col = tables[t]?.columns[c]
+        if (!col || !counted[t].includes(col.name)) return null
+        const { done, total } = columnCount(col.type, tables[t].texts.filter((_, r) => rowShows(t, r)).map(r => r[c] ?? ''))
+        return createPortal(<ProgressRing done={done} total={total} label={`${done} of ${total} ${col.type === 'checkbox' ? 'checked' : 'filled in'}`} />, spot, `count-${t}-${c}`)
       })}
       {handles.map(spot => createPortal(
         <ImageHandle spot={spot} onResize={width => onChange(withImageWidth(content, imageSpans(content)[Number(spot.dataset.image)], width))} />, spot, `image-${spot.dataset.image}`))}

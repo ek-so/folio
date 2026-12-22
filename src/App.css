@@ -107,6 +107,9 @@
 .editor-preview table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 14px; }
 .editor-preview { --cell-pad: 6px; }
 .editor-preview th, .editor-preview td { padding: var(--cell-pad) 8px; min-width: 3rem; max-width: 20rem; border: 1px solid var(--border); text-align: left; vertical-align: middle; }
+/* A table's count line (`.table-counts`, ProgressRing), its last */
+.editor-preview .table-count { display: flex; }
+.editor-preview .table-number .table-count { justify-content: flex-end; }
 /* A row's drag handle (ListGrip, `.row-grip`) in the note's left gutter, as a block's, level with its row and centred on
    it (MarkdownPreview places it): with a mouse shown while the row or the grip is hovered (`data-hover`), on touch always,
    faint; none while a filter is on in its table. Its drop line: the accent along the top or

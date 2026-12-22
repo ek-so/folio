@@ -2,9 +2,11 @@
 // how a cell changed from the preview is written back into the note. The cells' text stays the content (in the note);
 // a type picked for a column is only how Folio shows it, kept in `.folio/tables.json`:
 //   { "tables": { "Notes/Tasks.md": { "Status": { "type": "select", "colors": { "Done": 3 }, "options": ["Todo", "Done"] } } },
-//     "sorts": { "Notes/Tasks.md": { "Status | Task": { "col": "Status", "dir": "asc" } } } }
+//     "sorts": { "Notes/Tasks.md": { "Status | Task": { "col": "Status", "dir": "asc" } } },
+//     "counts": { "Notes/Tasks.md": { "Status | Task": ["Status"] } } }
 // per note, per column name (every table of the note with a column of that name); `options`: a select's or multi-select's
-// values in the user's order, offered even while no row has them, and the order the column sorts in; a table's sort per note and header row.
+// values in the user's order, offered even while no row has them, and the order the column sorts in; a table's sort, and the columns its
+// count line counts, per note and header row.
 // Without a picked type, a column gets the one its cells look like (`detectType`); deleting .folio only brings those
 // back, and every table's rows in the note's order (Manual).
 
@@ -25,10 +27,10 @@ export const typeLabel = type => COLUMN_TYPES.find(([t]) => t === type)?.[1] ?? 
 
 // --- Settings ---
 
-// The settings a file's text holds, { columns, sorts }: empty for no file (undefined), null for text that can't be read
+// The settings a file's text holds, { columns, sorts, counts }: empty for no file (undefined), null for text that can't be read
 // (never saved over)
 export function parseTables(text) {
-  if (text === undefined) return { columns: {}, sorts: {} }
+  if (text === undefined) return { columns: {}, sorts: {}, counts: {} }
   try {
     const data = JSON.parse(text)
     const tables = data?.tables ?? {}
@@ -55,7 +57,15 @@ export function parseTables(text) {
       const kept = Object.fromEntries(Object.entries(byHeader).filter(([, v]) => typeof v?.col === 'string' && DIRS.has(v.dir)).map(([h, v]) => [orderedKey(h), { col: v.col, dir: v.dir }]))
       if (Object.keys(kept).length) sorts[path] = kept
     }
-    return { columns, sorts }
+    const counts = {}
+    for (const [path, byHeader] of Object.entries(isMap(data?.counts) ? data.counts : {})) {
+      if (!isMap(byHeader)) continue
+      const kept = Object.fromEntries(Object.entries(byHeader)
+        .map(([h, names]) => [h, Array.isArray(names) ? [...new Set(names.filter(n => typeof n === 'string'))] : []])
+        .filter(([, names]) => names.length))
+      if (Object.keys(kept).length) counts[path] = kept
+    }
+    return { columns, sorts, counts }
   } catch {
     return null
   }
@@ -64,8 +74,11 @@ export function parseTables(text) {
 const isMap = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const DIRS = new Set(['asc', 'desc'])
 const sorted = obj => Object.fromEntries(Object.entries(obj).sort(([a], [b]) => a.localeCompare(b)))
-export const serializeTables = ({ columns, sorts }) =>
-  JSON.stringify(Object.keys(sorts).length ? { tables: sorted(columns), sorts: sorted(sorts) } : { tables: sorted(columns) }, null, 2) + '\n'
+export const serializeTables = ({ columns, sorts, counts }) => JSON.stringify({
+  tables: sorted(columns),
+  ...(Object.keys(sorts).length && { sorts: sorted(sorts) }),
+  ...(Object.keys(counts).length && { counts: sorted(counts) }),
+}, null, 2) + '\n'
 
 // `settings` with `edit(column settings) => settings` applied to `path`'s column `name`; empty ones are dropped
 function withColumn(settings, path, name, edit) {
@@ -118,22 +131,27 @@ export function tableKeys(headers) {
 // How a table (`header`: headerKey) is sorted: { col: a column's name, dir } (Sort in its column's menu), or null for
 // Manual, its rows in the note's order. A table whose header no longer has that column shows Manual
 export const sortOf = (settings, path, header) => settings?.sorts[path]?.[header] ?? null
-export function withTableSort(settings, path, header, sort) {
-  const byHeader = { ...settings.sorts[path], [header]: sort ?? undefined }
-  if (!sort) delete byHeader[header]
-  const sorts = { ...settings.sorts, [path]: byHeader }
-  if (!Object.keys(byHeader).length) delete sorts[path]
-  return { ...settings, sorts }
+export const withTableSort = (settings, path, header, sort) => withTableSetting(settings, 'sorts', path, header, sort)
+
+// The names of the columns a table's count line counts; none: the table has no count line
+export const countsOf = (settings, path, header) => settings?.counts[path]?.[header] ?? []
+export const withTableCounts = (settings, path, header, names) => withTableSetting(settings, 'counts', path, header, names.length ? names : null)
+
+// `settings` with a table's `value` in `kind` ('sorts' or 'counts'); null takes it out
+function withTableSetting(settings, kind, path, header, value) {
+  const byHeader = { ...settings[kind][path], [header]: value }
+  if (!value) delete byHeader[header]
+  const map = { ...settings[kind], [path]: byHeader }
+  if (!Object.keys(byHeader).length) delete map[path]
+  return { ...settings, [kind]: map }
 }
 
 // The settings follow their note when it moves, and go with it when it's deleted
-export const movedTables = (s, from, to, isDir) => ({ columns: movedMap(s.columns, from, to, isDir), sorts: movedMap(s.sorts, from, to, isDir) })
+const eachMap = (s, edit) => ({ columns: edit(s.columns), sorts: edit(s.sorts), counts: edit(s.counts) })
+export const movedTables = (s, from, to, isDir) => eachMap(s, map => movedMap(map, from, to, isDir))
 // A copy of the note `from` at `to` starts with the same settings
-export const copiedTables = (s, from, to) => {
-  const copied = map => map[from] ? { ...map, [to]: map[from] } : map
-  return { columns: copied(s.columns), sorts: copied(s.sorts) }
-}
-export const removedTables = (s, path, isDir) => ({ columns: removedMap(s.columns, path, isDir), sorts: removedMap(s.sorts, path, isDir) })
+export const copiedTables = (s, from, to) => eachMap(s, map => map[from] ? { ...map, [to]: map[from] } : map)
+export const removedTables = (s, path, isDir) => eachMap(s, map => removedMap(map, path, isDir))
 
 // --- Values ---
 
@@ -162,6 +180,13 @@ export function cellValue(type, text) {
     default: return text.trim()
   }
 }
+
+// What a table's count line says of a column (`texts`: its cells in the rows shown): how many are checked (a checkbox's)
+// or filled in (any other type's), out of all of them
+export const columnCount = (type, texts) => ({
+  done: texts.filter(t => type === 'checkbox' ? isChecked(t) : t.trim()).length,
+  total: texts.length,
+})
 
 // The text a ticked or cleared checkbox writes, in the column's own words (yes / no, true / false, [x] / [ ], or a mark
 // and nothing)
