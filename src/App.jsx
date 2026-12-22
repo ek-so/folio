@@ -116,6 +116,7 @@ export default function App() {
     sortOf: tables.sortOf,
     onSort: tables.canEdit ? (path, header, sort) => update(tables.setSort(path, header, sort)) : undefined,
     onType: tables.canEdit ? (path, column, type) => update(tables.setType(path, column, type)) : undefined,
+    onOptions: tables.canEdit ? (path, column, type, options) => update(tables.setOptions(path, column, type, options)) : undefined,
     onColor: tables.canEdit ? (path, column, value, color) => update(tables.setColor(path, column, value, color)) : undefined,
   }), [tables.canEdit, tables.key])
   const iconsInfo = useMemo(() => ({ iconOf: icons.iconOf, onSet: icons.canEdit ? (path, emoji) => update(icons.set(path, emoji)) : undefined }), [icons.canEdit, icons.key])
@@ -309,7 +310,7 @@ export default function App() {
   }
 
   const { relocate, handleRename, handleMove, handleDropMove, moveAll, githubUrl, handleDuplicate } = useFileActions({
-    repo, links, guarded, relocated, trails, followTrails, filesOf, freeTarget, repoName: auth.repo,
+    repo, links, guarded, relocated, trails, followTrails, filesOf, freeTarget, repoName: auth.repo, tables,
   })
 
   const saveViews = next => { if (viewsReady) update(config.write(VIEWS_PATH, serializeViews(next))) }

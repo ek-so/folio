@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TextT, Hash, TagSimple, ListBullets, CalendarBlank, CheckSquare, LinkSimple, SortAscending, SortDescending, FunnelSimple, FunnelSimpleX, CaretRight, Check, MagicWand, HandGrabbing } from '@phosphor-icons/react'
+import { TextT, Hash, TagSimple, ListBullets, CalendarBlank, CheckSquare, LinkSimple, SortAscending, SortDescending, FunnelSimple, FunnelSimpleX, CaretRight, Check, MagicWand, HandGrabbing, PencilSimple } from '@phosphor-icons/react'
 import { EmptyMessage, EMPTY } from './EmptyState.jsx'
 import { Button } from './ui/button.jsx'
 import { Checkbox } from './ui/checkbox.jsx'
@@ -10,7 +10,7 @@ import { Popover, PopoverTrigger, PopoverContent } from './ui/popover.jsx'
 import { Segmented } from './ui/segmented.jsx'
 import { Separator } from './ui/separator.jsx'
 import { useSingleOpen } from '../hooks/useSingleOpen.jsx'
-import { COLUMN_TYPES, SORT_LABELS, typeLabel, isFiltering } from '../lib/tables.js'
+import { COLUMN_TYPES, sortLabels, typeLabel, isFiltering } from '../lib/tables.js'
 import { cn, own } from '@/lib/utils.js'
 
 export const TYPE_ICONS = { text: TextT, number: Hash, select: TagSimple, multi: ListBullets, date: CalendarBlank, checkbox: CheckSquare, link: LinkSimple }
@@ -21,9 +21,10 @@ export const TYPE_ICONS = { text: TextT, number: Hash, select: TagSimple, multi:
 // none while the types can't be saved), the type's filter (`filter`,
 // `onFilter(filter | null)`, lib/tables.js `cellPasses`): a select's or multi-select's values to tick (`values`:
 // [{ value, count }]), a number's Min and Max, a date's From and To, a checkbox's All / Not checked / Checked; text and links
-// have none; Clear filter shows every row again), then Sort by (the table's sort, the same in every column's popover:
+// have none; Clear filter shows every row again), Edit values (a select's or multi-select's, with `onEditValues`,
+// which opens their dialog), then Sort by (the table's sort, the same in every column's popover:
 // `sort` { col, dir } or null for Manual, the note's order; `columns` the table's, `col` this one's index; `onSort`).
-export default function TableColumn({ name, type, detected, picked, onType, columns, col, sort, onSort, filter, onFilter, values }) {
+export default function TableColumn({ name, type, detected, picked, onType, columns, col, sort, onSort, filter, onFilter, values, onEditValues }) {
   const [open, setOpen] = useSingleOpen()
   const filtering = isFiltering(filter)
   const dir = sort?.col === col ? sort.dir : null // this column sorts the table
@@ -48,6 +49,11 @@ export default function TableColumn({ name, type, detected, picked, onType, colu
           {filtering && (
             <Button variant="ghost" className="w-full justify-start" onClick={() => onFilter(null)}>
               <FunnelSimpleX /> Clear filter
+            </Button>
+          )}
+          {onEditValues && (
+            <Button variant="ghost" className="w-full justify-start font-normal" onClick={() => { setOpen(false); onEditValues() }}>
+              <PencilSimple /> Edit values
             </Button>
           )}
         </>}
@@ -91,12 +97,12 @@ function TypePicker({ type, detected, picked, onType }) {
 }
 
 // Sort by, opening a sub popover on its side: Manual, then every column of the table, the sorting one ticked, and under
-// them, while one sorts, its type's two directions (A–Z / Z–A, 1–9 / 9–1, Oldest / Newest, Not checked / Checked first). Picking
+// them, while one sorts, its type's two directions (A–Z / Z–A, 1–9 / 9–1, Oldest / Newest, Not checked / Checked first; First to last / Last to first for values with an order of their own). Picking
 // another column keeps the direction, ascending at first
 function SortPicker({ columns, sort, onSort }) {
   const [open, setOpen] = useState(false)
   const current = sort && columns[sort.col]
-  const labels = current && SORT_LABELS[current.type]
+  const labels = current && sortLabels(current)
   const tick = on => on && <Check className="mr-space-sm text-primary" />
   const name = (c, i) => c.name || `Column ${i + 1}`
   return (

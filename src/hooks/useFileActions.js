@@ -5,7 +5,7 @@ import { fileItem } from '../lib/folderNotes.js'
 import { movedTrails } from '../lib/views.js'
 import { SYMLINK_MODE } from '../lib/links.js'
 
-export function useFileActions({ repo, links, guarded, relocated, trails, followTrails, filesOf, freeTarget, repoName }) {
+export function useFileActions({ repo, links, guarded, relocated, trails, followTrails, filesOf, freeTarget, repoName, tables }) {
   const { update, virtual, changes } = repo
 
   // Rename or move `item` to path `to`; the open folder / note follows it
@@ -82,7 +82,8 @@ export function useFileActions({ repo, links, guarded, relocated, trails, follow
     return path
   }
 
-  // A copy of the file `item` next to it ("x 2.md"; a note's title gets " (copy)"); a symlink isn't copied (a toast says so)
+  // A copy of the file `item` next to it ("x 2.md"; a note's title gets " (copy)"); a symlink isn't copied (a toast says so).
+  // Its tables' columns and sorts are the same in the copy (lib/tables.js)
   function handleDuplicate(item) {
     const entry = virtual[item.path]
     if (!entry) return
@@ -91,7 +92,8 @@ export function useFileActions({ repo, links, guarded, relocated, trails, follow
     update(ch => {
       const from = virtualFiles(repo.remote?.files ?? {}, ch)[item.path]
       const text = item.path.endsWith('.md') ? ch.edits[from.orig] ?? links.remoteText(from.sha) : undefined // a note not on this device: the same bytes
-      return duplicate(ch, repo.remote?.files ?? {}, from, freePath(ch, filesOf(ch), item.path), text === undefined ? undefined : copyTitled(text))
+      const to = freePath(ch, filesOf(ch), item.path)
+      return tables.copied(item.path, to)(duplicate(ch, repo.remote?.files ?? {}, from, to, text === undefined ? undefined : copyTitled(text)))
     })
   }
 

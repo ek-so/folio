@@ -1,15 +1,17 @@
 // A note's markdown tables in the preview: each column has a type, which says how its cells show, sort and filter, and
 // how a cell changed from the preview is written back into the note. The cells' text stays the content (in the note);
 // a type picked for a column is only how Folio shows it, kept in `.folio/tables.json`:
-//   { "tables": { "Notes/Tasks.md": { "Status": { "type": "select", "colors": { "Done": 3 } } } },
+//   { "tables": { "Notes/Tasks.md": { "Status": { "type": "select", "colors": { "Done": 3 }, "options": ["Todo", "Done"] } } },
 //     "sorts": { "Notes/Tasks.md": { "Status | Task": { "col": "Status", "dir": "asc" } } } }
-// per note, per column name (every table of the note with a column of that name); a table's sort per note and header row.
+// per note, per column name (every table of the note with a column of that name); `options`: a select's or multi-select's
+// values in the user's order, offered even while no row has them, and the order the column sorts in; a table's sort per note and header row.
 // Without a picked type, a column gets the one its cells look like (`detectType`); deleting .folio only brings those
 // back, and every table's rows in the note's order (Manual).
 
 import { valueDate } from './markdown.js'
 import { PROPERTY_COLORS } from './frontmatter.js'
 import { movedMap, removedMap } from './pathMap.js'
+import { byOrder, inOrder } from './propertySort.js'
 
 export const TABLES_PATH = '.folio/tables.json'
 
@@ -41,6 +43,8 @@ export function parseTables(text) {
         if (TYPES.has(col.type)) c.type = col.type
         const colors = Object.entries(col.colors ?? {}).filter(([, n]) => Number.isInteger(n) && n >= 0 && n < PROPERTY_COLORS)
         if (colors.length) c.colors = Object.fromEntries(colors)
+        const options = Array.isArray(col.options) ? [...new Set(col.options.filter(v => typeof v === 'string' && v.trim()))] : []
+        if (options.length) c.options = options
         if (Object.keys(c).length) kept[name] = c
       }
       if (Object.keys(kept).length) columns[path] = kept
@@ -70,6 +74,7 @@ function withColumn(settings, path, name, edit) {
   const columns = { ...tables[path], [name]: col }
   if (!col.type) delete col.type
   if (col.colors && !Object.keys(col.colors).length) delete col.colors
+  if (!col.options?.length) delete col.options
   if (!Object.keys(col).length) delete columns[name]
   const out = { ...tables, [path]: columns }
   if (!Object.keys(columns).length) delete out[path]
@@ -82,6 +87,11 @@ export const withColumnType = (settings, path, name, type) => withColumn(setting
 // `color` picked for one of the column's values
 export const withValueColor = (settings, path, name, value, color) =>
   withColumn(settings, path, name, c => ({ ...c, colors: { ...c.colors, [value]: color } }))
+
+// The column's values set to `options`, in that order. Its type is kept from then on (`type`: the one it shows as), so a
+// table without any of them yet still offers them
+export const withColumnOptions = (settings, path, name, type, options) =>
+  withColumn(settings, path, name, c => ({ ...c, type: c.type ?? type, options }))
 
 // A table of a note is told apart from the note's others by its header row: its column names (a `|` in one escaped, so
 // names never run together), in A–Z order whatever theirs, so a table keeps its sort when its columns are reordered
@@ -118,6 +128,11 @@ export function withTableSort(settings, path, header, sort) {
 
 // The settings follow their note when it moves, and go with it when it's deleted
 export const movedTables = (s, from, to, isDir) => ({ columns: movedMap(s.columns, from, to, isDir), sorts: movedMap(s.sorts, from, to, isDir) })
+// A copy of the note `from` at `to` starts with the same settings
+export const copiedTables = (s, from, to) => {
+  const copied = map => map[from] ? { ...map, [to]: map[from] } : map
+  return { columns: copied(s.columns), sorts: copied(s.sorts) }
+}
 export const removedTables = (s, path, isDir) => ({ columns: removedMap(s.columns, path, isDir), sorts: removedMap(s.sorts, path, isDir) })
 
 // --- Values ---
@@ -179,9 +194,11 @@ export function detectType(cells) {
   return texts.every(short) && new Set(texts).size < texts.length ? 'select' : 'text'
 }
 
-// The values a select or multi-select column has, A–Z
-export const columnValues = (type, texts) =>
-  [...new Set(texts.flatMap(t => type === 'multi' ? cellValues(t) : [t.trim()]).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+// The values a select or multi-select column offers: its saved `options`, in their order, then any others its cells have, A–Z
+export const columnValues = (type, texts, options = []) => {
+  const used = texts.flatMap(t => type === 'multi' ? cellValues(t) : [t.trim()]).filter(Boolean).sort((a, b) => a.localeCompare(b))
+  return inOrder([...new Set([...options, ...used])], options)
+}
 
 // --- Sorting and filtering (while the note is open, never saved) ---
 
@@ -193,11 +210,28 @@ export const SORT_LABELS = {
   number: ['1–9', '9–1'], date: ['Oldest', 'Newest'], checkbox: ['Not checked first', 'Checked first'],
 }
 
+// The same for a table's column ({ type, ordered }), `ordered`: its values have an order of their own (`options`)
+export const sortLabels = ({ type, ordered }) => ordered ? ['First to last', 'Last to first'] : SORT_LABELS[type]
+
+// How two cells' values (lists) compare in the order of `options`: by their first values in it, then the next ones
+function compareLists(options) {
+  const compare = byOrder(options)
+  return (a, b) => {
+    for (let i = 0; i < Math.min(a.length, b.length); i++) {
+      const c = compare(a[i], b[i])
+      if (c) return c
+    }
+    return a.length - b.length
+  }
+}
+
 // The rows' order (indexes into `texts`, each row's cell in the column) sorted by the column, `dir` 'asc' or 'desc';
-// empty cells last either way, ties keep their order
-export function sortedRows(type, texts, dir) {
+// empty cells last either way, ties keep their order. With `options` a select or multi-select sorts in their order
+export function sortedRows(type, texts, dir, options) {
+  const ranked = options?.length && (type === 'select' || type === 'multi') ? compareLists(options) : null
   const key = text => {
     const v = cellValue(type, text)
+    if (ranked) return v.length ? [v].flat().sort(byOrder(options)) : null
     if (type === 'number') return v
     if (type === 'date') return dateKey(v)
     if (type === 'checkbox') return v ? 1 : 0
@@ -209,7 +243,7 @@ export function sortedRows(type, texts, dir) {
   return texts.map((_, i) => i).sort((a, b) => {
     const [x, y] = [keys[a], keys[b]]
     if (x === null || y === null) return (x === null) - (y === null) || a - b
-    const c = typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' }) : x - y
+    const c = ranked ? ranked(x, y) : typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' }) : x - y
     return sign * c || a - b
   })
 }

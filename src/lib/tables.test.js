@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, withTableSort, sortOf, headerKey, tableKeys } from './tables.js'
+import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, withTableSort, withColumnOptions, copiedTables, sortOf, headerKey, tableKeys } from './tables.js'
 
 const cells = texts => texts.map(text => ({ text, link: false }))
 
@@ -62,6 +62,25 @@ describe('tables', () => {
 
   it('lists a column\'s values', () => {
     expect(columnValues('multi', ['b, a', 'a', ''])).toEqual(['a', 'b'])
+  })
+
+  it('offers and sorts by a column\'s own values, in their order', () => {
+    const options = ['High', 'Medium', 'Low']
+    expect(columnValues('select', ['', ''], options)).toEqual(options)
+    expect(columnValues('select', ['Urgent', 'Low', 'Later'], options)).toEqual([...options, 'Later', 'Urgent'])
+    expect(sortedRows('select', ['Low', '', 'Urgent', 'High', 'Medium'], 'asc', options)).toEqual([3, 4, 0, 2, 1])
+    expect(sortedRows('select', ['Low', '', 'High', 'Medium'], 'desc', options)).toEqual([0, 3, 2, 1])
+    expect(sortedRows('multi', ['Low, High', 'Medium', 'High'], 'asc', options)).toEqual([2, 0, 1])
+  })
+
+  it('keeps a column\'s values with its type, and gives a copied note the same settings', () => {
+    const t = withColumnOptions(parseTables(undefined), 'a.md', 'P', 'select', ['High', 'Low'])
+    const read = parseTables(serializeTables(withTableSort(t, 'a.md', 'P', { col: 'P', dir: 'asc' })))
+    expect(read.columns['a.md']).toEqual({ P: { type: 'select', options: ['High', 'Low'] } })
+    expect(withColumnOptions(read, 'a.md', 'P', 'select', []).columns['a.md']).toEqual({ P: { type: 'select' } })
+    const copy = copiedTables(read, 'a.md', 'b.md')
+    expect([copy.columns['b.md'], copy.sorts['b.md']]).toEqual([read.columns['a.md'], read.sorts['a.md']])
+    expect(copiedTables(read, 'c.md', 'd.md')).toEqual(read)
   })
 
   it('keeps picked types and colors per note and column', () => {

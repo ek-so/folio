@@ -18,6 +18,7 @@ import { Badge } from './ui/badge.jsx'
 import ImageHandle from './ImageHandle.jsx'
 import TableColumn from './TableColumn.jsx'
 import TableCell from './TableCell.jsx'
+import WidgetPropertyEditor from './WidgetPropertyEditor.jsx'
 import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, cellValues, checkboxText, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
 import { toast } from 'sonner'
 import { useTablesContext } from '../hooks/useTables.js'
@@ -305,13 +306,14 @@ function cellText(cell) {
 // A cell that is only a link
 const onlyLink = cell => cell.querySelectorAll('.link-spot').length === 1 && !cell.textContent.trim()
 
+const OPTION_TYPES = ['select', 'multi'] // with values to choose from
 const CELL_TYPES = ['select', 'multi', 'date', 'checkbox'] // shown as badges or a checkbox in the cell's place
 
 // Every table with a header gets a `.table-column` spot in each header cell (TableColumn: `data-table`, the table's
 // index among the note's tables, `data-col`); a select's, multi-select's, date's or checkbox's cell gets a `.table-cell`
 // spot in place of its text (kept hidden) (TableCell: `data-row`, its body row); a number's is aligned right. A column's type is the
 // one picked for its name (`picked`: lib/tables.js), else what its cells look like. Returns, per table index,
-// { columns: [{ name, type, detected, picked }], texts: each body row's cells' text, edit } (each body row's `data-row` its index; null for a table left
+// { columns: [{ name, type, detected, picked, ordered }], texts: each body row's cells' text, edit } (each body row's `data-row` its index; null for a table left
 // out); `edit` ({ start, raw }: where the table's markdown is in `content`) only when its rows line up with the markdown's
 function tableColumns(root, content, picked) {
   return [...root.querySelectorAll('table')].map((table, t) => {
@@ -328,7 +330,8 @@ function tableColumns(root, content, picked) {
       const detected = detectType(cells.map(r => r[c] ?? { text: '', link: false }))
       const chosen = picked[name]?.type
       th.insertAdjacentHTML('beforeend', `<span class="table-column" data-table="${t}" data-col="${c}"></span>`)
-      return { name, type: chosen ?? detected, detected, picked: chosen }
+      const type = chosen ?? detected
+      return { name, type, detected, picked: chosen, ordered: OPTION_TYPES.includes(type) && Boolean(picked[name]?.options) }
     })
     rows.forEach((tr, r) => { tr.dataset.row = r })
     rows.forEach((tr, r) => [...tr.cells].forEach((td, c) => {
@@ -379,6 +382,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   const [columnSpots, setColumnSpots] = useState([]) // table header spots for TableColumn
   const [cellSpots, setCellSpots] = useState([]) // table cell spots for TableCell
   const [tableViews, setTableViews] = useState({}) // { table: { filters: { col: filter }, sort } }, while the note is open (`sort` only while sorts can't be saved)
+  const [editingColumn, setEditingColumn] = useState(null) // { t, c }: the table column whose values are in the dialog (here, not in its header: a change redraws the table)
   const tableSettings = useTablesContext()
   const pickedNow = tableSettings.of(path)
   const pickedKey = JSON.stringify(pickedNow)
@@ -529,7 +533,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     }
   }, [editAccordionAt, withImages])
 
-  useEffect(() => setTableViews({}), [path]) // another note: no filters
+  useEffect(() => { setTableViews({}); setEditingColumn(null) }, [path]) // another note: no filters
 
   // Each table's sort, { col (its index), dir } or null for Manual (the note's order): saved per note and header row
 // (`tableKeys`: a second table with the same header has its own)
@@ -551,7 +555,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   const orderOf = t => {
     const data = tables[t]
     const sort = sorts[t]
-    return sort && data.columns[sort.col] ? sortedRows(data.columns[sort.col].type, data.texts.map(r => r[sort.col] ?? ''), sort.dir) : data.texts.map((_, r) => r)
+    return sort && data.columns[sort.col] ? sortedRows(data.columns[sort.col].type, data.texts.map(r => r[sort.col] ?? ''), sort.dir, picked[data.columns[sort.col].name]?.options) : data.texts.map((_, r) => r)
   }
 
   // Rows sorted by a column, those a filter leaves out hidden; a table with none left says so in a row of its own
@@ -673,27 +677,65 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   }
 
   // What a typed column's cells need (TableCell): its values, colors and counts, and, with `onChange`, its values'
-  // removal and renaming in every row (and their colors, saved for the note's column)
+  // removal and renaming in every row (and their colors and order, saved for the note's column). Once the order is saved
+  // (`saved`) it lists every value the column offers, so what's added, renamed or removed changes it too
   function columnOf(t, c) {
     const { columns, texts, edit } = tables[t]
     const { name, type } = columns[c]
     const cells = texts.map(r => r[c] ?? '')
     const has = (text, v) => type === 'multi' ? cellValues(text).includes(v) : text.trim() === v
-    const rewrite = (from, to) => writeCells(t, cells.flatMap((text, row) => !has(text, from) ? [] : [{
+    const rewrite = (from, to) => count(from) && writeCells(t, cells.flatMap((text, row) => !has(text, from) ? [] : [{
       row, col: c, text: type === 'multi' ? [...new Set(cellValues(text).map(x => x === from ? to : x).filter(Boolean))].join(', ') : to,
     }]))
     const editable = onChange && edit
+    const count = v => cells.filter(text => has(text, v)).length
+    const saved = picked[name]?.options
+    const options = columnValues(type, cells, saved)
+    const save = editable && tableSettings.onOptions && OPTION_TYPES.includes(type) ? values => tableSettings.onOptions(path, name, type, [...new Set(values)]) : undefined
     return {
-      options: columnValues(type, cells),
+      options,
       colors: picked[name]?.colors ?? {},
-      count: v => cells.filter(text => has(text, v)).length,
+      count,
       checkboxText: checked => checkboxText(cells, checked),
-      onRemoveValue: editable && (v => rewrite(v, '')),
+      onWrite: text => { // a cell's new text: a value typed there joins the saved ones
+        const added = saved && OPTION_TYPES.includes(type) ? columnValues(type, [text]).filter(v => !saved.includes(v)) : []
+        if (added.length) save?.([...saved, ...added])
+      },
+      onAdd: save && (v => {
+        if (type === 'multi' && v.includes(',')) return 'A comma separates values here, so a value can\'t have one.'
+        if (!options.includes(v)) save([...options, v])
+        return null
+      }),
+      onReorder: save,
+      onRemoveValue: editable && (v => {
+        rewrite(v, '')
+        if (saved?.includes(v)) save?.(saved.filter(x => x !== v))
+      }),
       onEditValue: editable && tableSettings.onColor && ((from, to, color) => {
-        if (to !== from) rewrite(from, to)
+        if (to !== from) {
+          rewrite(from, to)
+          if (saved?.includes(from)) save?.(saved.map(v => v === from ? to : v))
+        }
         tableSettings.onColor(path, name, to, color) // the old value keeps its color: another table with this column may still have it
       }),
     }
+  }
+
+  // The dialog with a column's values (its popover's Edit values): added, ordered, renamed, recolored or removed, also ones no row has
+  function columnEditor({ t, c }) {
+    const column = tables[t]?.columns[c] && columnOf(t, c)
+    if (!column?.onReorder) return null
+    const { name } = tables[t].columns[c]
+    return (
+      <WidgetPropertyEditor
+        name={name} colors={{ [name]: column.colors }} scopeName="this table" unit="row" onClose={() => setEditingColumn(null)}
+        act={{
+          valuesOf: () => column.options, valueCount: (_, v) => column.count(v), addValue: column.onAdd,
+          removeValue: (_, v) => column.onRemoveValue(v), editValue: (_, from, to, color) => column.onEditValue(from, to, color),
+          reorderValues: (_, values) => column.onReorder(values),
+        }}
+      />
+    )
   }
 
   // Always up-to-date handler without re-attaching the listener
@@ -864,29 +906,32 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
         const col = tables[t]?.columns[c]
         if (!col) return null
         const view = tableViews[t] ?? {}
-        const cells = tables[t].texts.map(r => r[c] ?? '')
+        const column = columnOf(t, c)
         return createPortal(
           <TableColumn
             name={col.name} type={col.type} detected={col.detected} picked={col.picked}
             onType={tableSettings.onType && (type => { tableSettings.onType(path, col.name, type); setView(t, v => ({ ...v, filters: { ...v.filters, [c]: null } })) })}
             columns={tables[t].columns} col={Number(c)} sort={sorts[t]} onSort={sort => setSort(t, sort)}
             filter={view.filters?.[c]} onFilter={f => setView(t, v => ({ ...v, filters: { ...v.filters, [c]: f } }))}
-            values={['select', 'multi'].includes(col.type) ? columnValues(col.type, cells).map(value => ({ value, count: cells.filter(x => col.type === 'multi' ? cellValues(x).includes(value) : x.trim() === value).length })) : []}
+            values={OPTION_TYPES.includes(col.type) ? column.options.map(value => ({ value, count: column.count(value) })) : []}
+            onEditValues={column.onReorder && (() => setEditingColumn({ t, c }))}
           />, spot, `column-${t}-${c}`)
       })}
       {cellSpots.map(spot => {
         const { table: t, row: r, col: c } = spot.dataset
         const col = tables[t]?.columns[c]
         if (!col) return null
+        const column = columnOf(t, c)
         return createPortal(
           <TableCell
-            type={col.type} name={col.name} text={tables[t].texts[r][c] ?? ''} column={columnOf(t, c)}
-            onChange={onChange && tables[t].edit ? text => writeCells(t, [{ row: Number(r), col: Number(c), text }]) : undefined}
+            type={col.type} name={col.name} text={tables[t].texts[r][c] ?? ''} column={column}
+            onChange={onChange && tables[t].edit ? text => { writeCells(t, [{ row: Number(r), col: Number(c), text }]); column.onWrite(text) } : undefined}
           />, spot, `cell-${t}-${r}-${c}`)
       })}
       {handles.map(spot => createPortal(
         <ImageHandle spot={spot} onResize={width => onChange(withImageWidth(content, imageSpans(content)[Number(spot.dataset.image)], width))} />, spot, `image-${spot.dataset.image}`))}
       {linkEdits.dialogs}
+      {editingColumn && columnEditor(editingColumn)}
       {footer}
       {brokenTip && (
         <div

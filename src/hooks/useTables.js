@@ -1,10 +1,10 @@
 import { createContext, useContext } from 'react'
-import { TABLES_PATH, parseTables, serializeTables, withColumnType, withValueColor, withTableSort, sortOf, movedTables, removedTables } from '../lib/tables.js'
+import { TABLES_PATH, parseTables, serializeTables, withColumnType, withColumnOptions, withValueColor, withTableSort, sortOf, movedTables, copiedTables, removedTables } from '../lib/tables.js'
 import { useConfigFile } from './useConfigFile.js'
 
 // The types and value colors picked for notes' table columns and the tables' sorts (lib/tables.js), from the config
-// (hooks/useConfig.js): `of(path)` ({ column: { type, colors } }), `sortOf(path, header)` ({ col, dir } or null), `canEdit` (read and readable, so it's never overwritten), `key` (changes
-// with them), and changes (ch => ch) for `update`: `setType(path, column, type)`, `setColor(path, column, value, color)`, `setSort(path, header, sort)`, `moved(from, to, isDir)`, `removed(path, isDir)`.
+// (hooks/useConfig.js): `of(path)` ({ column: { type, colors, options } }), `sortOf(path, header)` ({ col, dir } or null), `canEdit` (read and readable, so it's never overwritten), `key` (changes
+// with them), and changes (ch => ch) for `update`: `setType(path, column, type)`, `setOptions(path, column, type, options)`, `setColor(path, column, value, color)`, `setSort(path, header, sort)`, `moved(from, to, isDir)`, `copied(from, to)` (a file), `removed(path, isDir)`.
 export function useTables(config) {
   const { value: tables, key, change } = useConfigFile(config, TABLES_PATH, parseTables, serializeTables)
   return {
@@ -13,14 +13,16 @@ export function useTables(config) {
     canEdit: !!tables,
     key,
     setType: (path, column, type) => change(t => withColumnType(t, path, column, type)),
+    setOptions: (path, column, type, options) => change(t => withColumnOptions(t, path, column, type, options)),
     setColor: (path, column, value, color) => change(t => withValueColor(t, path, column, value, color)),
     setSort: (path, header, sort) => change(t => withTableSort(t, path, header, sort)),
     moved: (from, to, isDir) => change(t => movedTables(t, from, to, isDir)),
+    copied: (from, to) => change(t => copiedTables(t, from, to)),
     removed: (path, isDir) => change(t => removedTables(t, path, isDir)),
   }
 }
 
 // What App shares with the note preview: `of(path)`, `sortOf(path, header)`, and `onType(path, column, type)` /
-// `onColor(path, column, value, color)` / `onSort(path, header, sort)` (undefined while they can't be saved)
+// `onOptions(path, column, type, options)` / `onColor(path, column, value, color)` / `onSort(path, header, sort)` (undefined while they can't be saved)
 export const TablesContext = createContext({ of: () => ({}), sortOf: () => null })
 export const useTablesContext = () => useContext(TablesContext)
