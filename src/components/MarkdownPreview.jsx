@@ -18,10 +18,10 @@ import { Badge } from './ui/badge.jsx'
 import ImageHandle from './ImageHandle.jsx'
 import TableColumn from './TableColumn.jsx'
 import TableCell from './TableCell.jsx'
-import CountSubmenu from './CountSubmenu.jsx'
+import CountSubmenu, { countLabel } from './CountSubmenu.jsx'
 import ProgressRing from './ui/progress-ring.jsx'
 import WidgetPropertyEditor from './WidgetPropertyEditor.jsx'
-import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, columnCount, cellValues, checkboxText, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
+import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, columnCount, countsWithValue, cellValues, checkboxText, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
 import { toast } from 'sonner'
 import { useTablesContext } from '../hooks/useTables.js'
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core'
@@ -567,13 +567,14 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   // Whether a table's filters all let a row show
   const rowShows = (t, r) => Object.entries(tableViews[t]?.filters ?? {}).every(([c, f]) => !tables[t].columns[c] || cellPasses(tables[t].columns[c].type, tables[t].texts[r][c] ?? '', f))
 
-  // The columns each table's count line counts, by name: saved as its sort is
-  const counted = tables.map((data, t) => data ? tableSettings.countsOf(path, keys[t]).filter(name => data.columns.some(c => c.name === name)) : [])
-  const countedKey = JSON.stringify(counted)
+  // The columns each table's count line counts, { name: rule }: saved as its sort is
+  const counted = tables.map((data, t) => data ? Object.fromEntries(Object.entries(tableSettings.countsOf(path, keys[t])).filter(([name]) => data.columns.some(c => c.name === name))) : {})
+  const setCounts = (t, rules) => rules !== counted[t] && tableSettings.onCounts?.(path, keys[t], rules)
+  const countedKey = JSON.stringify(counted.map(rules => Object.keys(rules).length > 0))
   useLayoutEffect(() => {
     ref.current.querySelectorAll('table').forEach((table, t) => {
       const line = table.querySelector('.table-counts')
-      if (line) line.hidden = !counted[t]?.length
+      if (line) line.hidden = !Object.keys(counted[t] ?? {}).length
     })
   }, [withImages, countedKey])
 
@@ -728,11 +729,13 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
       onReorder: save,
       onRemoveValue: editable && (v => {
         rewrite(v, '')
+        setCounts(t, countsWithValue(counted[t], name, v, null))
         if (saved?.includes(v)) save?.(saved.filter(x => x !== v))
       }),
       onEditValue: editable && tableSettings.onColor && ((from, to, color) => {
         if (to !== from) {
           rewrite(from, to)
+          setCounts(t, countsWithValue(counted[t], name, from, to))
           if (saved?.includes(from)) save?.(saved.map(v => v === from ? to : v))
         }
         tableSettings.onColor(path, name, to, color) // the old value keeps its color: another table with this column may still have it
@@ -901,7 +904,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           const t = noun === 'table' ? spot.parentElement.querySelector('.table-counts .table-count')?.dataset.table : undefined
           return createPortal(
             <BlockMenu noun={noun} removes={noun === 'heading' ? 'Everything under it, down to the next heading of its level or higher, goes with it.' : undefined}
-              extra={tables[t] && tableSettings.onCounts && <CountSubmenu columns={tables[t].columns} counted={counted[t]} onChange={names => tableSettings.onCounts(path, keys[t], names)} />}
+              extra={tables[t] && tableSettings.onCounts && <CountSubmenu columns={tables[t].columns.map((c, i) => ({ ...c, values: OPTION_TYPES.includes(c.type) ? columnOf(t, i).options : [] }))} counted={counted[t]} onChange={rules => setCounts(t, rules)} />}
               onRemove={() => onChange(removeBlock(content, blocks, Number(block)))} />,
             spot, `menu-block-${block}`)
         }
@@ -953,9 +956,9 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
       {countSpots.map(spot => {
         const { table: t, col: c } = spot.dataset
         const col = tables[t]?.columns[c]
-        if (!col || !counted[t].includes(col.name)) return null
-        const { done, total } = columnCount(col.type, tables[t].texts.filter((_, r) => rowShows(t, r)).map(r => r[c] ?? ''))
-        return createPortal(<ProgressRing done={done} total={total} label={`${done} of ${total} ${col.type === 'checkbox' ? 'checked' : 'filled in'}`} />, spot, `count-${t}-${c}`)
+        if (!col || !counted[t][col.name]) return null
+        const { done, total } = columnCount(col.type, tables[t].texts.filter((_, r) => rowShows(t, r)).map(r => r[c] ?? ''), counted[t][col.name])
+        return createPortal(<ProgressRing done={done} total={total} label={`${done} of ${total}: ${countLabel(col.type, counted[t][col.name])}`} />, spot, `count-${t}-${c}`)
       })}
       {handles.map(spot => createPortal(
         <ImageHandle spot={spot} onResize={width => onChange(withImageWidth(content, imageSpans(content)[Number(spot.dataset.image)], width))} />, spot, `image-${spot.dataset.image}`))}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, withTableSort, withColumnOptions, copiedTables, sortOf, withTableCounts, countsOf, columnCount, movedTables, removedTables, headerKey, tableKeys } from './tables.js'
+import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, withTableSort, withColumnOptions, copiedTables, sortOf, withTableCounts, countsOf, columnCount, countsWithValue, movedTables, removedTables, headerKey, tableKeys } from './tables.js'
 
 const cells = texts => texts.map(text => ({ text, link: false }))
 
@@ -112,16 +112,35 @@ describe('counts', () => {
     expect(columnCount('number', ['0', ''])).toEqual({ done: 1, total: 2 })
     expect(columnCount('text', [])).toEqual({ done: 0, total: 0 })
   })
+  it('counts only what its rule says, as long as it is for the column\'s type', () => {
+    const done = { values: ['Done'] }
+    expect(columnCount('select', ['Done', '', 'Todo'], done)).toEqual({ done: 1, total: 3 })
+    expect(columnCount('multi', ['Done, Late', 'Late', ''], done).done).toBe(1)
+    expect(columnCount('checkbox', ['x', '', ''], 'open').done).toBe(2)
+    expect(columnCount('number', ['5', '20', ''], { min: '10' }).done).toBe(1)
+    expect(columnCount('number', ['5', '20', ''], { min: '' }).done).toBe(2)
+    expect(columnCount('checkbox', ['x', '', ''], done).done).toBe(1)
+    expect(columnCount('text', ['a', ''], done).done).toBe(1)
+  })
+  it('follows a value renamed or removed', () => {
+    const rules = { S: { values: ['Done', 'Late'] }, T: true }
+    expect(countsWithValue(rules, 'S', 'Done', 'Finished')).toEqual({ S: { values: ['Finished', 'Late'] }, T: true })
+    expect(countsWithValue(rules, 'S', 'Done', 'Late')).toEqual({ S: { values: ['Late'] }, T: true })
+    expect(countsWithValue({ S: { values: ['Done'] }, T: true }, 'S', 'Done', null)).toEqual({ T: true })
+    expect(countsWithValue(rules, 'T', 'Done', null)).toBe(rules)
+  })
   it('keeps a table\'s counted columns with its note, none left out', () => {
     const empty = parseTables(undefined)
-    const t = parseTables(serializeTables(withTableCounts(empty, 'a.md', 'Done | Task', ['Done'])))
-    expect(countsOf(t, 'a.md', 'Done | Task')).toEqual(['Done'])
-    expect(countsOf(t, 'a.md', 'Task')).toEqual([])
-    expect(countsOf(movedTables(t, 'a.md', 'b.md'), 'b.md', 'Done | Task')).toEqual(['Done'])
-    expect(countsOf(copiedTables(t, 'a.md', 'b.md'), 'b.md', 'Done | Task')).toEqual(['Done'])
+    const rules = { Done: true, Task: { values: ['A'] } }
+    const t = parseTables(serializeTables(withTableCounts(empty, 'a.md', 'Done | Task', rules)))
+    expect(countsOf(t, 'a.md', 'Done | Task')).toEqual(rules)
+    expect(countsOf(t, 'a.md', 'Task')).toEqual({})
+    expect(countsOf(movedTables(t, 'a.md', 'b.md'), 'b.md', 'Done | Task')).toEqual(rules)
+    expect(countsOf(copiedTables(t, 'a.md', 'b.md'), 'b.md', 'Done | Task')).toEqual(rules)
     expect(removedTables(t, 'a.md')).toEqual(empty)
-    expect(withTableCounts(t, 'a.md', 'Done | Task', [])).toEqual(empty)
+    expect(withTableCounts(t, 'a.md', 'Done | Task', {})).toEqual(empty)
     expect(parseTables('{"tables":{},"counts":{"a.md":{"X":"X","Y":[1]},"b.md":3}}').counts).toEqual({})
+    expect(parseTables('{"tables":{},"counts":{"a.md":{"X":["X"],"Y":{"Y":{"min":"a"}}}}}').counts).toEqual({ 'a.md': { X: { X: true }, Y: { Y: true } } })
   })
 })
 

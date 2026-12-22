@@ -164,6 +164,11 @@ function Filter({ type, filter, onFilter, values }) {
     return <Segmented stretch label="Show" value={filter ?? 'all'} onChange={v => onFilter(v === 'all' ? null : v)}
       options={[['all', 'All'], ['open', 'Not checked'], ['done', 'Checked']]} />
   }
+  return <RangeFields type={type} filter={filter} onFilter={onFilter} />
+}
+
+// A number's Min and Max or a date's From and To, as a filter's (`cellPasses`): a column's own, or what its count counts (CountSubmenu)
+export function RangeFields({ type, filter, onFilter }) {
   const [from, to, read, write, kind] = type === 'number'
     ? ['min', 'max', v => v ?? '', v => v, 'number']
     : ['from', 'to', dayValue, dayOf, 'date']

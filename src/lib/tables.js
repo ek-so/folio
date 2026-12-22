@@ -3,10 +3,10 @@
 // a type picked for a column is only how Folio shows it, kept in `.folio/tables.json`:
 //   { "tables": { "Notes/Tasks.md": { "Status": { "type": "select", "colors": { "Done": 3 }, "options": ["Todo", "Done"] } } },
 //     "sorts": { "Notes/Tasks.md": { "Status | Task": { "col": "Status", "dir": "asc" } } },
-//     "counts": { "Notes/Tasks.md": { "Status | Task": ["Status"] } } }
+//     "counts": { "Notes/Tasks.md": { "Status | Task": { "Status": { "values": ["Done"] } } } } }
 // per note, per column name (every table of the note with a column of that name); `options`: a select's or multi-select's
 // values in the user's order, offered even while no row has them, and the order the column sorts in; a table's sort, and the columns its
-// count line counts, per note and header row.
+// count line counts with what counts in each (`columnCount`), per note and header row.
 // Without a picked type, a column gets the one its cells look like (`detectType`); deleting .folio only brings those
 // back, and every table's rows in the note's order (Manual).
 
@@ -61,14 +61,34 @@ export function parseTables(text) {
     for (const [path, byHeader] of Object.entries(isMap(data?.counts) ? data.counts : {})) {
       if (!isMap(byHeader)) continue
       const kept = Object.fromEntries(Object.entries(byHeader)
-        .map(([h, names]) => [h, Array.isArray(names) ? [...new Set(names.filter(n => typeof n === 'string'))] : []])
-        .filter(([, names]) => names.length))
+        .map(([h, rules]) => [h, parseRules(rules)])
+        .filter(([, rules]) => Object.keys(rules).length))
       if (Object.keys(kept).length) counts[path] = kept
     }
     return { columns, sorts, counts }
   } catch {
     return null
   }
+}
+
+// A table's counted columns, { name: rule }; the first ones saved were a list of names, each counting what's checked or filled in.
+// A rule that can't be read counts that too
+function parseRules(rules) {
+  if (Array.isArray(rules)) return Object.fromEntries(rules.filter(n => typeof n === 'string').map(n => [n, true]))
+  if (!isMap(rules)) return {}
+  return Object.fromEntries(Object.entries(rules).filter(([, r]) => r).map(([name, r]) => [name, parseRule(r)]))
+}
+
+const isDay = d => isMap(d) && [d.year, d.month, d.day].every(Number.isInteger)
+function parseRule(r) {
+  if (r === 'open') return r
+  if (!isMap(r)) return true
+  const rule = {}
+  const values = Array.isArray(r.values) ? r.values.filter(v => typeof v === 'string') : []
+  if (values.length) rule.values = values
+  for (const k of ['min', 'max']) if (bound(r[k]) !== null) rule[k] = String(r[k])
+  for (const k of ['from', 'to']) if (isDay(r[k])) rule[k] = r[k]
+  return Object.keys(rule).length ? rule : true
 }
 
 const isMap = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
@@ -133,9 +153,9 @@ export function tableKeys(headers) {
 export const sortOf = (settings, path, header) => settings?.sorts[path]?.[header] ?? null
 export const withTableSort = (settings, path, header, sort) => withTableSetting(settings, 'sorts', path, header, sort)
 
-// The names of the columns a table's count line counts; none: the table has no count line
-export const countsOf = (settings, path, header) => settings?.counts[path]?.[header] ?? []
-export const withTableCounts = (settings, path, header, names) => withTableSetting(settings, 'counts', path, header, names.length ? names : null)
+// The columns a table's count line counts, { name: rule } (`columnCount`); none: the table has no count line
+export const countsOf = (settings, path, header) => settings?.counts[path]?.[header] ?? {}
+export const withTableCounts = (settings, path, header, rules) => withTableSetting(settings, 'counts', path, header, Object.keys(rules).length ? rules : null)
 
 // `settings` with a table's `value` in `kind` ('sorts' or 'counts'); null takes it out
 function withTableSetting(settings, kind, path, header, value) {
@@ -181,12 +201,39 @@ export function cellValue(type, text) {
   }
 }
 
-// What a table's count line says of a column (`texts`: its cells in the rows shown): how many are checked (a checkbox's)
-// or filled in (any other type's), out of all of them
-export const columnCount = (type, texts) => ({
-  done: texts.filter(t => type === 'checkbox' ? isChecked(t) : t.trim()).length,
-  total: texts.length,
-})
+// What a table's count line counts in a column of `type`: `rule` is a filter (`cellPasses`: some of its values, a range,
+// 'open' for not checked), or true: what's checked (a checkbox's) or filled in (any other type's). One that isn't for
+// this type (picked before the type changed), or filters nothing, is true
+export function countRule(type, rule) {
+  const fits = {
+    select: rule?.values, multi: rule?.values, checkbox: rule === 'open',
+    number: 'min' in Object(rule) || 'max' in Object(rule), date: rule?.from || rule?.to,
+  }[type]
+  return fits && isFiltering(rule) ? rule : true
+}
+
+// How many of a column's cells (`texts`, in the rows shown) its rule counts, out of all of them
+export function columnCount(type, texts, rule) {
+  const r = countRule(type, rule)
+  const counts = r !== true ? t => cellPasses(type, t, r) : type === 'checkbox' ? isChecked : t => t.trim()
+  return { done: texts.filter(counts).length, total: texts.length }
+}
+
+// A table's counted columns with column `name` counting `rule` (null: not counted)
+export function withRule(rules, name, rule) {
+  const out = { ...rules, [name]: rule }
+  if (!rule) delete out[name]
+  return out
+}
+
+// A table's counted columns once `from`, a value of column `name`, is renamed to `to`, or removed (null): a column left
+// with no value to count is no longer counted
+export function countsWithValue(rules, name, from, to) {
+  const values = rules[name]?.values
+  if (!values?.includes(from)) return rules
+  const kept = [...new Set(values.map(v => v === from ? to : v).filter(v => v !== null))]
+  return withRule(rules, name, kept.length ? { values: kept } : null)
+}
 
 // The text a ticked or cleared checkbox writes, in the column's own words (yes / no, true / false, [x] / [ ], or a mark
 // and nothing)
