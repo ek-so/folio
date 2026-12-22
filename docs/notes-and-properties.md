@@ -35,12 +35,12 @@
 ## Property editor (`PropertyEditor`)
 - The name row has a pencil to rename a Markdown property within its scope. The same dialog opens from the pencil beside a property in Group by, Sort by and Properties, and from the Edit property row in a select badge's popover (date badges have none: they only open their calendar).
 - The dialog lists every value of the property, a field to add one (it's set on this note, like choosing it; on a single-value property a line under the field says which value it replaces), and on each row a color swatch, a pencil and a red trash.
-- **Swatch:** a sub popover on its side with the ten colors (`ColorPicker`); choosing one recolors that value at once, without touching any note.
+- **Swatch:** a sub popover on its side with the twenty colors (`ColorPicker`); choosing one recolors that value at once, without touching any note.
 - **Pencil:** the row becomes a name field with only ✓ / ✕ until you accept or dismiss. Save renames the value, keeping its color, in every note in scope. A name another value has merges them (the row says so), in that value's color. Old names keep their picked colors: colors are repo-wide, and the old name may still be used elsewhere.
 - **Trash:** closes the dialog, asks first (`ConfirmModal`, with the number of notes), then empties that value in scope.
 - **Scope:** the note's folder, or the whole board or planner for its cards. For standalone notes, value order is a display preference in `.folio/property-order.json`. The same actions for both (`valueActions` in `lib/frontmatter.js`): this note changes through `change`, the others through `editNote` (`renameValue`, unchanged when the name is; `withoutValue`: empty for a single value, out of the list for a list).
 
 ## Colors
-- Each value has its own badge color within its property, `--tag-0`…`--tag-9` tinted by `--tag-tint` against `--card`, stronger on hover; an empty one is grey.
-- Automatic (`valueColors`): a value prefers the color its name hashes to, a taken one gets the next free; up to ten values differ.
+- Each value has its own badge color within its property, `--tag-0`…`--tag-19` tinted by `--tag-tint` against `--card`, stronger on hover; an empty one is grey.
+- Automatic (`valueColors`): a value prefers the color its name hashes to, a taken one gets the next free. Names hash to the ten main colors (`MAIN_COLORS`); the other ten are for picking, and for a property with more than ten values: up to twenty differ. A new color goes last, since picked ones are saved by number.
 - Picked colors are saved by key and value for the whole repo (not per folder) in `.folio/colors.json` (`useTagColors`, `lib/tagColors.js`). A picked color wins over the automatic one, and other values avoid it. An unreadable file is never saved over.

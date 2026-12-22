@@ -76,6 +76,17 @@
     --tag-7: oklch(0.6 0.15 265);
     --tag-8: oklch(0.6 0.17 305);
     --tag-9: oklch(0.65 0.17 350);
+    /* More to pick: hues between those and a slate, then muted ones. New colors go last: a picked color is saved by its number */
+    --tag-10: oklch(0.76 0.15 105);
+    --tag-11: oklch(0.7 0.12 212);
+    --tag-12: oklch(0.58 0.18 285);
+    --tag-13: oklch(0.65 0.2 328);
+    --tag-14: oklch(0.6 0.035 250);
+    --tag-15: oklch(0.56 0.13 18);
+    --tag-16: oklch(0.57 0.08 55);
+    --tag-17: oklch(0.57 0.09 113);
+    --tag-18: oklch(0.56 0.08 165);
+    --tag-19: oklch(0.57 0.07 325);
     --tag-tint: 20%;
     /* Colored text keeps this much of its hue, the rest is the text color: darker on light, lighter on dark. Every
        colored text uses it (text-primary-ink, text-destructive-ink, text-success-ink, a badge's value, a callout's

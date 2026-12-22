@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { frontMatter, properties, withKeys, withKeysFirst, blankFrontMatter, valueList, noteTitle, withoutKeys, renameKey, keyNameError, withValue, valuesOf, valueColors, withoutValue, countValue, renameValue, withTitle, withNoteTitle, valueActions, copyTitled, withoutTitleHeading } from './frontmatter.js'
+import { frontMatter, properties, withKeys, withKeysFirst, blankFrontMatter, valueList, noteTitle, withoutKeys, renameKey, keyNameError, withValue, valuesOf, valueColors, withoutValue, countValue, renameValue, withTitle, withNoteTitle, valueActions, copyTitled, withoutTitleHeading, MAIN_COLORS, PROPERTY_COLORS } from './frontmatter.js'
 
 describe('front matter', () => {
   it('moves some properties to the top, in order', () => {
@@ -107,6 +107,14 @@ describe('front matter', () => {
     expect(new Set(colors.values()).size).toBe(10)
     expect(valueColors('type', ['a', 'b', 'c']).get('b')).toBe(valueColors('type', ['b', 'c', 'a']).get('b'))
     expect(valueColors('type', ['a']).get('a')).toBe(valueColors('type', ['a', 'q']).get('a'))
+  })
+
+  it('uses the main colors first, then the rest, so more than ten values still differ', () => {
+    const values = Array.from({ length: PROPERTY_COLORS }, (_, i) => `v${String(i).padStart(2, '0')}`)
+    const main = [...valueColors('type', values.slice(0, MAIN_COLORS)).values()]
+    expect(Math.max(...main)).toBeLessThan(MAIN_COLORS)
+    expect(new Set(valueColors('type', values).values()).size).toBe(PROPERTY_COLORS)
+    expect(valueColors('type', [...values, 'v99']).get('v99')).toBeLessThan(MAIN_COLORS)
   })
 
   it('takes a value out of a property', () => {

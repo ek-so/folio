@@ -1,7 +1,9 @@
-// The color an emoji looks like, as one of the ten tag colors (--tag-N of index.css): "var(--tag-N)", or null when it
+// The color an emoji looks like, as one of the main tag colors (--tag-N of index.css, the first MAIN_COLORS): "var(--tag-N)", or null when it
 // can't be worked out (no canvas) or the emoji has no clear hue (grey, black, white). Worked out once per emoji.
 // Averaging every pixel gave muddy colors (outlines, shading and a second hue pull it to brown or grey), so each
 // colorful pixel votes for the tag hue nearest its own, weighted by how colorful and opaque it is, and the most voted wins.
+import { MAIN_COLORS } from './frontmatter.js'
+
 const cache = new Map()
 const SIZE = 32
 
@@ -23,15 +25,16 @@ export function emojiColor(emoji) {
   return color
 }
 
-// The hue of each --tag-N, read from index.css, so the colors stay defined in one place
+// The hue of each main --tag-N, read from index.css, so the colors stay defined in one place
 function tagHues() {
   const style = getComputedStyle(document.documentElement)
   const hues = []
-  for (let i = 0; ; i++) {
+  for (let i = 0; i < MAIN_COLORS; i++) {
     const hue = oklchHue(style.getPropertyValue(`--tag-${i}`))
-    if (hue === null) return hues
+    if (hue === null) break
     hues.push(hue)
   }
+  return hues
 }
 
 // The hue of an oklch() color as written or as the build minifies it ("oklch(0.65 0.15 27)", "oklch(65% .15 27)"), or null

@@ -59,7 +59,10 @@ export function keyNameError(key) {
 export const properties = text => Object.fromEntries((frontMatter(text)?.props ?? []).map(p => [p.key, p.value]))
 
 // How many colors badges can have (--tag-0 … in index.css)
-export const PROPERTY_COLORS = 10
+export const PROPERTY_COLORS = 20
+// The first of them, the brightest and furthest apart: a value's automatic color and an emoji's tint are one of these.
+// Its name hashes to one of them, so changing this number would recolor every value whose color wasn't picked.
+export const MAIN_COLORS = 10
 
 const hash = text => [...text].reduce((h, c) => (h * 131 + c.charCodeAt(0)) >>> 0, 7)
 
@@ -69,7 +72,7 @@ const hash = text => [...text].reduce((h, c) => (h * 131 + c.charCodeAt(0)) >>> 
 // user: lib/tagColors.js) has its color; the others avoid the chosen ones. Each
 // prefers the color its name hashes to, so it keeps it while the others stay
 // the same; one that finds it taken (values taken in alphabetical order) gets
-// the next free one.
+// the next free one: of the first MAIN_COLORS, then of the rest.
 export function valueColors(key, values, chosen = {}) {
   const colors = new Map()
   const all = [...new Set(values)].sort((a, b) => a.localeCompare(b))
@@ -78,8 +81,9 @@ export function valueColors(key, values, chosen = {}) {
   for (const value of all) {
     if (colors.has(value)) continue
     if (used.size === PROPERTY_COLORS) used = new Set()
-    let color = hash(`${key}\n${value}`) % PROPERTY_COLORS
-    while (used.has(color)) color = (color + 1) % PROPERTY_COLORS
+    const first = hash(`${key}\n${value}`) % MAIN_COLORS
+    let color = first
+    for (let i = 1; used.has(color); i++) color = i < MAIN_COLORS ? (first + i) % MAIN_COLORS : i
     used.add(color)
     colors.set(value, color)
   }
