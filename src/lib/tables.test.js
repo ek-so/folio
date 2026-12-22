@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, withoutRow, undoneOrder, withTableSort, sortOf, headerKey, tableKeys } from './tables.js'
+import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, withTableSort, sortOf, headerKey, tableKeys } from './tables.js'
 
 const cells = texts => texts.map(text => ({ text, link: false }))
 
@@ -102,9 +102,29 @@ describe('reordering rows', () => {
   })
 })
 
+describe('reordering columns', () => {
+  it('moves the cells of every line, the alignment with them, and puts them back', () => {
+    const raw = '| A | B | C |\n|:--|---|--:|\n| 1 | x \\| y | 3 |\n'
+    const moved = reorderTableColumns(raw, [2, 0, 1])
+    expect(moved).toBe('| C | A | B |\n|--:|:--|---|\n| 3 | 1 | x \\| y |\n')
+    expect(reorderTableColumns(moved, undoneOrder([2, 0, 1]))).toBe(raw)
+    expect(reorderTableColumns(raw, [0, 1])).toBe(raw)
+    expect(reorderTableColumns('not a table', [0])).toBe('not a table')
+  })
+  it('keeps every cell in its column in rows too short, too long or without outer pipes', () => {
+    expect(reorderTableColumns('A | B\n--- | ---\n1 |\n| 2 |\n| 3 | y | z |', [1, 0]))
+      .toBe('| B | A |\n| --- | --- |\n|  | 1 |\n|  | 2 |\n| y | 3 | z |')
+  })
+})
+
 describe('tableKeys', () => {
+  it('stay the same when columns are reordered, also ones saved in the header\'s order', () => {
+    expect(tableKeys([['Task', 'Due']])).toEqual(tableKeys([['Due', 'Task']]))
+    const saved = parseTables('{"sorts":{"a.md":{"Task | Due #2":{"col":"Due","dir":"asc"}}}}')
+    expect(sortOf(saved, 'a.md', 'Due | Task #2')).toEqual({ col: 'Due', dir: 'asc' })
+  })
   it('tells tables with the same header apart, and names never run together', () => {
-    expect(tableKeys([['Title', 'Author'], null, ['Title', 'Author'], ['A']])).toEqual(['Title | Author', null, 'Title | Author #2', 'A'])
+    expect(tableKeys([['Title', 'Author'], null, ['Title', 'Author'], ['A']])).toEqual(['Author | Title', null, 'Author | Title #2', 'A'])
     expect(tableKeys([['a | b'], ['a', 'b']])).toEqual(['a \\| b', 'a | b'])
   })
 })

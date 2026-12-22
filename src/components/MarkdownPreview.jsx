@@ -18,7 +18,7 @@ import { Badge } from './ui/badge.jsx'
 import ImageHandle from './ImageHandle.jsx'
 import TableColumn from './TableColumn.jsx'
 import TableCell from './TableCell.jsx'
-import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, cellValues, checkboxText, movedInOrder, reorderTableRows, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
+import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, cellValues, checkboxText, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
 import { toast } from 'sonner'
 import { useTablesContext } from '../hooks/useTables.js'
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core'
@@ -37,7 +37,7 @@ function caretAt(x, y) {
 // Two taps within this time and distance count as a double tap
 export const DOUBLE_TAP_MS = 350
 // What in the preview handles its own taps (a link, an accordion's summary, a grip, a table's menus): never a double tap
-export const OWN_CLICKS = 'a, img, summary, .link-spot, .list-grip, .block-grip, .item-menu, .row-grip, .row-menu, .image-handle, .table-column, .table-cell, .table-filter-empty'
+export const OWN_CLICKS = 'a, img, summary, .link-spot, .list-grip, .block-grip, .item-menu, .row-grip, .row-menu, .column-grip, .image-handle, .table-column, .table-cell, .table-filter-empty'
 const DOUBLE_TAP_PX = 30
 
 const LONG_WORD = /(\S{16,})/
@@ -124,23 +124,48 @@ const blockNoun = block => {
   return BLOCK_NOUNS[el?.matches('.table-scroll') ? 'TABLE' : el?.tagName] ?? 'block' // a table sits in its scroll box
 }
 
-const BLOCKS = 'blocks' // the blocks' ids ("blocks:3"), beside the lists' ("2:1": list, item) and table rows' ("row:0:2": table, row)
+const BLOCKS = 'blocks' // the blocks' ids ("blocks:3"), beside the lists' ("2:1": list, item) and table rows' ("row:0:2": table, row) and columns' ("column:0:1": table, column)
 const ROW = 'row'
+const COLUMN = 'column'
 
 // Every body row of a table whose rows line up with its markdown (`edit`) gets a `.row-grip` spot to drag it by among the
 // table's rows (never above the header), in the note's left gutter beside the table, as other blocks' grips: not in the
 // table, which scrolls sideways inside itself and would cut it off. `data-table`, `data-row`; placed level with its row
-// by `placeRowGrips`
+// by `placeRowGrips`. Its columns, where there are two or more, get a `.column-grip` spot each (`data-col`) above the header,
+// in the block for the same reason
 function rowGrips(root, tables) {
   root.querySelectorAll('table').forEach((table, t) => {
     if (!tables[t]?.edit) return
     const block = table.closest('[data-src]')
     for (const tr of table.tBodies[0].rows) block.insertAdjacentHTML('beforeend', `<span class="row-grip" data-table="${t}" data-row="${tr.dataset.row}"></span><span class="row-menu" data-table="${t}" data-row="${tr.dataset.row}"></span>`)
+    const { columns } = tables[t]
+    if (columns.length > 1) columns.forEach((_, c) => block.insertAdjacentHTML('beforeend', `<span class="column-grip" data-table="${t}" data-col="${c}"></span>`))
   })
 }
 
 // The row a `.row-grip` spot drags, or a `.row-menu` spot's ⋯ acts on
 const rowOf = spot => spot.parentElement.querySelector(`tbody > tr[data-row="${spot.dataset.row}"]`)
+
+// The header cell of the column a `.column-grip` spot drags, and all the column's cells
+const headOf = spot => spot.parentElement.querySelector('thead > tr').cells[spot.dataset.col]
+const columnCells = head => [...head.closest('table').querySelectorAll('thead > tr, tbody > tr[data-row]')].map(tr => tr.cells[head.cellIndex]).filter(Boolean)
+
+// Each column grip on top of its header cell, as wide as the part of it in sight; none for a column scrolled out of it
+function placeColumnGrips(root) {
+  for (const spot of root.querySelectorAll('.column-grip')) {
+    const head = headOf(spot)
+    const cell = head.getBoundingClientRect()
+    const box = head.closest('.table-scroll').getBoundingClientRect()
+    const block = spot.parentElement.getBoundingClientRect()
+    const left = Math.max(cell.left, box.left)
+    const width = Math.min(cell.right, box.right) - left
+    spot.hidden = width < MIN_GRIP
+    spot.style.left = `${left - block.left}px`
+    spot.style.top = `${cell.top - block.top}px`
+    spot.style.width = `${width}px`
+  }
+}
+const MIN_GRIP = 24 // a grip's width (App.css `--grip-w`)
 
 // A table's block grip and ⋯ level with its header row, as tall as it
 function placeTableHeads(root) {
@@ -158,6 +183,7 @@ function placeTableHeads(root) {
 // Each row grip level with its row, as tall as it; none for a row a filter hides or while the table is shown sorted
 function placeRowGrips(root) {
   placeTableHeads(root)
+  placeColumnGrips(root)
   for (const spot of root.querySelectorAll('.row-grip, .row-menu')) {
     const tr = rowOf(spot)
     spot.hidden = !tr || tr.hidden || Boolean(tr.closest('table.table-filtered'))
@@ -212,32 +238,44 @@ function placeMenus(root) {
 // What a drag moves: a block, a table's row (rows of that table only) or a list item
 const kindOf = id => {
   const [kind, t] = String(id).split(':')
-  return kind === BLOCKS ? BLOCKS : kind === ROW ? `${ROW}:${t}` : 'list'
+  return kind === BLOCKS ? BLOCKS : kind === ROW || kind === COLUMN ? `${kind}:${t}` : 'list'
 }
 
 // A dragged list item lands next to any item of the note but its own sub-items, a block next to another block, a table's
-// row next to another row of its table
+// row or column next to another of its table
 const otherOfKind = args => {
   const { active } = args
   const kind = kindOf(active.id)
   return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter(c => kindOf(c.id) === kind && (kind !== 'list' || !active.data.current.item.contains(c.node.current) || c.node.current === active.data.current.item)) })
 }
 
-// Below the middle of the item or block it is over, a dragged one lands after it, else before
+const isColumn = active => String(active?.id).startsWith(`${COLUMN}:`)
+
+// Below the middle of the item or block it is over (a column: right of it), a dragged one lands after it, else before
 const dropAfter = ({ active, over }) => {
   const moved = active.rect.current.translated
+  if (isColumn(active)) return Boolean(moved && over) && moved.left + moved.width / 2 > over.rect.left + over.rect.width / 2
   return Boolean(moved && over) && moved.top + moved.height / 2 > over.rect.top + over.rect.height / 2
 }
 
-// A dragged item's copy only goes up and down
-const upAndDown = ({ transform }) => ({ ...transform, x: 0 })
+// A dragged item's copy only goes up and down, a column's only sideways
+const alongAxis = ({ active, transform }) => isColumn(active) ? { ...transform, y: 0 } : { ...transform, x: 0 }
 
 // The copy of a dragged item or block that follows the pointer (DragOverlay): its HTML as the preview shows it, a list
-// item inside a list of its kind so it keeps its marker
+// item inside a list of its kind so it keeps its marker, a column (its header cell) as a table of its cells in sight, each
+// as tall as its row
 function ghostHtml(item) {
+  if (item.tagName === 'TH') {
+    const rows = columnCells(item).filter(cell => !cell.parentElement.hidden).map(cell => {
+      const copy = cell.cloneNode(true)
+      copy.classList.remove('list-drop-before', 'list-drop-after', 'list-dragging')
+      return `<tr style="height: ${cell.parentElement.getBoundingClientRect().height}px">${copy.outerHTML}</tr>`
+    })
+    return `<table><tbody>${rows.join('')}</tbody></table>`
+  }
   const copy = item.cloneNode(true)
   copy.classList.remove('list-drop-before', 'list-drop-after')
-  copy.querySelectorAll('.block-grip, .list-grip, .item-menu, .row-grip, .row-menu').forEach(g => g.remove()) // its handles stay behind
+  copy.querySelectorAll('.block-grip, .list-grip, .item-menu, .row-grip, .row-menu, .column-grip').forEach(g => g.remove()) // its handles stay behind
   if (item.tagName === 'TR') return `<table><tbody>${copy.outerHTML}</tbody></table>`
   if (item.tagName !== 'LI') return copy.outerHTML
   const list = item.parentElement
@@ -245,7 +283,7 @@ function ghostHtml(item) {
   return `<${list.tagName.toLowerCase()}${start} class="${list.className}">${copy.outerHTML}</${list.tagName.toLowerCase()}>`
 }
 
-// `content` with what was dragged (`active`, a block or a list item; a table's row is MarkdownPreview's `dropRow`) moved
+// `content` with what was dragged (`active`, a block or a list item; a table's row or column is MarkdownPreview's `dropRow`, `dropColumn`) moved
 // next to what it was dropped on (`over`)
 function dropped(content, lists, blocks, active, over, after) {
   const [kind, from] = String(active.id).split(':')
@@ -333,6 +371,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   const [ghost, setGhost] = useState(null) // the dragged item's HTML, for its copy under the pointer
   const [blockSpots, setBlockSpots] = useState([]) // block spots for ListGrip
   const [rowSpots, setRowSpots] = useState([]) // table rows' spots for ListGrip
+  const [columnGripSpots, setColumnGripSpots] = useState([]) // table columns' spots for ListGrip
   const [rowMenuSpots, setRowMenuSpots] = useState([]) // table rows' spots for their ⋯ (BlockMenu)
   const [menuSpots, setMenuSpots] = useState([]) // list items' and blocks' spots for BlockMenu
   const [tagSpots, setTagSpots] = useState([]) // each ==tag=='s spot
@@ -463,6 +502,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     setGrips([...ref.current.querySelectorAll('.list-grip')])
     setBlockSpots([...ref.current.querySelectorAll('.block-grip')])
     setRowSpots([...ref.current.querySelectorAll('.row-grip')])
+    setColumnGripSpots([...ref.current.querySelectorAll('.column-grip')])
     setRowMenuSpots([...ref.current.querySelectorAll('.row-menu')])
     setMenuSpots([...ref.current.querySelectorAll('.item-menu')])
     setTagSpots([...ref.current.querySelectorAll('.tag-spot')])
@@ -547,6 +587,15 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     resizes.observe(ref.current)
     return () => resizes.disconnect()
   }, [])
+  // Columns widen with what's drawn in them and move as their table scrolls sideways: their grips follow
+  useLayoutEffect(() => {
+    const el = ref.current
+    const place = () => placeColumnGrips(el)
+    const resizes = new ResizeObserver(place)
+    columnGripSpots.forEach(spot => resizes.observe(headOf(spot)))
+    el.addEventListener('scroll', place, true)
+    return () => { resizes.disconnect(); el.removeEventListener('scroll', place, true) }
+  }, [columnGripSpots])
   // What's copied from the preview has the spaces kept as written (`keepSpaces`: non-breaking) as plain spaces again
   function copyPlainSpaces(e) {
     const selection = window.getSelection()
@@ -558,16 +607,18 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     e.clipboardData.setData('text/plain', plain(selection.toString()))
     e.clipboardData.setData('text/html', plain(box.innerHTML.replace(/&nbsp;/g, ' ')))
   }
-  // With a mouse a row's grip shows while the row (or the grip) is hovered (`data-hover`, App.css)
-  const hovered = useRef(null)
-  function hoverRow(e) {
-    if (e.target.closest?.('.row-grip, .row-menu')) return
-    const tr = e.target.closest?.('tbody > tr[data-row]')
-    const spots = tr ? [...tr.closest('[data-src]').querySelectorAll('.row-grip, .row-menu')].filter(g => g.dataset.row === tr.dataset.row) : []
-    if (spots[0] === hovered.current?.[0]) return
-    hovered.current?.forEach(g => g.removeAttribute('data-hover'))
+  // With a mouse a row's grip and ⋯, and a column's grip, show while a cell of theirs (or they) are hovered (`data-hover`, App.css)
+  const hovered = useRef([])
+  function hoverCell(e) {
+    const spot = e.target.closest?.('.row-grip, .row-menu, .column-grip')
+    const cell = e.target.closest?.('thead > tr > th, tbody > tr[data-row] > td')
+    const row = spot ? spot.dataset.row : cell?.parentElement.dataset.row
+    const col = spot ? spot.dataset.col : cell && String(cell.cellIndex)
+    const spots = [...(spot ?? cell)?.closest('[data-src]')?.querySelectorAll('.row-grip, .row-menu, .column-grip') ?? []]
+      .filter(g => g.dataset.row !== undefined ? g.dataset.row === row : g.dataset.col === col)
+    hovered.current.filter(g => !spots.includes(g)).forEach(g => g.removeAttribute('data-hover'))
     spots.forEach(g => g.setAttribute('data-hover', ''))
-    hovered.current = spots.length ? spots : null
+    hovered.current = spots
   }
 
   // `content` with a table's cells written (`edits`: [{ row, col, text }])
@@ -600,6 +651,25 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
       if (!edit || now.tables[t].texts.length !== order.length) return
       now.onChange(now.content.slice(0, edit.start) + reorderTableRows(edit.raw, undoneOrder(order)) + now.content.slice(edit.start + edit.raw.length))
     } } })
+  }
+
+  // A table's column (`active`) dropped next to another (`over`): every line of the table is written with its cells in the
+  // new order. Its filters, kept by the column's place, move along (as its sort does while it can't be saved)
+  function dropColumn(active, over, after) {
+    const [, t, from] = String(active.id).split(':').map(Number)
+    const to = Number(String(over.id).split(':')[2])
+    if (!tables[t]?.edit) return // the table changed meanwhile, as in dropRow
+    const order = movedInOrder(tables[t].columns.map((_, c) => c), from, to, after)
+    const { start, raw } = tables[t].edit
+    const moved = reorderTableColumns(raw, order)
+    if (moved === raw) return
+    onChange(content.slice(0, start) + moved + content.slice(start + raw.length))
+    const place = undoneOrder(order)
+    setView(t, v => ({
+      ...v,
+      filters: Object.fromEntries(Object.entries(v.filters ?? {}).map(([c, f]) => [place[c], f])),
+      sort: v.sort && { ...v.sort, col: place[v.sort.col] },
+    }))
   }
 
   // What a typed column's cells need (TableCell): its values, colors and counts, and, with `onChange`, its values'
@@ -712,9 +782,9 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
         ref={ref}
         className={cn('editor-preview min-w-0 break-words leading-relaxed touch-manipulation [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-md', 'p-space text-base', accordionEditor && 'editing-accordion')}
         onClick={handleClick}
-        onPointerOver={hoverRow}
+        onPointerOver={hoverCell}
         onCopy={copyPlainSpaces}
-        onPointerLeave={() => { hovered.current?.forEach(g => g.removeAttribute('data-hover')); hovered.current = null }}
+        onPointerLeave={() => { hovered.current.forEach(g => g.removeAttribute('data-hover')); hovered.current = [] }}
         dangerouslySetInnerHTML={{ __html: withImages || '<p class="text-muted-foreground italic">Nothing to preview yet.</p>' }}
       />
       {accordionEditor && editorHost && createPortal(accordionEditor, editorHost)}
@@ -737,6 +807,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           setGhost(null)
           if (!e.over) return
           if (String(e.active.id).startsWith(`${ROW}:`)) return dropRow(e.active, e.over, dropAfter(e))
+          if (isColumn(e.active)) return dropColumn(e.active, e.over, dropAfter(e))
           const moved = dropped(content, lists, blocks, e.active, e.over, dropAfter(e))
           if (moved !== content) onChange(moved)
         }}
@@ -749,11 +820,16 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           const id = `${ROW}:${spot.dataset.table}:${spot.dataset.row}`
           return createPortal(<ListGrip spot={spot} item={rowOf(spot)} id={id} drop={drop?.id === id ? drop.side : null} />, spot, `row-${id}`)
         })}
+        {columnGripSpots.map(spot => {
+          const id = `${COLUMN}:${spot.dataset.table}:${spot.dataset.col}`
+          const head = headOf(spot)
+          return createPortal(<ListGrip sideways spot={spot} item={head} marked={columnCells(head)} id={id} drop={drop?.id === id ? drop.side : null} />, spot, id)
+        })}
         {grips.map(spot => {
           const id = `${spot.dataset.list}:${spot.dataset.item}`
           return createPortal(<ListGrip spot={spot} id={id} drop={drop?.id === id ? drop.side : null} />, spot, `grip-${id}`)
         })}
-        <DragOverlay modifiers={[upAndDown]} dropAnimation={null}>
+        <DragOverlay modifiers={[alongAxis]} dropAnimation={null}>
           {ghost && <div className="editor-preview drag-ghost leading-relaxed text-base" dangerouslySetInnerHTML={{ __html: ghost }} />}
         </DragOverlay>
       </DndContext>

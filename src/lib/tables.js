@@ -2,7 +2,7 @@
 // how a cell changed from the preview is written back into the note. The cells' text stays the content (in the note);
 // a type picked for a column is only how Folio shows it, kept in `.folio/tables.json`:
 //   { "tables": { "Notes/Tasks.md": { "Status": { "type": "select", "colors": { "Done": 3 } } } },
-//     "sorts": { "Notes/Tasks.md": { "Task | Status": { "col": "Status", "dir": "asc" } } } }
+//     "sorts": { "Notes/Tasks.md": { "Status | Task": { "col": "Status", "dir": "asc" } } } }
 // per note, per column name (every table of the note with a column of that name); a table's sort per note and header row.
 // Without a picked type, a column gets the one its cells look like (`detectType`); deleting .folio only brings those
 // back, and every table's rows in the note's order (Manual).
@@ -48,7 +48,7 @@ export function parseTables(text) {
     const sorts = {}
     for (const [path, byHeader] of Object.entries(isMap(data?.sorts) ? data.sorts : {})) {
       if (!isMap(byHeader)) continue
-      const kept = Object.fromEntries(Object.entries(byHeader).filter(([, v]) => typeof v?.col === 'string' && DIRS.has(v.dir)).map(([h, v]) => [h, { col: v.col, dir: v.dir }]))
+      const kept = Object.fromEntries(Object.entries(byHeader).filter(([, v]) => typeof v?.col === 'string' && DIRS.has(v.dir)).map(([h, v]) => [orderedKey(h), { col: v.col, dir: v.dir }]))
       if (Object.keys(kept).length) sorts[path] = kept
     }
     return { columns, sorts }
@@ -84,8 +84,14 @@ export const withValueColor = (settings, path, name, value, color) =>
   withColumn(settings, path, name, c => ({ ...c, colors: { ...c.colors, [value]: color } }))
 
 // A table of a note is told apart from the note's others by its header row: its column names (a `|` in one escaped, so
-// names never run together)
-export const headerKey = names => names.map(n => n.replace(/\|/g, '\\|')).join(' | ')
+// names never run together), in A–Z order whatever theirs, so a table keeps its sort when its columns are reordered
+export const headerKey = names => names.map(n => n.replace(/\|/g, '\\|')).sort().join(' | ')
+
+// A saved table's key in that order: older files have the names as the header row had them
+function orderedKey(key) {
+  const [, names, nth] = key.match(/^(.*?)( #\d+)?$/s)
+  return names.split(' | ').sort().join(' | ') + (nth ?? '')
+}
 
 // Each of a note's tables' keys (`headers`: each table's column names, null for one left out): its headerKey, and for a
 // second or later table with the same header ' #2', ' #3'…, so tables alike keep sorts of their own
@@ -258,22 +264,23 @@ function lineCells(line) {
 
 // A table's markdown (`raw`: one block, the table alone) as its body rows: [{ start, end, cells: [{ start, end }] }]
 // with offsets in `raw`; null when it isn't a plain table (one in a quote or a list)
-export function tableRows(raw) {
+export const tableRows = raw => tableLines(raw)?.slice(2) ?? null
+
+// The same for every line of the table: the header row, its divider, then the body rows
+function tableLines(raw) {
   const lines = []
   let at = 0
   for (const line of raw.split('\n')) { lines.push({ line: line.replace(/\r$/, ''), at }); at += line.length + 1 }
   const table = lines.filter(l => l.line.trim())
   if (table.length < 2 || !/^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(table[1].line) || !table[0].line.includes('|')) return null
-  return table.slice(2).map(({ line, at }) => {
+  return table.map(({ line, at }) => {
     const { cells, closed } = lineCells(line)
     return { start: at, end: at + line.length, closed, cells: cells.map(c => ({ start: at + c.start, end: at + c.end })) }
   })
 }
 
-// `raw` (one table) with body row `from` moved before body row `at` (rows.length: after the last); the header and its
-// divider never move, and nothing changes when `raw` isn't a plain table
-// `order` (a table's body rows as shown: indexes in the note's order) with row `from` moved next to row `to`, after it
-// with `after`
+// `order` (a table's body rows as shown, or its columns: indexes in the note's order) with `from` moved next to `to`,
+// after it with `after`
 export function movedInOrder(order, from, to, after) {
   if (from === to) return order
   const out = order.filter(r => r !== from)
@@ -291,6 +298,25 @@ export function reorderTableRows(raw, order) {
   return raw.slice(0, rows[0].start) + order.map((r, i) => lines[r] + (breaks[i] ?? '')).join('') + raw.slice(rows.at(-1).end)
 }
 
+// `raw` with its columns in `order` (order[i]: the column that goes at i), in every line, the divider's too (it holds the
+// columns' alignment). Cells keep their spacing; a row too short gets the empty cells it needs before its last one, and a
+// line without its outer pipes gets them (an empty cell at its start would be lost); cells past the header's stay last
+export function reorderTableColumns(raw, order) {
+  const lines = tableLines(raw)
+  if (!lines || order.length !== lines[0].cells.length) return raw
+  let out = raw
+  for (const { start, end, cells, closed } of [...lines].reverse()) {
+    const line = raw.slice(start, end)
+    const indent = line.match(/^\s*/)[0]
+    const framed = closed && line[indent.length] === '|'
+    const texts = cells.map(c => raw.slice(c.start, c.end)).map(t => framed ? t : ` ${t.trim()} `)
+    const moved = [...order.map(c => texts[c]), ...texts.slice(order.length)]
+    while (moved.length > 1 && moved.at(-1) === undefined) moved.pop()
+    out = out.slice(0, start) + `${indent}|${moved.map(t => t ?? '  ').join('|')}|` + out.slice(end)
+  }
+  return out
+}
+
 // `raw` (one table) without body row `row` (its line and the break after it, or before it for the last line); nothing
 // changes when `raw` isn't a plain table or has no such row
 export function withoutRow(raw, row) {
@@ -302,7 +328,7 @@ export function withoutRow(raw, row) {
   return raw.slice(0, raw[prev - 1] === '\r' ? prev - 1 : prev) + raw.slice(target.end)
 }
 
-// The order that puts back rows reordered by `order` (reorderTableRows)
+// The order that puts back what `order` reordered (reorderTableRows, reorderTableColumns): where each one went
 export const undoneOrder = order => order.reduce((back, r, i) => { back[r] = i; return back }, [])
 
 const escapeCell = text => text.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')
