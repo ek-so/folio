@@ -147,6 +147,16 @@ describe('sync', () => {
     expect(hook.result.current.changeCount).toBe(0)
   })
 
+  it('renames a note without overwriting another device\'s with that name', async () => {
+    const hook = await opened()
+    act(() => hook.result.current.update(ch => rename(ch, hook.result.current.virtual, 'a.md', 'b.md', false)))
+    server.blobs.b1 = 'theirs\n'
+    server.tree = { ...server.tree, commitSha: 'remote1', files: { ...server.tree.files, 'b.md': { sha: 'b1', mode: '100644' } } }
+    await act(() => hook.result.current.sync(true))
+    expect(server.tree.files).toEqual({ 'b.md': { sha: 'b1', mode: '100644' }, 'b (this device).md': { sha: 'a1', mode: '100644' } })
+    expect(hook.result.current.changeCount).toBe(0)
+  })
+
   it('never shows a tree asked for before a newer push', async () => {
     const hook = await opened() // GitHub's tree asked for once
     let release

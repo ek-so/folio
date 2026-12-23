@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { repoLink } from './markdown.js'
 import { extractLinks, buildIndex, rewriteLinks, suggestFix, retargetLink, unlinked, missingNotePath, fixCandidates, resolveSymlink, SYMLINK_MODE, typedLink, linkTargets } from './links.js'
 
 const files = {
@@ -44,6 +45,18 @@ describe('links', () => {
     expect(out).toBe('[p](../Life/Packing.md) ![x](../img/My%20Pic.png)')
     expect(rewriteLinks('[i](../Travel/Italy.md)', 'Life/Trip.md', 'Life/Trip.md', move('Travel', 'Trips'), files))
       .toBe('[i](../Trips/Italy.md)')
+  })
+
+  it('keeps links to names with # ? ( ) or % working', () => {
+    for (const name of ['C# notes', 'C#', 'What?', 'x(1)', 'x (1)', '100%']) {
+      const to = `Life/${name}.md`
+      const after = { ...files, [to]: {} }
+      for (const old of ['[p](Packing.md#top)', '[p](<Packing.md>)', '[p](Packing)']) {
+        const text = rewriteLinks(old, 'Life/Trip.md', 'Life/Trip.md', move('Life/Packing.md', to), files)
+        expect(Object.keys(buildIndex({ 'Life/Trip.md': text }, after).backlinks), text).toEqual([to])
+      }
+      expect(Object.keys(buildIndex({ 'Life/Trip.md': repoLink(to) }, after).backlinks), name).toEqual([to])
+    }
   })
 
   it('suggests the only file with a broken link\'s name', () => {

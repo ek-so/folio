@@ -404,7 +404,7 @@ export function linkMarkdown(name, url, bare) {
 
 // A markdown link to `path` in the repo, from its root ("/notes/a.md"), so it works pasted in any note
 // (and follows renames like any link), named after it
-export const repoLink = path => linkMarkdown(fileName(path), '/' + path)
+export const repoLink = path => linkMarkdown(fileName(path), '/' + path.replace(/[%?#]/g, encodeURIComponent))
 
 // `text` with the link at `span` replaced by `markdown`; '' takes the link out with
 // one of the spaces around it
@@ -672,12 +672,17 @@ export function tapOffset(raw, textBefore, textAfter) {
   return at + prefix.length
 }
 
+// The path in a link as written, decoded, without its ?query and #anchor; null when it can't be decoded
+export function linkPath(target) {
+  try { return decodeURIComponent(target.split(/[?#]/)[0]) } catch { return null }
+}
+
 // Repo path for a relative image src in the note at `notePath`, or null for
 // external URLs.
 export function resolveImage(notePath, src) {
   if (!src || /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(src)) return null
-  let rel
-  try { rel = decodeURI(src.split(/[?#]/)[0]) } catch { return null }
+  const rel = linkPath(src)
+  if (rel === null) return null
   const parts = rel.startsWith('/') ? [] : notePath.split('/').slice(0, -1)
   for (const seg of rel.split('/')) {
     if (!seg || seg === '.') continue

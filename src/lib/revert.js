@@ -1,7 +1,7 @@
 // Undo of an update (a commit) from Recent updates. It doesn't touch GitHub's history: it makes local changes like any
 // other, synced as a new update, which can itself be undone (that puts the first one back). Each file the update changed
 // goes back to how it was before it, keeping whatever changed since:
-//   Changed by the update: the update's change is taken out of the text as it is now (`mergeText`, lib/merge.js); what
+//   Changed by the update: the update's change is taken out of the text as it is now (`mergeFile`, lib/merge.js); what
 //   changed since stays, and where both changed the same lines both are kept. A file that isn't text (an image) changed
 //   since stays, and its version from before the update goes next to it as "name (before).ext".
 //   Added: removed, unless it changed since (then it stays).
@@ -9,7 +9,7 @@
 //   Renamed: moved back (a taken name gets a number).
 //   Gone since (removed or moved after the update): left as it is.
 import { virtualFiles, add, upload, setEdit, replaceUpload, remove, rename, freePath, freeTarget, splitName } from './changes.js'
-import { mergeText } from './merge.js'
+import { mergeFile } from './merge.js'
 
 // The commit's file `f` (github.js `commitFiles`) as where it was before and after: { before, after } paths, null where
 // there was none (added; removed)
@@ -72,7 +72,7 @@ export function reverted(ch, files, steps, text) {
     if (before.sha === after.sha) continue
     const entry = virtualFiles(files, next)[path]
     if (nowText !== undefined && text(before.sha) !== undefined && text(after.sha) !== undefined) {
-      const merged = mergeText(text(after.sha), nowText, text(before.sha))
+      const merged = mergeFile(path, text(after.sha), nowText, text(before.sha))
       if (merged.clashed) kept.push(path)
       next = withText(next, files, entry, merged.text, text)
     } else if (unchanged) next = replaceUpload(next, entry, before.sha)

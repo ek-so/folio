@@ -100,7 +100,7 @@ const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload
 
 export default function App() {
   const auth = useAuth()
-  const repo = useRepo(auth.user ? auth.repo : null, toast.success)
+  const repo = useRepo(auth.user ? auth.repo : null, toast.success, moves => followMoves(moves))
   const { virtual, changes, update } = repo
   // The app's settings in the repo's .folio/: the views in the navigation (Home…) and their widgets' own
   const config = useConfig(repo)
@@ -298,7 +298,7 @@ export default function App() {
       }
       return next
     })
-    followTrails(moves.reduce((t, [from, to]) => movedTrails(t, from, to), trails))
+    followMoves(moves)
     toast.success(`Moved ${plural(moves.length, 'emoji')} from names to icons`)
   }
 
@@ -312,7 +312,7 @@ export default function App() {
   }
 
   const { relocate, handleRename, handleMove, handleDropMove, moveAll, githubUrl, handleDuplicate } = useFileActions({
-    repo, links, guarded, relocated, trails, followTrails, filesOf, freeTarget, repoName: auth.repo, tables,
+    repo, links, guarded, relocated, trails, followTrails, followMoves, filesOf, freeTarget, repoName: auth.repo, tables,
   })
 
   const saveViews = next => { if (viewsReady) update(config.write(VIEWS_PATH, serializeViews(next))) }
@@ -385,6 +385,11 @@ export default function App() {
   function followTrails(next) {
     if (page === mainPage && urlForPage(BASE, page, currentView(page, next[page]), auth.repo, placesOn(page, currentView(page, next[page]))) !== url) replaceNext()
     setTrails(next)
+  }
+
+  // The same after `moves` ([[from, to]]) in one step
+  function followMoves(moves) {
+    followTrails(moves.reduce((t, [from, to]) => movedTrails(t, from, to), trails))
   }
 
   // A folder (`path`, '' the root) shown in File manager: a widget's Show folder

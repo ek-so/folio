@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mergeText, mergeLines, resolveConflicts } from './merge.js'
-import { conflicts, virtualFiles } from './changes.js'
+import { conflicts, empty, virtualFiles } from './changes.js'
 
 describe('merge', () => {
   it('takes changes made on one side, and keeps both where both changed the same lines', () => {
@@ -44,5 +44,29 @@ describe('merge', () => {
     expect(shown['pic.png'].sha).toBe('p2') // GitHub's keeps the name…
     expect(shown['pic (this device).png'].sha).toBe('local') // …this device's goes beside it
     expect(merged.sort()).toEqual(['a.md', 'new.md', 'pic.png'])
+  })
+
+  it('keeps another device\'s file when one was renamed here to the same name', () => {
+    const files = { 'a.md': { sha: 'a1' }, 'b.md': { sha: 'other' }, 'c.png': { sha: 'c1' }, 'd.png': { sha: 'c1' } }
+    const ch = { edits: { 'a.md': 'mine\n' }, uploads: {}, moves: { 'a.md': 'b.md', 'c.png': 'd.png' }, base: { 'a.md': 'a1', 'c.png': 'c1' } }
+    const { changes, merged } = resolveConflicts(ch, files, conflicts(ch, files), { 'a.md': { base: 'old\n', remote: 'old\n' } })
+    expect(virtualFiles(files, ch)['b.md'].orig).toBe('a.md') // until then this device's shows, so typing stays in it
+    const shown = virtualFiles(files, changes)
+    expect(shown['b.md'].sha).toBe('other')
+    expect(shown['b (this device).md'].orig).toBe('a.md')
+    expect(changes.edits['a.md']).toBe('mine\n')
+    expect(Object.keys(shown).sort()).toEqual(['b (this device).md', 'b.md', 'd.png']) // the same bytes: one file
+    expect(conflicts(changes, files)).toEqual([])
+    expect(merged).toEqual(['b (this device).md'])
+  })
+
+  it('makes no copies of what a push already brought to GitHub before the connection dropped', () => {
+    const files = { 'p.png': { sha: 'p' }, 'new.md': { sha: 'n' }, 'b.md': { sha: 'b' }, 'q.png': { sha: 'q' } }
+    const ch = {
+      edits: { 'new.md': 'text\n', 'a.md': 'x\nmine\n' }, uploads: { 'p.png': 'p' },
+      moves: { 'a.md': 'b.md', 'o.png': 'q.png' }, base: { 'p.png': null, 'new.md': null, 'a.md': 'a', 'o.png': 'q' },
+    }
+    const texts = { 'new.md': { base: '', remote: 'text\n' }, 'a.md': { base: 'x\n', remote: 'x\nmine\n' } }
+    expect(resolveConflicts(ch, files, conflicts(ch, files), texts)).toEqual({ changes: empty(), merged: [], moved: [] })
   })
 })

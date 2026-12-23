@@ -5,7 +5,7 @@ import { fileItem } from '../lib/folderNotes.js'
 import { movedTrails } from '../lib/views.js'
 import { SYMLINK_MODE } from '../lib/links.js'
 
-export function useFileActions({ repo, links, guarded, relocated, trails, followTrails, filesOf, freeTarget, repoName, tables }) {
+export function useFileActions({ repo, links, guarded, relocated, trails, followTrails, followMoves, filesOf, freeTarget, repoName, tables }) {
   const { update, virtual, changes } = repo
 
   // Rename or move `item` to path `to`; the open folder / note follows it
@@ -58,7 +58,7 @@ export function useFileActions({ repo, links, guarded, relocated, trails, follow
       }
       return next
     })
-    followTrails(moves.reduce((t, [from, to]) => movedTrails(t, from, to), trails))
+    followMoves(moves)
   }
 
   // Where a file or folder is on GitHub (Open on GitHub): its place as GitHub has it (before a rename or move here; a

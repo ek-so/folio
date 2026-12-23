@@ -5,7 +5,7 @@ import { cache } from '../lib/cache.js'
 import { storage, localChanges } from '../lib/storage.js'
 import { describeSyncError } from '../lib/syncErrors.js'
 import {
-  empty, normalize, count, virtualFiles, changedPaths, conflicts, settle, treeEntries, commitMessage, filesAfter,
+  empty, normalize, count, virtualFiles, changedPaths, conflicts, targetOf, settle, treeEntries, commitMessage, filesAfter,
 } from '../lib/changes.js'
 import { resolveConflicts } from '../lib/merge.js'
 import { displayName } from '../lib/files.js'
@@ -59,8 +59,11 @@ async function prefetchNotes(files) {
 
 // Remote tree + local changes for one repo, and syncing between them.
 // Works offline from the last tree and notes saved on this device.
-// `onDone(message)` is called after a sync step succeeds (App shows a toast).
-export function useRepo(repo, onDone) {
+// `onDone(message)` is called after a sync step succeeds (App shows a toast), `onMoved([[from, to]])` when a merge gave
+// files here another name (App's open page follows them).
+export function useRepo(repo, onDone, onMoved) {
+  const onMovedRef = useRef(onMoved)
+  onMovedRef.current = onMoved
   const [remote, setRemote] = useState(null)
   const remoteRef = useRef(null)
   const [error, setError] = useState('')
@@ -285,7 +288,8 @@ export function useRepo(repo, onDone) {
   async function mergeConflicts(latest) {
     window.dispatchEvent(new Event('folio:flush'))
     const texts = {}
-    const ready = new Map() // orig -> how it was when it was read: edited here (its texts read), or not
+    const ready = new Map() // orig -> how it was when it was read (`how`)
+    const how = (ch, orig) => `${orig in ch.edits} ${targetOf(ch, orig)}` // edited here or not, and its name here
     let merged = []
     for (let round = 0; round < MERGE_ROUNDS; round++) {
       const ch = changesRef.current
@@ -294,17 +298,21 @@ export function useRepo(repo, onDone) {
       for (const orig of origs) {
         const remote = latest.files[orig]
         const edited = orig in ch.edits
-        if (ready.get(orig) === edited) continue
-        if (edited && remote) texts[orig] = { base: ch.base[orig] ? await getBlob(ch.base[orig]) : '', remote: await getBlob(remote.sha) }
+        if (ready.get(orig) === how(ch, orig)) continue
+        const other = remote ?? latest.files[targetOf(ch, orig)] // gone from its old name: the one at its new name here
+        if (edited && other) texts[orig] = { base: ch.base[orig] ? await getBlob(ch.base[orig]) : '', remote: await getBlob(other.sha) }
         // gone from GitHub, kept here only moved: its bytes are uploaded again, so this device must have them
         else if (!remote && ch.moves[orig] && !edited && !(orig in ch.uploads)) await getBlobBase64(ch.base[orig])
-        ready.set(orig, edited)
+        ready.set(orig, how(ch, orig))
       }
+      let moved = []
       update(current => {
-        const result = resolveConflicts(current, latest.files, conflicts(current, latest.files).filter(orig => ready.get(orig) === (orig in current.edits)), texts)
+        const result = resolveConflicts(current, latest.files, conflicts(current, latest.files).filter(orig => ready.get(orig) === how(current, orig)), texts)
         merged = [...merged, ...result.merged]
+        moved = result.moved
         return result.changes
       })
+      if (moved.length) onMovedRef.current?.(moved)
     }
     if (conflicts(changesRef.current, latest.files).length) throw Object.assign(new Error('Files kept changing while they were merged with GitHub. Try again.'), { step: 'merge' })
     if (merged.length) toast.success(`Merged with GitHub: ${merged.map(displayName).join(', ')}`, { description: 'Changed both here and on GitHub. Both versions are kept where they overlap.' })
@@ -405,10 +413,10 @@ export function useRepo(repo, onDone) {
   }
 
   // GitHub's latest with every file this device touched in it: when GitHub cut the listing short (a very large repo),
-  // a file left out isn't taken for removed; each one is asked for
+  // a file left out isn't taken for removed, nor a new name for free; each one is asked for
   async function complete(latest) {
     if (!latest.truncated) return latest
-    const missing = Object.keys(changesRef.current.base).filter(orig => !latest.files[orig])
+    const missing = [...new Set(Object.keys(changesRef.current.base).flatMap(orig => [orig, targetOf(changesRef.current, orig)]))].filter(path => path !== null && !latest.files[path])
     if (!missing.length) return latest
     const files = { ...latest.files }
     for (const orig of missing) {

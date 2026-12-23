@@ -8,10 +8,11 @@ const PAUSE_AFTER_FAILURE_MS = 5 * 60 * 1000
 
 // Sync by itself, so the Sync button is only a backup (`repo`: useRepo's). While the app is on screen and online:
 //   - when it opens (and once back online), a full Sync;
-//   - every PULL_EVERY_MS, and when it comes back to the screen or online, a check for new commits on GitHub (one cheap
-//     request), pulled and merged when there are some; coming back to the screen, the content shows loading while
+//   - every PULL_EVERY_MS, and when it comes back to the screen, a check for new commits on GitHub (one cheap request, made
+//     while Folio seems offline too: it tells when it's back), pulled and merged when there are some; coming back to the screen, the content shows loading while
 //     they're pulled, so what was there before never shows as current;
-//   - PUSH_AFTER_MS after the last local change, a Sync (pull, merge, push); at once when the app goes off screen.
+//   - PUSH_AFTER_MS after the last local change, a Sync (pull, merge, push); at once when the app goes off screen, and when it's back
+//     online with changes waiting (with none: the check above).
 // Nothing runs while another step does or the app is hidden. All of it is quiet (no toasts when it works; a failure opens
 // the error sheet as Sync's does, then it pauses for PAUSE_AFTER_FAILURE_MS). `blocked` (a count, e.g. broken links)
 // stops pushing: `onBlocked()` says so once per count, the button and its check still work.
@@ -22,14 +23,14 @@ export function useAutoSync(repo, repoName, blocked, onBlocked) {
   const warned = useRef(0) // the blocked count already told
   const opened = useRef(null) // the repo synced on opening
 
-  const ready = () => {
+  const idle = () => {
     const { repo } = latest.current
-    return repo.remote && repo.online && !repo.syncing && !repo.syncError && Date.now() >= pausedUntil.current
+    return repo.remote && !repo.syncing && !repo.syncError && Date.now() >= pausedUntil.current
   }
   const after = result => { if (result === 'failed') pausedUntil.current = Date.now() + PAUSE_AFTER_FAILURE_MS }
   const push = () => {
     const { repo, blocked, onBlocked } = latest.current
-    if (!ready() || !repo.changeCount) return
+    if (!idle() || !repo.online || !repo.changeCount) return
     if (blocked) {
       if (warned.current !== blocked) { warned.current = blocked; onBlocked() }
       return
@@ -38,8 +39,8 @@ export function useAutoSync(repo, repoName, blocked, onBlocked) {
     repo.sync(true).then(after)
   }
   const pull = async (hide = false) => {
-    if (!ready() || document.visibilityState !== 'visible') return
-    if (await latest.current.repo.checkRemote() && ready()) after(await latest.current.repo.pullChanges(true, hide))
+    if (!idle() || document.visibilityState !== 'visible') return
+    if (await latest.current.repo.checkRemote() && idle()) after(await latest.current.repo.pullChanges(true, hide))
   }
 
   // Opening (or back online after opening offline): one full Sync, or a pull when pushing is blocked
@@ -50,18 +51,24 @@ export function useAutoSync(repo, repoName, blocked, onBlocked) {
     if (blocked) { warned.current = blocked; onBlocked(); pull() } else repo.sync(true).then(after)
   }, [repo.remote, repo.online, repo.syncing, repoName])
 
-  // Pulling: on a timer, and when the app comes back to the screen or online
+  // Back online
+  const wasOffline = useRef(false)
+  useEffect(() => {
+    if (!repo.online) { wasOffline.current = opened.current === repoName; return }
+    if (!wasOffline.current) return
+    wasOffline.current = false
+    if (repo.changeCount) push(); else pull()
+  }, [repo.online])
+
+  // Pulling: on a timer, and when the app comes back to the screen
   useEffect(() => {
     const id = setInterval(pull, PULL_EVERY_MS)
     const onVisible = () => { if (document.visibilityState === 'visible') pull(true); else push() } // going off screen: push now
-    const onOnline = () => pull()
     document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('online', onOnline)
     window.addEventListener('pagehide', push)
     return () => {
       clearInterval(id)
       document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('online', onOnline)
       window.removeEventListener('pagehide', push)
     }
   }, [])

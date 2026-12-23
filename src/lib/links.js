@@ -1,4 +1,4 @@
-import { resolveImage } from './markdown.js'
+import { resolveImage, linkPath } from './markdown.js'
 import { fileName } from './files.js'
 
 // Internal markdown links between files in the repo: finding them, the
@@ -129,21 +129,19 @@ function relative(fromDir, to) {
   return [...Array(from.length - common).fill('..'), ...parts.slice(common)].join('/')
 }
 
-const safeDecode = s => { try { return decodeURI(s) } catch { return s } }
-
 // `newPath` written as a link from `notePath`, in the style of `oldTarget`:
 // relative or /absolute, ./ prefix, with or without ".md", encoded or <…>,
-// keeping any #anchor or ?query.
+// keeping any #anchor or ?query. What would end the path early in the new name (# ? and, outside <…>, brackets) is encoded.
 function formatTarget(oldTarget, angle, newPath, notePath) {
   const cut = oldTarget.search(/[?#]/)
   const oldPath = cut === -1 ? oldTarget : oldTarget.slice(0, cut)
   const suffix = cut === -1 ? '' : oldTarget.slice(cut)
   let out = oldPath.startsWith('/') ? '/' + newPath : relative(dirOf(notePath), newPath)
   if (oldPath.startsWith('./') && !out.startsWith('../')) out = './' + out
-  if (!/\.md$/i.test(safeDecode(oldPath)) && /\.md$/.test(out)) out = out.slice(0, -3)
-  if (angle) return `<${out}${suffix}>`
-  const encode = oldPath.includes('%') || /\s/.test(out)
-  return (encode ? encodeURI(out) : out) + suffix
+  if (!/\.md$/i.test(linkPath(oldPath) ?? oldPath) && /\.md$/.test(out)) out = out.slice(0, -3)
+  if (angle) return `<${out.replace(/[%?#<>]/g, encodeURIComponent)}${suffix}>`
+  const encode = oldPath.includes('%') || /[\s%?#()]/.test(out)
+  return (encode ? encodeURI(out).replace(/[?#()]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()) : out) + suffix
 }
 
 // `text` of the note that was at `oldNotePath` and is now at `newNotePath`,
@@ -186,10 +184,7 @@ export function unlinked(text, l) {
 }
 
 // The name a link points to, without its folders, ?query or #anchor ('' when none)
-const targetName = l => {
-  const cut = l.target.search(/[?#]/)
-  return baseOf(safeDecode(cut === -1 ? l.target : l.target.slice(0, cut)))
-}
+const targetName = l => baseOf(linkPath(l.target) ?? l.target.split(/[?#]/)[0])
 
 // A path in or to something hidden (a name starting with ".": .folio, .archive, .gitkeep)
 export const hidden = path => path.split('/').some(part => part.startsWith('.'))

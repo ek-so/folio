@@ -3,7 +3,7 @@ import { virtualFiles } from '../lib/changes.js'
 import { isConfigPath } from '../lib/viewsConfig.js'
 import { reverted, sides } from '../lib/revert.js'
 
-// Text files, whose undo merges line by line: notes and the app's settings
+// Text files, whose undo is merged: notes and the app's settings
 const isText = path => path.endsWith('.md') || isConfigPath(path)
 
 // A blob's text when it's UTF-8, else undefined (its bytes are on this device then, undone as a file that isn't text)

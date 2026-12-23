@@ -27,19 +27,21 @@ function tidy(ch, orig) {
   if (!(orig in ch.edits) && !(orig in ch.uploads) && !(orig in ch.moves)) delete ch.base[orig]
 }
 
-const targetOf = (ch, orig) => orig in ch.moves ? ch.moves[orig] : orig
+// Where the file is on this device (null: removed)
+export const targetOf = (ch, orig) => orig in ch.moves ? ch.moves[orig] : orig
 
 function clone(ch) {
   return { edits: { ...ch.edits }, uploads: { ...ch.uploads }, moves: { ...ch.moves }, base: { ...ch.base } }
 }
 
-// Map of virtual path -> { orig, sha, mode } as the user currently sees it.
+// Map of virtual path -> { orig, sha, mode } as the user currently sees it. A file moved here to a name GitHub has just
+// got another file at is the one there until they're merged, so typing in it never goes into the other.
 export function virtualFiles(files, ch) {
   const result = {}
   const origs = new Set([...Object.keys(files), ...Object.keys(ch.base)])
   for (const orig of origs) {
     const target = targetOf(ch, orig)
-    if (target === null) continue
+    if (target === null || (target === orig && target in result)) continue
     const sha = orig in ch.uploads ? ch.uploads[orig] : orig in ch.base ? ch.base[orig] : files[orig].sha
     result[target] = { orig, sha, mode: files[orig]?.mode || '100644' }
   }
@@ -275,9 +277,10 @@ export function remove(ch, virtual, path, isDir) {
   return next
 }
 
-// Touched files whose remote version changed since they were touched.
+// Touched files whose remote version changed since they were touched, or that moved here to a name GitHub has a file at.
 export function conflicts(ch, files) {
-  return Object.keys(ch.base).filter(orig => (files[orig]?.sha ?? null) !== ch.base[orig])
+  const taken = orig => targetOf(ch, orig) !== orig && targetOf(ch, orig) in files
+  return Object.keys(ch.base).filter(orig => (files[orig]?.sha ?? null) !== ch.base[orig] || taken(orig))
 }
 
 export function discard(ch, origs) {

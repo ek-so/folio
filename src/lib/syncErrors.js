@@ -16,7 +16,7 @@ function explain(status, message, step) {
   if (status === 401) return [
     'GitHub didn\'t accept your token',
     'The token has expired or was revoked.',
-    'Create a new token on GitHub, then sign out and connect again. Your unsynced changes stay on this device until you sign out.',
+    'Create a new token on GitHub, then reload Folio: it asks for the new token and keeps your unsynced changes. Don\'t sign out, that removes them.',
   ]
   if (status === 403 && /rate limit/i.test(message)) return [
     'Too many requests to GitHub',

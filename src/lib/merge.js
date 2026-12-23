@@ -7,8 +7,12 @@
 //   Removed on one side, changed on the other: the changed one stays.
 //   Moved here, changed on GitHub: GitHub's content, at the new place.
 //   Other files (an image, a PDF) changed on both sides: GitHub's keeps its name, this device's is added next to it as
-//   "name (this device).ext".
-import { virtualFiles, discard, add, upload, freePath, splitName } from './changes.js'
+//   "name (this device).ext"; the same bytes on both (a push that went through without this device hearing back) stay one.
+//   Renamed here to a name another file has got on GitHub: GitHub's keeps it, this device's gets "name (this device).ext".
+//   The app's settings: by what they hold (lib/mergeSettings.js).
+import { virtualFiles, targetOf, discard, add, upload, setEdit, freePath, splitName } from './changes.js'
+import { mergeSettings } from './mergeSettings.js'
+import { isConfigPath } from './viewsConfig.js'
 
 // A text's lines, without the empty one after a last line break
 const lines = text => text === '' ? [] : text.replace(/\n$/, '').split('\n')
@@ -120,6 +124,10 @@ export function mergeText(base, local, remote) {
   return { text: `---\n${fm.length ? fm.join('\n') + '\n' : ''}---\n${join([...moved, ...body])}`, clashed }
 }
 
+// The same for the text file at `path`: the app's settings by what they hold, any other line by line
+export const mergeFile = (path, base, local, remote) =>
+  (isConfigPath(path) && path.endsWith('.json') ? mergeSettings : mergeText)(base, local, remote)
+
 // `path` with " (this device)" before its extension
 const thisDevicePath = path => {
   const slash = path.lastIndexOf('/') + 1
@@ -129,39 +137,69 @@ const thisDevicePath = path => {
 
 // `ch` with the conflicts at `origs` (changes.js `conflicts`) resolved against GitHub's `files`, as described on top;
 // `texts`: { orig: { base, remote } } for each one edited here as text (its text when this device last had it, '' for one
-// made here, and GitHub's now, null when it's gone). { changes, merged: the paths it merged or kept both of }. Afterwards
+// made here, and GitHub's now: of the file at its new name here when GitHub no longer has it under the old one). { changes, merged: the paths it merged or kept both of,
+// moved: [from, to] of each file here that gave its name up }. Afterwards
 // none of them is a conflict: each is rebased on GitHub's file, or made anew where GitHub has none
 export function resolveConflicts(ch, files, origs, texts) {
   let next = ch
   const merged = []
+  const moved = []
+  // Where this device's version of the file at `path` goes when GitHub's keeps the name
+  const beside = path => freePath(next, virtualFiles(files, next), thisDevicePath(path))
   for (const orig of origs) {
-    const target = orig in next.moves ? next.moves[orig] : orig
-    const remote = files[orig] ?? null
-    const rebase = () => { next = { ...next, base: { ...next.base, [orig]: remote.sha } } }
+    const target = targetOf(next, orig)
     if (target === null) { // removed here: GitHub's (changed, or removed too) stays
       next = discard(next, [orig])
       continue
     }
+    const remote = files[orig]
+    const taken = target !== orig ? files[target] : undefined // another file GitHub has at its new name here
+    const text = next.edits[orig]
     const localUpload = next.uploads[orig]
     const baseSha = next.base[orig]
-    if (!remote) { // gone from GitHub, kept here: made anew where it is here
-      const text = next.edits[orig]
+    if (!remote) { // gone from GitHub, or made here
       next = discard(next, [orig])
-      next = text !== undefined ? add(next, files, target, text) : upload(next, files, target, localUpload ?? baseSha)
+      if (text !== undefined && taken && !(target in next.base)) { // the same rename there, or the same new note: one note
+        const { text: both } = mergeText(texts[orig]?.base ?? '', text, texts[orig]?.remote ?? '')
+        if (both === texts[orig]?.remote) continue
+        next = add(next, files, target, both)
+        merged.push(target)
+        continue
+      }
+      const sha = localUpload ?? baseSha
+      if (text === undefined && taken?.sha === sha) continue // already there
+      const path = taken ? beside(target) : target // made anew where it is here
+      next = text !== undefined ? add(next, files, path, text) : upload(next, files, path, sha)
+      if (taken) { merged.push(path); moved.push([target, path]) }
       continue
     }
-    if (orig in next.edits) { // text edited on both sides
-      const { text } = mergeText(texts[orig]?.base ?? '', next.edits[orig], texts[orig]?.remote ?? '')
-      rebase()
-      next = { ...next, edits: { ...next.edits, [orig]: text } }
-      merged.push(target)
-    } else if (localUpload !== undefined) { // another file on both sides: GitHub's keeps the name, this device's goes beside it
-      const uploads = Object.fromEntries(Object.entries(next.uploads).filter(([key]) => key !== orig))
-      next = baseSha === null ? discard(next, [orig]) : { ...next, uploads }
-      if (baseSha !== null) rebase()
-      next = upload(next, files, freePath(next, virtualFiles(files, next), thisDevicePath(target)), localUpload)
-      merged.push(target)
-    } else rebase() // only moved here: GitHub's content at its new place
+    if (remote.sha !== baseSha) {
+      const rebased = { ...next, base: { ...next.base, [orig]: remote.sha } }
+      if (text !== undefined) { // text edited on both sides
+        const { text: both } = mergeFile(orig, texts[orig]?.base ?? '', text, texts[orig]?.remote ?? '')
+        next = setEdit(rebased, { orig, sha: remote.sha }, both, texts[orig]?.remote)
+        if (both !== texts[orig]?.remote) merged.push(target)
+      } else if (localUpload !== undefined) { // another file on both sides: GitHub's keeps the name, this device's goes beside it
+        const uploads = Object.fromEntries(Object.entries(next.uploads).filter(([key]) => key !== orig))
+        next = orig in next.moves ? { ...rebased, uploads } : discard(next, [orig])
+        if (localUpload !== remote.sha) {
+          next = upload(next, files, beside(target), localUpload)
+          merged.push(target)
+        }
+      } else next = rebased // only moved here: GitHub's content at its new place
+    }
+    if (taken && orig in next.moves) {
+      const same = !(orig in next.edits) && (next.uploads[orig] ?? next.base[orig]) === taken.sha
+      if (same) { // the same bytes are at that name already: only the old name goes
+        next = discard(next, [orig])
+        next = { ...next, moves: { ...next.moves, [orig]: null }, base: { ...next.base, [orig]: remote.sha } }
+      } else {
+        const path = beside(target)
+        next = { ...next, moves: { ...next.moves, [orig]: path } }
+        merged.push(path)
+        moved.push([target, path])
+      }
+    }
   }
-  return { changes: next, merged }
+  return { changes: next, merged, moved }
 }
