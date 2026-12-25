@@ -14,6 +14,7 @@ import PropertyBadges from '@/components/PropertyBadges.jsx'
 import { frontMatter, withValue } from '@/lib/frontmatter.js'
 import { notePropertyActions } from '@/lib/noteProperties.js'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
+import { useReadOnly } from '@/hooks/useRoles.js'
 import { EmptyMessage } from '@/components/EmptyState.jsx'
 import { useOverflows } from '@/hooks/useOverflows.js'
 import { useIsDesktop } from '@/hooks/useIsDesktop.js'
@@ -42,6 +43,7 @@ export default function NoteWidget({ id, services, onRemove }) {
   const found = !!settings && services.files.includes(settings.path)
   const [dragged, setDragged] = useState(null) // the height while its edge is dragged
   const isDesktop = useIsDesktop()
+  const readOnly = useReadOnly() // a reader (lib/roles.js): the note only
   const save = next => services.update(noteWrite(services.config, id, next))
   const pick = (path, first = ch => ch) => { setPicking(false); services.update(ch => noteWrite(services.config, id, { ...settings, path })(first(ch))) }
   const resize = (px, done = true) => {
@@ -51,7 +53,7 @@ export default function NoteWidget({ id, services, onRemove }) {
     if (height !== settings.height) save({ ...settings, height })
   }
 
-  const menu = close => <>
+  const menu = close => !readOnly && <>
     <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking(true)}><ArrowsLeftRight /> Select note…</DropdownMenuItem>
     {!isDesktop && <DropdownMenuItem disabled={!canEdit} onSelect={() => setSizing(true)}><ArrowsVertical /> Edit height…</DropdownMenuItem>}
     {found && <EmojiSubmenu path={settings.path} onDone={close} />}
@@ -90,6 +92,7 @@ function NotePreviewCard({ path, height, services, onReplace }) {
   useEffect(() => () => clearTimeout(timer.current), [])
   const found = services.files.includes(path)
   const text = services.notes[path]
+  const readOnly = useReadOnly()
   const locked = !services.canEdit || services.locked(path)
   const props = text === undefined ? [] : frontMatter(text)?.props ?? []
   const editPaths = (paths, edit, first = ch => ch) => services.update(ch => paths.reduce(
@@ -110,7 +113,7 @@ function NotePreviewCard({ path, height, services, onReplace }) {
     if (edited.current) { edited.current = false; return }
     if (!found) return onReplace?.()
     if (e.target.closest(`${OWN_CLICKS}, input, button`)) return
-    if (timer.current) return edit(text?.length ?? 0) // a second tap the preview didn't count (under a short note, or too far from the first): from its end
+    if (timer.current && !readOnly) return edit(text?.length ?? 0) // a second tap the preview didn't count (under a short note, or too far from the first): from its end
     timer.current = setTimeout(() => { timer.current = null; services.openFile(path) }, DOUBLE_TAP_MS)
   }
 
@@ -131,7 +134,7 @@ function NotePreviewCard({ path, height, services, onReplace }) {
       ) : (
         <MarkdownPreview
           content={text} path={path} files={services.entries} hideTitle
-          onDoubleTap={edit}
+          onDoubleTap={readOnly ? undefined : edit}
           onChange={locked ? undefined : next => services.update(ch => editNote(ch, services.remoteFiles, path, () => next, services.remoteText))}
           onOpenFile={services.openFile} onNavigate={services.openFolder}
         >

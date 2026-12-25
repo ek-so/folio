@@ -15,6 +15,7 @@ import { PAGE } from '../lib/pages.js'
 import { shownCommits, whenLabel, unsyncedFiles } from '../lib/history.js'
 import { plural } from '../lib/plural.js'
 import { displayName } from '../lib/files.js'
+import { useReadOnly } from '../hooks/useRoles.js'
 import { useHistory } from '../hooks/useHistory.js'
 import { cn } from '@/lib/utils.js'
 
@@ -33,9 +34,10 @@ const STATUS = { added: 'Added', modified: 'Changed', removed: 'Removed', rename
 // changed, each saying how (Added in green, Changed in amber, Removed in red, Renamed); a file or folder that's still there opens (`onOpen(path,
 // folder)`), a removed one only shows. The app's own settings (`.folio/`) aren't listed. Offline, what was loaded before.
 // Each update has Undo on its right (`onUndo(sha)`, confirmed; online only): its files go back to how they were before it,
-// as local changes (lib/revert.js); the changes not synced yet have Discard instead (`onDiscard`, which confirms).
+// as local changes (lib/revert.js; none for a reader, lib/roles.js); the changes not synced yet have Discard instead (`onDiscard`, which confirms).
 export default function RecentUpdates({ repo, remote, online, changes, files, onOpen, onUndo, onDiscard }) {
   const history = useHistory(repo, remote?.branch, remote?.commitSha, online)
+  const readOnly = useReadOnly()
   const unsynced = unsyncedFiles(changes)
   const commits = shownCommits(history.commits ?? [])
   const folders = useMemo(() => new Set(Object.keys(files).flatMap(p => p.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/')))), [files])
@@ -87,7 +89,7 @@ export default function RecentUpdates({ repo, remote, online, changes, files, on
                   key={c.sha}
                   icon={<Direction icon={c.mine ? ArrowUp : ArrowDown} tip={c.mine ? 'Synced from this device' : 'From another device or GitHub'} />}
                   title={updated(c.files.length)} meta={whenLabel(c.date)}
-                  action={<Button variant="ghost-quiet" size="icon-md" tooltip={online ? 'Undo' : 'Undo needs the internet'} aria-label="Undo" disabled={!online} onClick={() => setUndoing(c)}><ArrowCounterClockwise /></Button>}
+                  action={!readOnly && <Button variant="ghost-quiet" size="icon-md" tooltip={online ? 'Undo' : 'Undo needs the internet'} aria-label="Undo" disabled={!online} onClick={() => setUndoing(c)}><ArrowCounterClockwise /></Button>}
                 >
                   {fileRows(c.files)}
                 </HeaderBox>

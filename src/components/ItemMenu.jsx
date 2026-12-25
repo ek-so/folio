@@ -9,6 +9,7 @@ import { EmojiSubmenu } from './EmojiPicker.jsx'
 import CopyLinkItem from './CopyLinkItem.jsx'
 import MoreMenu from './MoreMenu.jsx'
 import { useShareLink } from '../hooks/useShareLink.js'
+import { useReadOnly } from '../hooks/useRoles.js'
 import { useIsDesktop } from '../hooks/useIsDesktop.js'
 
 // What every item's ⋯ does, given once by App: `onRename(item, name, title)` and `onMove(item, folder)` (an error
@@ -24,8 +25,9 @@ export const ItemActionsContext = createContext(null)
 //   - what only this place offers (`extra`: Mark as done, Edit description, Move to column…), and Open in File manager (the
 //     item itself, opened there; on every page but File manager: `inFileManager`);
 //   - the core, the same everywhere: Rename · Emoji · Move to… · Duplicate (files) · Copy link · Open on GitHub · Version history and Export (notes) · Lock (files);
+//     For a reader (lib/roles.js) only what changes nothing: Copy link · Open on GitHub · Version history and Export;
 //   - Remove (to the archive, confirmed; none for a locked file), or `remove` ({ label, onSelect }, confirmed by the caller:
-//     a pinned item's Remove from widget).
+//     a pinned item's Remove from widget); none for a reader.
 // With no `item` (the root folder; a pinned item that's gone) only `extra` and `remove` show. `view` / `onView` (File
 // manager's title bar): an icon-only List | Cards | Columns switch on top (Columns from 768px). `inList`: inside a row (a
 // medium quiet ⋯), `hoverReveal`: hidden until the row is hovered, with a mouse (MoreMenu). `label`: the ⋯'s aria-label.
@@ -39,15 +41,18 @@ export default function ItemMenu({ item, extra, remove, view, onView, inList, ho
   const [moving, setMoving] = useState(false)
   const [open, setOpen] = useState(false)
   const desktop = useIsDesktop()
+  const readOnly = useReadOnly()
   const file = item && item.type !== 'dir'
   const locked = file && actions.isLocked(item.path)
   const github = open && item && actions.githubUrl(item) // worked out only while the menu is open
 
   const core = item && <>
-    <DropdownMenuItem onSelect={() => setRenaming(true)}><PencilSimple /> Rename</DropdownMenuItem>
-    <EmojiSubmenu path={item.path} onDone={() => setOpen(false)} />
-    <DropdownMenuItem onSelect={() => setMoving(true)}><Folder /> Move to…</DropdownMenuItem>
-    {file && <DropdownMenuItem onSelect={() => actions.onDuplicate(item)}><Copy /> Duplicate</DropdownMenuItem>}
+    {!readOnly && <>
+      <DropdownMenuItem onSelect={() => setRenaming(true)}><PencilSimple /> Rename</DropdownMenuItem>
+      <EmojiSubmenu path={item.path} onDone={() => setOpen(false)} />
+      <DropdownMenuItem onSelect={() => setMoving(true)}><Folder /> Move to…</DropdownMenuItem>
+      {file && <DropdownMenuItem onSelect={() => actions.onDuplicate(item)}><Copy /> Duplicate</DropdownMenuItem>}
+    </>}
     <CopyLinkItem link={shareLink(item.path, item.type === 'dir')} />
     {github && (
       <DropdownMenuItem asChild>
@@ -64,13 +69,13 @@ export default function ItemMenu({ item, extra, remove, view, onView, inList, ho
         </DropdownMenuSubContent>
       </DropdownMenuSub>
     )}
-    {file && (
+    {file && !readOnly && (
       <DropdownMenuItem disabled={!actions.onToggleLock} onSelect={() => actions.onToggleLock(item.path)}>
         {locked ? <><LockOpen /> Unlock</> : <><Lock /> Lock</>}
       </DropdownMenuItem>
     )}
   </>
-  const removal = remove
+  const removal = readOnly ? null : remove
     ? <DropdownMenuItem variant="destructive" disabled={!remove.onSelect} onSelect={remove.onSelect}><Trash /> {remove.label}</DropdownMenuItem>
     : item && !locked && <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}><Trash /> Remove</DropdownMenuItem>
 

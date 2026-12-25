@@ -2,6 +2,7 @@ import { ArrowUp, ArrowDown, ArrowsClockwise, X, CloudSlash, Trash } from '@phos
 import { cn } from '@/lib/utils.js'
 import { Button } from './ui/button.jsx'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from './ui/dropdown-menu.jsx'
+import { useReadOnly } from '../hooks/useRoles.js'
 import { Dot } from '@/components/ui/dot.jsx'
 
 const LOOK = {
@@ -28,11 +29,13 @@ function MenuBadge({ children }) {
 // tooltip), with an accent badge at its end for the directions there's something
 // to sync in (↑ push, ↓ pull, or both; collapsed: a dot). `bar` (the phone's
 // top bar): an icon button filled like its neighbours, with the dot. Failed and
-// Offline flash in place of the icon and label.
+// Offline flash in place of the icon and label. A reader (lib/roles.js) never pushes: only Pull, and Discard while changes
+// from before they were one are left.
 export default function SyncButton({ className, compact, bar, syncState, syncing, changeCount, incoming, onSync, onPull, onDiscard }) {
   const { Icon } = LOOK[syncState] || LOOK.idle
   const failed = syncState === 'error'
-  const hasPush = changeCount > 0
+  const readOnly = useReadOnly()
+  const hasPush = changeCount > 0 && !readOnly
   const hasPull = incoming !== null
   const label = syncing ? 'Syncing…' : syncState !== 'idle' ? LOOK[syncState].label : hasPush || hasPull ? 'Sync' : 'Synced'
   const directions = [hasPush && 'Changes to push', hasPull && 'Changes to pull'].filter(Boolean).join(', ')
@@ -77,7 +80,7 @@ export default function SyncButton({ className, compact, bar, syncState, syncing
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align={bar ? 'end' : 'start'} onCloseAutoFocus={e => e.preventDefault()}>
-        <DropdownMenuItem disabled={syncing} onSelect={onSync}>
+        {!readOnly && <><DropdownMenuItem disabled={syncing} onSelect={onSync}>
           <ArrowsClockwise /> Sync now
           {(hasPush || hasPull) && <MenuBadge>{totalLabel}</MenuBadge>}
         </DropdownMenuItem>
@@ -85,14 +88,14 @@ export default function SyncButton({ className, compact, bar, syncState, syncing
         <DropdownMenuItem disabled={!hasPush} onSelect={onSync}>
           <ArrowUp /> Push changes
           {hasPush && <MenuBadge>{changeCount}</MenuBadge>}
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={!hasPull} onSelect={onPull}>
+        </DropdownMenuItem></>}
+        <DropdownMenuItem disabled={!hasPull && !readOnly} onSelect={onPull}>
           <ArrowDown /> Pull changes
           {hasPull && <MenuBadge>{pullLabel}</MenuBadge>}
         </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" disabled={!hasPush} onSelect={onDiscard}>
+        {(!readOnly || changeCount > 0) && <DropdownMenuItem variant="destructive" disabled={!changeCount} onSelect={onDiscard}>
           <Trash /> Discard changes
-        </DropdownMenuItem>
+        </DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   )

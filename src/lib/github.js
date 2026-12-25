@@ -51,6 +51,12 @@ export async function* listRepos() {
   }
 }
 
+// The people the repo is shared with, its owner too: [{ login, avatar }]
+export async function listCollaborators() {
+  const people = await octokit.paginate('GET /repos/{owner}/{repo}/collaborators', { owner, repo, per_page: 100, request: { fetch: fetchFresh } })
+  return people.map(p => ({ login: p.login, avatar: p.avatar_url ?? null }))
+}
+
 // Creates a private repo `name` under the signed-in user's account, with a first commit (so it isn't
 // empty), and returns its full name. Throws an HttpError: 422 the name is taken, 403/404 the token can't create repos.
 export async function createRepo(name) {

@@ -20,6 +20,7 @@ import WidgetPropertyEditor from '@/components/WidgetPropertyEditor.jsx'
 import { LOOSE, MANUAL, looseName, cardProperties } from './board.js'
 import { PROPERTY_SORT } from '@/lib/propertySort.js'
 import { KEEP_DAYS } from '@/lib/archive.js'
+import { useReadOnly } from '@/hooks/useRoles.js'
 import { useBoard } from './useBoard.js'
 import { plural } from '@/lib/plural.js'
 import MoreMenu from '@/components/MoreMenu.jsx'
@@ -61,10 +62,11 @@ export default function Board({ id, services, onRemove }) {
   const [choosing, setChoosing] = useState(null) // the open sheet: 'properties'
   const [property, setProperty] = useState(null)
   const off = !canEdit || !board || data?.missing
+  const readOnly = useReadOnly() // a reader (lib/roles.js): the columns and cards only
 
   const menu = <>
-    <DropdownMenuItem disabled={off} onSelect={() => setChoosing('properties')}><Tag /> Properties</DropdownMenuItem>
-    {board && !data?.missing && <>
+    {!readOnly && <DropdownMenuItem disabled={off} onSelect={() => setChoosing('properties')}><Tag /> Properties</DropdownMenuItem>}
+    {!readOnly && board && !data?.missing && <>
       <PropertyPicker
         title="Group by" icon={Rows} disabled={off} selected={board.group}
         choices={act.groupKeys().map(key => ({ id: key, label: key, property: key }))}
@@ -228,6 +230,7 @@ export default function Board({ id, services, onRemove }) {
 
 // A column: a drop target for cards; its title moves it (not No status, which stays first).
 function Column({ column, canEdit, count, more, onShowMore, onShowLess, onNewCard, onRename, onDelete, children }) {
+  const readOnly = useReadOnly()
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: colId(column.key),
     data: { type: 'column', key: column.key },
@@ -240,15 +243,15 @@ function Column({ column, canEdit, count, more, onShowMore, onShowLess, onNewCar
       className={cn('min-w-80 flex-1 max-md:min-w-70 max-md:flex-none max-md:basis-[85%] max-md:snap-start', isDragging && 'opacity-40')}
     >
       <div className="flex items-center gap-space-sm">
-        {column.key === LOOSE ? (
+        {column.key === LOOSE || readOnly ? (
           <div className="min-w-0 flex-1"><TrayTitle count={count}>{column.name}</TrayTitle></div>
         ) : (
           <div ref={setActivatorNodeRef} {...attributes} {...listeners} className={cn('min-w-0 flex-1 cursor-grab touch-manipulation select-none', NO_CALLOUT)}>
             <TrayTitle grip count={count}>{column.name}</TrayTitle>
           </div>
         )}
-        <Button variant="ghost-quiet" size="icon-md" aria-label={`New card: ${column.name}`} tooltip="New card" disabled={!canEdit} onClick={onNewCard}><Plus /></Button>
-        {column.key !== LOOSE && (
+        {!readOnly && <Button variant="ghost-quiet" size="icon-md" aria-label={`New card: ${column.name}`} tooltip="New card" disabled={!canEdit} onClick={onNewCard}><Plus /></Button>}
+        {column.key !== LOOSE && !readOnly && (
           <MoreMenu
             inRow label={`Actions for ${column.name}`} disabled={!canEdit}
             sections={[

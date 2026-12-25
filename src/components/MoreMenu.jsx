@@ -15,8 +15,9 @@ export const REVEAL = 'pointer-fine:opacity-0 pointer-fine:group-hover:opacity-1
 // widget's, an item's) a `ghost` base-size button with a 20px ⋯, or `inRow`, inside something that is itself hoverable (a
 // list row, a card, a tray's title) a quiet medium one with a 16px ⋯, or `small`, a quiet 24px one where a line is too short for
 // more (the note preview's item menus, BlockMenu). `reveal`: shown only while its row is hovered (REVEAL; or a class
-// string for another group). `label` is its aria-label; `open` / `onOpenChange` control it; `align` places the menu.
+// string for another group). With nothing in any section there's no ⋯. `label` is its aria-label; `open` / `onOpenChange` control it; `align` places the menu.
 export default function MoreMenu({ label, inRow, small, reveal, disabled, className, align = 'end', open, onOpenChange, sections }) {
+  if (!sections.some(hasItems)) return null
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>

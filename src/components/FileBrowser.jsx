@@ -21,10 +21,12 @@ import { Separator } from './ui/separator.jsx'
 import { columnFolders } from '../lib/columns.js'
 import { useIsDesktop } from '../hooks/useIsDesktop.js'
 import { useIconsContext } from '../hooks/useIcons.js'
+import { useReadOnly } from '../hooks/useRoles.js'
 import { EmptyMessage, EMPTY } from './EmptyState.jsx'
 
 export default function FileBrowser({ path, onNavigate, listDir, loading, error, notice, onSelect, onNewFile, onUpload, onDropMove, symlinks = {}, linkedBy, onOpenLink }) {
   const { iconOf } = useIconsContext()
+  const readOnly = useReadOnly() // a reader (lib/roles.js): nothing new, nothing dropped or dragged
   // Symlinked folders sort with the folders
   const isFolder = i => i.type === 'dir' || symlinks[i.path]?.kind === 'folder'
   const sorted = dir => { const listed = loading ? [] : listDir(dir); return [...listed.filter(isFolder), ...listed.filter(i => !isFolder(i))] }
@@ -58,7 +60,7 @@ export default function FileBrowser({ path, onNavigate, listDir, loading, error,
   })
 
   // Dragging files from the device (not a row being moved)
-  const isFileDrag = e => !draggingRef.current && e.dataTransfer.types.includes('Files')
+  const isFileDrag = e => !readOnly && !draggingRef.current && e.dataTransfer.types.includes('Files')
 
   function dropFiles(e, folder) {
     e.preventDefault()
@@ -88,7 +90,7 @@ export default function FileBrowser({ path, onNavigate, listDir, loading, error,
     const cards = layout === 'cards'
     const columns = layout === 'columns'
     const dragProps = {
-      draggable: true,
+      draggable: !readOnly,
       onDragStart: e => {
         draggingRef.current = item
         setDragging(item)
@@ -175,7 +177,7 @@ export default function FileBrowser({ path, onNavigate, listDir, loading, error,
           badge={linkedBy?.length ? <SymlinkedBy links={linkedBy} onOpen={onOpenLink} /> : null}
         >
           <ItemMenu item={path ? { name: currentFolder, path, type: 'dir' } : null} view={layout} onView={setView} />
-          <DropdownMenu>
+          {!readOnly && <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="icon" aria-label="New" className="shrink-0">
                 <Plus />
@@ -186,7 +188,7 @@ export default function FileBrowser({ path, onNavigate, listDir, loading, error,
               <DropdownMenuItem onSelect={() => onNewFile(path, 'folder')}><Folder /> New folder</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => pickerRef.current?.click()}><UploadSimple /> Upload files…</DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
           <input
             ref={pickerRef}
             type="file"

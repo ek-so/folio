@@ -19,6 +19,7 @@ import { parsePinned, settingsOf, settingsWrite, addedItem, removedItem, replace
 import { PinPicker } from './PinnedSetup.jsx'
 import WidgetFrame from '@/components/WidgetFrame.jsx'
 import ItemMenu from '@/components/ItemMenu.jsx'
+import { useReadOnly } from '@/hooks/useRoles.js'
 import { EmptyMessage, EMPTY } from '@/components/EmptyState.jsx'
 
 // The Pinned widget (pinned.js): "Pinned" and its ⋯ (Pin note or folder…, Edit pinned…: order them and take them out,
@@ -34,6 +35,7 @@ export default function PinnedWidget({ id, services, onRemove }) {
   const sources = settings?.items.map(({ path }) => isPinnedFolder(path) ? path : parentOf(path) || services.repoName)
   const canEdit = services.canEdit && !!settings
   const change = next => ch => settingsWrite(services.config, id, next)(ch)
+  const readOnly = useReadOnly() // a reader (lib/roles.js): the cards only
   const save = next => services.update(change(next))
   const [adding, setAdding] = useState(false)
   const [listing, setListing] = useState(false) // Edit pinned is open
@@ -71,7 +73,7 @@ export default function PinnedWidget({ id, services, onRemove }) {
       </DndContext>
     )
 
-  const menu = <>
+  const menu = !readOnly && <>
     <DropdownMenuItem disabled={!canEdit} onSelect={() => setAdding(true)}><Plus /> Pin note or folder…</DropdownMenuItem>
     <DropdownMenuItem disabled={!canEdit || !settings.items.length} onSelect={() => setListing(true)}><ListBullets /> Edit pinned…</DropdownMenuItem>
   </>
@@ -79,7 +81,7 @@ export default function PinnedWidget({ id, services, onRemove }) {
   // Its dialogs sit beside its frame
   return <>
     <WidgetFrame
-      controls={<Button variant="ghost" size="icon" aria-label="Pin note or folder" tooltip="Pin note or folder" disabled={!canEdit} onClick={() => setAdding(true)}><Plus /></Button>}
+      controls={!readOnly && <Button variant="ghost" size="icon" aria-label="Pin note or folder" tooltip="Pin note or folder" disabled={!canEdit} onClick={() => setAdding(true)}><Plus /></Button>}
       title="Pinned" subtitle={sources?.length ? [...new Set(sources)].join(', ') : undefined} noun="Pinned widget" menu={menu} onRemove={onRemove} canEdit={services.canEdit}
       ready={file.ready} readable={!!settings}
     >{body}</WidgetFrame>

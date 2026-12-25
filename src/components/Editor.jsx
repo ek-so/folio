@@ -11,6 +11,7 @@ import MarkdownPreview from './MarkdownPreview.jsx'
 import Backlinks from './Backlinks.jsx'
 import MarkdownEditor from './MarkdownEditor.jsx'
 import { useNote } from '../hooks/useNote.js'
+import { useReadOnly } from '../hooks/useRoles.js'
 import { useUndo } from '../hooks/useUndo.js'
 import { displayName } from '../lib/files.js'
 import { frontMatter, withValue } from '../lib/frontmatter.js'
@@ -29,7 +30,7 @@ import { EmptyMessage } from './EmptyState.jsx'
 // locks can't be saved). Renaming, moving and duplicating stay. A double tap on a locked note says so in a popover where it
 // was tapped ("This note is locked", Unlock under it), with Unlock right there (the next double tap then edits). `editAt` ({ start, end }, a broken link's Open at
 // link): once the note is read, it opens in the editor with that text selected (a locked note: the preview at that
-// spot), then `onEditAtDone()`.
+// spot), then `onEditAtDone()`. For a reader (lib/roles.js) every note is locked, with no lock to see or open.
 // Why a note can't be shown (useNote's `loadError`): offline, not text Folio can read, or GitHub didn't send it
 const LOAD_ERRORS = {
   offline: "Couldn't open this note: it isn't saved on this device yet. It opens once you're back online.",
@@ -44,6 +45,7 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
   const latest = useRef(content)
   latest.current = content
   const setProperty = (key, value) => { latest.current = withValue(latest.current, key, value); change(latest.current) }
+  const readOnly = useReadOnly()
   const [mode, setMode] = useState('preview')
   const [accordion, setAccordion] = useState(null)
   const accordionState = useRef(new Set())
@@ -147,7 +149,7 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
             <ArrowUUpRight />
           </Button>
         </ButtonGroup>}
-        {locked ? (
+        {readOnly ? null : locked ? (
           <Button variant="warning-light" size="icon" aria-label="Unlock" tooltip="Locked: tap to unlock" disabled={!onToggleLock} onClick={onToggleLock}>
             <LockSimple />
           </Button>
@@ -173,7 +175,7 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
           ref={previewRef}
           content={accordion?.original ?? content} path={path} files={files} scrollTo={editedAt} accordionState={accordionState}
           editAccordionAt={accordion ? start : undefined} accordionEditor={accordion && markdownEditor}
-          onDoubleTap={accordion ? undefined : (pos, at, scope) => locked ? setLockedTap(at) : startEditing(pos, pos, scope)}
+          onDoubleTap={accordion ? undefined : (pos, at, scope) => readOnly ? undefined : locked ? setLockedTap(at) : startEditing(pos, pos, scope)}
           onChange={accordion ? undefined : changeUnlocked} onOpenFile={onOpenFile} onNavigate={onNavigate}
           footer={<Backlinks links={backlinks} onOpen={onOpenFile} />}
         >

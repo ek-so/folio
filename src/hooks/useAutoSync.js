@@ -13,6 +13,7 @@ const PAUSE_AFTER_FAILURE_MS = 5 * 60 * 1000
 //     they're pulled, so what was there before never shows as current;
 //   - PUSH_AFTER_MS after the last local change, a Sync (pull, merge, push); at once when the app goes off screen, and when it's back
 //     online with changes waiting (with none: the check above).
+// A reader's repo (lib/roles.js, `readOnly`) is only pulled.
 // Nothing runs while another step does or the app is hidden. All of it is quiet (no toasts when it works; a failure opens
 // the error sheet as Sync's does, then it pauses for PAUSE_AFTER_FAILURE_MS). `blocked` (a count, e.g. broken links)
 // stops pushing: `onBlocked()` says so once per count, the button and its check still work.
@@ -30,7 +31,7 @@ export function useAutoSync(repo, repoName, blocked, onBlocked) {
   const after = result => { if (result === 'failed') pausedUntil.current = Date.now() + PAUSE_AFTER_FAILURE_MS }
   const push = () => {
     const { repo, blocked, onBlocked } = latest.current
-    if (!idle() || !repo.online || !repo.changeCount) return
+    if (!idle() || !repo.online || !repo.changeCount || repo.readOnly) return
     if (blocked) {
       if (warned.current !== blocked) { warned.current = blocked; onBlocked() }
       return
@@ -48,7 +49,7 @@ export function useAutoSync(repo, repoName, blocked, onBlocked) {
     if (!repo.remote || !repo.online || opened.current === repoName) return
     if (repo.syncing) return // tried again when that step ends
     opened.current = repoName
-    if (blocked) { warned.current = blocked; onBlocked(); pull() } else repo.sync(true).then(after)
+    if (blocked && !repo.readOnly) { warned.current = blocked; onBlocked(); pull() } else repo.sync(true).then(after)
   }, [repo.remote, repo.online, repo.syncing, repoName])
 
   // Back online
@@ -57,7 +58,7 @@ export function useAutoSync(repo, repoName, blocked, onBlocked) {
     if (!repo.online) { wasOffline.current = opened.current === repoName; return }
     if (!wasOffline.current) return
     wasOffline.current = false
-    if (repo.changeCount) push(); else pull()
+    if (repo.changeCount && !repo.readOnly) push(); else pull()
   }, [repo.online])
 
   // Pulling: on a timer, and when the app comes back to the screen

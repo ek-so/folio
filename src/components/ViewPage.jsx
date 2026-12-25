@@ -13,6 +13,7 @@ import ViewMenu from './ViewMenu.jsx'
 import RenameModal from './RenameModal.jsx'
 import { WidgetContext } from './WidgetFrame.jsx'
 import Loading from './Loading.jsx'
+import { useReadOnly } from '../hooks/useRoles.js'
 import { EmptyMessage, EMPTY } from './EmptyState.jsx'
 
 // A view (Home…, `view`: its page): its title bar with + (Add widget: every kind in widgets/index.js) and ⋯
@@ -23,16 +24,18 @@ import { EmptyMessage, EMPTY } from './EmptyState.jsx'
 // own name; empty: its kind's again), `onMoveWidget(id, viewId)` (a widget's Move to view: `views`, every view's page). Its
 // ⋯'s Edit widgets opens its own sheet.
 // Until the settings are read (`services.canEdit` false) nothing can be added.
+// A reader (lib/roles.js) sees the widgets only: no Add widget.
 // `error`: why the views can't be changed (shown on top), or null. `waiting`: the views aren't read yet: 'loading' (skeleton
 // rows in place of the widgets) or 'offline' (not on this device yet), else null.
 export default function ViewPage({ page, view, viewActions, widgets = [], error, waiting, services, views = [], onAdd, onRemove, onMove, onRenameWidget, onMoveWidget }) {
   const { canEdit } = services
+  const readOnly = useReadOnly()
   const [removing, setRemoving] = useState(null) // the widget whose Remove is being confirmed
   const [editing, setEditing] = useState(false) // Edit widgets is open
   const [renaming, setRenaming] = useState(null) // the widget being renamed
   const kinds = WIDGET_TYPES.map(t => <DropdownMenuItem key={t.type} onSelect={() => onAdd(t.type)}><t.icon /> {t.label}</DropdownMenuItem>)
   // Add widget: a menu of every kind, from `trigger`
-  const addMenu = (trigger, align = 'end') => (
+  const addMenu = (trigger, align = 'end') => !readOnly && (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align={align} onCloseAutoFocus={e => e.preventDefault()}>{kinds}</DropdownMenuContent>
@@ -118,7 +121,7 @@ function UnknownWidget({ type, canEdit, onRemove }) {
   return (
     <section className="flex items-center gap-space-sm rounded-lg border border-border p-space-sm">
       <p className="min-w-0 flex-1 px-space-xs text-sm text-muted-foreground">This widget (“{type}”) needs a newer version of Folio.</p>
-      <Button variant="ghost-destructive" size="icon" aria-label="Remove widget" tooltip="Remove widget" disabled={!canEdit} onClick={onRemove}><Trash /></Button>
+      {!useReadOnly() && <Button variant="ghost-destructive" size="icon" aria-label="Remove widget" tooltip="Remove widget" disabled={!canEdit} onClick={onRemove}><Trash /></Button>}
     </section>
   )
 }

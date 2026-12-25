@@ -9,6 +9,7 @@ import MiddleCut from './MiddleCut.jsx'
 import SearchSheet from './SearchSheet.jsx'
 import ConfirmModal from './ConfirmModal.jsx'
 import { displayName } from '../lib/files.js'
+import { useReadOnly } from '../hooks/useRoles.js'
 import { plural } from '../lib/plural.js'
 import { suggestFix, fixCandidates, missingNotePath, hidden } from '../lib/links.js'
 
@@ -18,8 +19,10 @@ import { suggestFix, fixCandidates, missingNotePath, hidden } from '../lib/links
 // name (first, when one file in the repo has the missing name), Choose file… (any file, same-name ones first), Create
 // name (a note where the link points, for a link to a note), Remove link (its text stays; confirmed). Used on the
 // Broken links page and in the check before Sync.
+// A reader (lib/roles.js) sees them, with no fixes.
 // `actions`: { open(path), openAt(b), fix(b, path), create(b), unlink(b) }.
 export default function BrokenLinkList({ broken, files, actions }) {
+  const readOnly = useReadOnly()
   const [choosing, setChoosing] = useState(null) // the broken link Choose file… is for
   const [unlinking, setUnlinking] = useState(null) // the broken link Remove link is confirming
   const groups = {}
@@ -40,7 +43,7 @@ export default function BrokenLinkList({ broken, files, actions }) {
                 <ListRow
                   icon={<LinkBreak className="text-muted-foreground" />} title={label(b)} description={<MiddleCut text={b.link.target} />}
                   tooltip={b.line} onClick={() => actions.openAt(b)}
-                  trailing={
+                  trailing={!readOnly &&
                     <MoreMenu
                       label="Link actions" inRow reveal
                       sections={[

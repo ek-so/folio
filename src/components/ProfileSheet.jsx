@@ -1,10 +1,11 @@
 import { useState, useRef } from 'react'
-import { SignOut, BookBookmark, CaretRight, GitBranch, ArrowSquareOut, Gear, Sun, Moon, Monitor } from '@phosphor-icons/react'
+import { SignOut, BookBookmark, CaretRight, GitBranch, Users, ArrowSquareOut, Gear, Sun, Moon, Monitor } from '@phosphor-icons/react'
 import { Segmented } from './ui/segmented.jsx'
 import { useNotifyPermission } from '../hooks/useReminderAlerts.js'
 import { plural } from '../lib/plural.js'
 import { Radio } from './ui/checkbox.jsx'
 import RepoForm from './RepoForm.jsx'
+import PeopleSheet from './PeopleSheet.jsx'
 import BottomSheet, { SheetActions } from './BottomSheet.jsx'
 import { Button } from './ui/button.jsx'
 import { Label } from './ui/label.jsx'
@@ -22,9 +23,11 @@ import ProfileAvatar from './ProfileAvatar.jsx'
 // (`theme`, `onTheme`) and the emoji in names (`emojiNames`, { count, onMove }, null while icons can't be saved or no name
 // has one, so it shows only while there's something to move: how many files and folders start their name with an emoji; Move to icons, confirmed in a step of its own, takes it out of their
 // names and makes it their icon, lib/icons.js) and, while some notes still use the old flag name, `oldFlags` ({ count, onRename }: Rename to Important, `withOldFlagRenamed` in lib/markdown.js; to be removed once every repo is migrated), and Notifications (whether this browser lets Folio notify, with Turn on).
+// People (a step, ←; `people`: { roles, onRole }, only the repo's owner's, else null): who else has the repo, and their role
+// (PeopleSheet). `readOnly`: the signed-in person is a reader (lib/roles.js), said under the repository.
 const THEMES = [['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'System', Monitor]]
 
-export default function ProfileSheet({ login, avatar, repo, repos = [], syncing, onSwitchRepo, theme, onTheme, emojiNames, oldFlags, onSignOut, onBack, onClose }) {
+export default function ProfileSheet({ login, avatar, repo, repos = [], syncing, onSwitchRepo, theme, onTheme, emojiNames, oldFlags, people, readOnly, onSignOut, onBack, onClose }) {
   const notify = useNotifyPermission()
   const inputRef = useRef()
   const [step, setStep] = useState('main')
@@ -65,6 +68,8 @@ export default function ProfileSheet({ login, avatar, repo, repos = [], syncing,
       />
     </BottomSheet>
   )
+
+  if (step === 'people' && people) return <PeopleSheet repo={repo} owner={login} roles={people.roles} onRole={people.onRole} onBack={toMain} onClose={onClose} />
 
   if (step === 'settings') return (
     <BottomSheet title="Settings" onBack={toMain} onClose={onClose} onOpenAutoFocus={e => e.preventDefault()}>
@@ -128,10 +133,11 @@ export default function ProfileSheet({ login, avatar, repo, repos = [], syncing,
     <BottomSheet title="Profile" onBack={onBack} onClose={onClose} onOpenAutoFocus={e => e.preventDefault()}>
       <ul className="-mx-space-xs">
         <li><ListRow icon={<ProfileAvatar src={avatar} />} title={login} description="Signed in with GitHub" disabled trailing={<Button variant="ghost-destructive" size="md" onClick={onSignOut}><SignOut /> Sign out</Button>} /></li>
-        <li><ListRow icon={<BookBookmark />} title={<span className="font-mono text-sm">{repo}</span>} description="Repository" onClick={() => setStep('repo')} trailing={<CaretRight className="mr-space-xs size-4 text-muted-foreground" />} /></li>
+        <li><ListRow icon={<BookBookmark />} title={<span className="font-mono text-sm">{repo}</span>} description={readOnly ? 'Repository · You can read it, not change it' : 'Repository'} onClick={() => setStep('repo')} trailing={<CaretRight className="mr-space-xs size-4 text-muted-foreground" />} /></li>
       </ul>
       <Separator className="my-space-xs" />
       <ul className="-mx-space-xs">
+        {people && <li><ListRow icon={<Users />} title="People" onClick={() => setStep('people')} trailing={<CaretRight className="mr-space-xs size-4 text-muted-foreground" />} /></li>}
         <li><ListRow icon={<Gear />} title="Settings" onClick={() => setStep('settings')} trailing={<CaretRight className="mr-space-xs size-4 text-muted-foreground" />} /></li>
       </ul>
     </BottomSheet>

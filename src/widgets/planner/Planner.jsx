@@ -27,6 +27,7 @@ import { formatDate, dateLabel, daysAgo } from '@/lib/dates.js'
 import { properties } from '@/lib/frontmatter.js'
 import { DATE, REPEAT, FIXED, SORTS, listed, plan, addDays, daysBetween, dayOffsets, dayAt, keyDay, dayKey, cardDate, dateValue, droppedDate, monthLabel } from './planner.js'
 import { usePlanner } from './usePlanner.js'
+import { useReadOnly } from '@/hooks/useRoles.js'
 import { useToday } from './useToday.js'
 import { BADGES } from './RecurrenceField.jsx'
 import { WEEKDAYS, parseRecurrence, repeatLabel } from './recurrence.js'
@@ -96,6 +97,7 @@ export default function Planner({ id, services, onRemove }) {
   const grown = useRef(false) // days were added before the first: the view moves by their width to keep its place
   const centered = useRef(false)
   const off = !canEdit || !planner || missing
+  const readOnly = useReadOnly() // a reader (lib/roles.js): the days and cards only
   const sensors = useDragSensors()
 
   const days = useMemo(() => Array.from({ length: range.before + range.after + 1 }, (_, i) => addDays(anchor, i - range.before)), [anchor, range])
@@ -170,10 +172,10 @@ export default function Planner({ id, services, onRemove }) {
   )
   const menu = <>
     {/* Its date picked in the sheet, starting on the day shown: the selected one in the calendar, today in the list */}
-    <DropdownMenuItem disabled={off || !planner || missing} onSelect={() => act.newCard(view === 'list' ? today : selected, true)}><Plus /> New task</DropdownMenuItem>
-    <DropdownMenuItem disabled={off} onSelect={() => setChoosing(true)}><Tag /> Properties</DropdownMenuItem>
+    {!readOnly && <><DropdownMenuItem disabled={off || !planner || missing} onSelect={() => act.newCard(view === 'list' ? today : selected, true)}><Plus /> New task</DropdownMenuItem>
+    <DropdownMenuItem disabled={off} onSelect={() => setChoosing(true)}><Tag /> Properties</DropdownMenuItem></>}
     {/* How a day's cards are ordered: the calendar's (the list goes by date); the current one ticked */}
-    {view === 'calendar' && planner && !missing && (
+    {!readOnly && view === 'calendar' && planner && !missing && (
       <PropertyPicker
         title="Sort by" icon={SortAscending} disabled={off} selected={planner.sort}
         choices={[
@@ -258,7 +260,7 @@ export default function Planner({ id, services, onRemove }) {
     const sectionTitle = (label, key) => (
       <div className="flex items-center gap-space-xs">
         <div className="min-w-0 flex-1"><TrayTitle>{label}</TrayTitle></div>
-        <Button variant="ghost-quiet" size="icon-md" aria-label={`New task: ${label}`} tooltip="New task" disabled={off} onClick={() => act.newCard(key)}><Plus /></Button>
+        {!readOnly && <Button variant="ghost-quiet" size="icon-md" aria-label={`New task: ${label}`} tooltip="New task" disabled={off} onClick={() => act.newCard(key)}><Plus /></Button>}
       </div>
     )
     // The list view: every card in grey groups of time (listed), each a white card of rows, its first 7 then Show N more

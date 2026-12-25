@@ -40,6 +40,8 @@ import { useAuth } from './hooks/useAuth.js'
 import { useRepo } from './hooks/useRepo.js'
 import { useConfig } from './hooks/useConfig.js'
 import { useTagColors } from './hooks/useTagColors.js'
+import { useRoles, ReadOnlyContext } from './hooks/useRoles.js'
+import { asReader } from './lib/roles.js'
 import { useLocks } from './hooks/useLocks.js'
 import { useIcons, IconsContext } from './hooks/useIcons.js'
 import { ItemActionsContext } from './components/ItemMenu.jsx'
@@ -100,14 +102,22 @@ const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload
 
 export default function App() {
   const auth = useAuth()
-  const repo = useRepo(auth.user ? auth.repo : null, toast.success, moves => followMoves(moves))
-  const { virtual, changes, update } = repo
+  const ownRepo = useRepo(auth.user ? auth.repo : null, toast.success, moves => followMoves(moves))
   // The app's settings in the repo's .folio/: the views in the navigation (Home…) and their widgets' own
-  const config = useConfig(repo)
-  const tagColors = useTagColors(config)
-  const locks = useLocks(config) // files locked against editing (lib/locks.js)
-  const icons = useIcons(config) // the emoji icons of files and folders (lib/icons.js)
-  const tables = useTables(config) // the types picked for notes' table columns (lib/tables.js)
+  const config = useConfig(ownRepo)
+  // A reader (lib/roles.js) changes nothing: `update` refuses and Sync only pulls, for everything below; every file counts as
+  // locked and no setting can be changed, so what's here for locked files holds for them too, and what offers a change
+  // isn't shown (ReadOnlyContext)
+  const roles = useRoles(config, auth.repo, auth.user?.login)
+  const { readOnly } = roles
+  const repo = readOnly ? asReader(ownRepo, () => toast.error('You can read this repo, not change it.', { id: 'read-only' })) : ownRepo
+  const { virtual, changes, update } = repo
+  const setting = s => readOnly ? { ...s, canEdit: false } : s
+  const tagColors = setting(useTagColors(config))
+  const ownLocks = setting(useLocks(config)) // files locked against editing (lib/locks.js)
+  const locks = readOnly ? { ...ownLocks, isLocked: () => true } : ownLocks
+  const icons = setting(useIcons(config)) // the emoji icons of files and folders (lib/icons.js)
+  const tables = setting(useTables(config)) // the types picked for notes' table columns (lib/tables.js)
   const [profileOpen, setProfileOpen] = useState(false) // the Profile sheet
   const [profileFrom, setProfileFrom] = useState(null) // 'menu': opened from the phone's menu, its ← back to it
   const [menuOpen, setMenuOpen] = useState(false) // the phone's menu sheet (AccountMenu)
@@ -128,7 +138,7 @@ export default function App() {
   const views = parsedViews ?? DEFAULT_VIEWS
   // Views can be changed once the file is read, and only when it could be (an unreadable one is never saved over)
   const viewsBroken = parsedViews === null
-  const viewsReady = viewsFile.ready && !viewsBroken
+  const viewsReady = viewsFile.ready && !viewsBroken && !readOnly
   const pages = mainPages(views)
   const widgets = views.flatMap(v => v.widgets ?? []) // on every view
   const { theme, setTheme } = useTheme()
@@ -492,7 +502,7 @@ export default function App() {
   // Sync, unless the repo has broken links: then offer to fix them first
   function requestSync() {
     window.dispatchEvent(new Event('folio:flush'))
-    if (links.index.broken.length) setSyncCheck(true)
+    if (links.index.broken.length && !readOnly) setSyncCheck(true)
     else repo.sync()
   }
 
@@ -641,6 +651,7 @@ export default function App() {
   }
 
   return (
+    <ReadOnlyContext.Provider value={readOnly}>
     <LinksContext.Provider value={linkInfo}>
       <IconsContext.Provider value={iconsInfo}>
       <RungContext.Provider value={reminders.rung}>
@@ -847,7 +858,9 @@ export default function App() {
             login={auth.user.login} avatar={auth.user.avatar}
             repo={auth.repo} repos={auth.repos} syncing={repo.syncing} onSwitchRepo={switchRepo}
             theme={theme} onTheme={setTheme} emojiNames={icons.canEdit && emojiNames.length ? { count: emojiNames.length, onMove: moveEmojisToIcons } : null}
-            oldFlags={oldFlags.length ? { count: oldFlags.length, onRename: renameOldFlags } : null}
+            oldFlags={oldFlags.length && !readOnly ? { count: oldFlags.length, onRename: renameOldFlags } : null}
+            people={roles.isOwner ? { roles, onRole: (login, role) => update(roles.set(login, role)) } : null}
+            readOnly={readOnly}
             onSignOut={() => { setProfileOpen(false); setConfirmSignOut(true) }}
             onBack={profileFrom === 'menu' ? () => { setProfileOpen(false); setMenuOpen(true) } : undefined}
             onClose={() => setProfileOpen(false)}
@@ -970,5 +983,6 @@ export default function App() {
       </RungContext.Provider>
       </IconsContext.Provider>
     </LinksContext.Provider>
+    </ReadOnlyContext.Provider>
   )
 }

@@ -10,6 +10,7 @@ import { EmptyMessage, EMPTY } from './EmptyState.jsx'
 import { ListRow } from './ui/list-row.jsx'
 import { Badge } from './ui/badge.jsx'
 import { Button } from './ui/button.jsx'
+import { useReadOnly } from '../hooks/useRoles.js'
 import { useFileHistory } from '../hooks/useFileHistory.js'
 import { whenLabel } from '../lib/history.js'
 import { diffNote } from '../lib/versions.js'
@@ -22,11 +23,12 @@ import { isNetworkError } from '../lib/github.js'
 // back), with ↑ (synced from this device) or ↓, when, and how (Created, Changed, Renamed from …; "as name" when it had
 // another name then). The newest is Current. Choosing one shows it in the same sheet, ← back to the list: the note as
 // it was, what changed from the one before colored (lib/versions.js `diffNote`: added green, removed red and struck
-// through; changed properties named on top), and Restore (none on Current; not on a locked note), confirmed, which
+// through; changed properties named on top), and Restore (none on Current or for a reader, lib/roles.js; not on a locked note), confirmed, which
 // puts the note's text and name back to that version's through `onRestore(version, text)`. `path`: the note's path
 // now, `githubPath` its path on GitHub (null: not there yet).
 export default function VersionHistory({ repo, path, githubPath, remote, online, files, localText, locked, onRestore, onClose }) {
   const history = useFileHistory(repo, githubPath, remote?.branch, remote?.commitSha, online)
+  const readOnly = useReadOnly()
   const local = localText !== undefined
   const entries = useMemo(() => [
     ...(local ? [{ local: true, path }] : []),
@@ -73,7 +75,7 @@ export default function VersionHistory({ repo, path, githubPath, remote, online,
             {(frontMatter(diff.text)?.props.length ?? 0) > 0 && <PropertyBadges props={frontMatter(diff.text).props} path={open.path} files={files} title="Properties" className="px-space pt-space" />}
           </MarkdownPreview>
         </div>
-        {openKey !== current && (
+        {openKey !== current && !readOnly && (
           <SheetActions>
             <Button disabled={locked} tooltip={locked ? 'The note is locked' : undefined} onClick={() => setRestoring(true)}>
               <ArrowCounterClockwise /> Restore

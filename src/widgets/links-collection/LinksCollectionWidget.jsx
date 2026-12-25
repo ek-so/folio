@@ -13,6 +13,7 @@ import { withoutEmoji } from '@/lib/icons.js'
 import MoreMenu from '@/components/MoreMenu.jsx'
 import ItemMenu from '@/components/ItemMenu.jsx'
 import { fileItem } from '@/lib/folderNotes.js'
+import { useReadOnly } from '@/hooks/useRoles.js'
 import { Tray, TrayFooter } from '@/components/ui/tray.jsx'
 import { cn } from '@/lib/utils.js'
 import { unavailableNote } from './DestinationList.jsx'
@@ -45,6 +46,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const body = useRef(null)
   const canEdit = services.canEdit && !!settings
+  const readOnly = useReadOnly() // a reader (lib/roles.js): the links only
   const hidden = new Set(settings?.hidden)
   const visible = links.filter(link => !hidden.has(link.href))
   const found = filterLinks(visible, query)
@@ -128,8 +130,8 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         folder={folder && !source ? { name: folder, missing: !services.folders.includes(folder), folders, sheetTitle: 'Select folder', onPick: name => pick({ folder: name }) } : undefined}
         menu={
           <>
-            <DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking(true)}><FolderOpen /> Select folder or note…</DropdownMenuItem>
-            <DropdownMenuItem disabled={!addLink} onSelect={() => addLink()}><Plus /> Add link…</DropdownMenuItem>
+            {!readOnly && <><DropdownMenuItem disabled={!canEdit} onSelect={() => setPicking(true)}><FolderOpen /> Select folder or note…</DropdownMenuItem>
+            <DropdownMenuItem disabled={!addLink} onSelect={() => addLink()}><Plus /> Add link…</DropdownMenuItem></>}
             <DropdownMenuItem
               disabled={!settings || noteGone || (!source && !!folder && !services.folders.includes(folder))}
               onSelect={() => source ? services.revealFile(source) : services.revealFolder(folder)}
@@ -183,7 +185,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
             <div key={path} className="flex items-center gap-space-sm">
               <FileIcon path={path.replace(/\/$/, '')} dir={path.endsWith('/')} />
               <span className="min-w-0 flex-1 break-all text-sm">{path}</span>
-              <Button variant="ghost" disabled={!canEdit} onClick={() => togglePath(path)}><Eye />Show in widget</Button>
+              {!readOnly && <Button variant="ghost" disabled={!canEdit} onClick={() => togglePath(path)}><Eye />Show in widget</Button>}
             </div>
           ))}
           <LinkPreviewCards groups={groupLinks(hiddenLinks)} folder={folder} services={services} canEdit={canEdit} hidden onToggle={toggle} onRelinked={relinked} />

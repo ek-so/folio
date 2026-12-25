@@ -3,6 +3,7 @@ import { PencilSimple, Trash, SquaresFour, SlidersHorizontal, Plus } from '@phos
 import { EmojiSubmenu } from './EmojiPicker.jsx'
 import { DropdownMenuItem } from './ui/dropdown-menu.jsx'
 import MoreMenu from './MoreMenu.jsx'
+import { useReadOnly } from '../hooks/useRoles.js'
 import { SectionTitle } from './ui/section-title.jsx'
 
 // A view's ⋯. On its page's title bar: Edit widgets (its Edit widgets sheet), then Rename and Emoji, then Remove; `inRow`, on
@@ -15,6 +16,7 @@ export default function ViewMenu({ view, actions, inRow, onPick = () => {} }) {
   const disabled = !actions.canEdit
   const pick = fn => () => { onPick(); fn(view) }
   const [open, setOpen] = useState(false)
+  if (useReadOnly()) return null // a reader (lib/roles.js) changes no view
   return (
     <MoreMenu
       label={inRow ? `Actions for ${view.title}` : 'View actions'} inRow={inRow} reveal={inRow} align={inRow ? 'start' : 'end'}
@@ -39,10 +41,11 @@ export default function ViewMenu({ view, actions, inRow, onPick = () => {} }) {
 export function ViewsTitle({ actions, onPick = () => {}, className, collapsed }) {
   const disabled = !actions.canEdit
   const pick = fn => () => { onPick(); fn() }
+  const readOnly = useReadOnly()
   return (
     <SectionTitle
       hidden={collapsed} className={className}
-      trailing={(
+      trailing={!readOnly && (
         <MoreMenu
           label="Views actions" inRow
           sections={[<>
