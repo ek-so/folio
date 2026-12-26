@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { getBlob } from '../lib/github.js'
 import { add, setEdit, remove, virtualFiles } from '../lib/changes.js'
+import { useRetry } from './useRetry.js'
 import { isCollectionPreview, isConfigPath } from '../lib/viewsConfig.js'
 
 // The app's settings kept in the repo: the files in `.folio/` (the views,
@@ -30,19 +31,7 @@ export function useConfig({ remote, virtual, changes }) {
     }
   }, [wanted])
 
-  // What couldn't be fetched (offline, a dropped connection) is fetched again
-  useEffect(() => {
-    const retry = () => {
-      if (document.visibilityState === 'hidden') return
-      setCopies(c => Object.values(c).includes(null) ? Object.fromEntries(Object.entries(c).filter(([, t]) => t !== null)) : c)
-    }
-    window.addEventListener('online', retry)
-    document.addEventListener('visibilitychange', retry)
-    return () => {
-      window.removeEventListener('online', retry)
-      document.removeEventListener('visibilitychange', retry)
-    }
-  }, [])
+  useRetry(setCopies)
 
   // The saved text a local edit is compared with: '' for a new file; undefined (loading) or null (unreadable) until known
   const saved = entry => entry.sha === null ? '' : copies[entry.sha]

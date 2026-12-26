@@ -1,4 +1,4 @@
-import { resolveImage, linkPath } from './markdown.js'
+import { resolveImage, linkPath, linkText } from './markdown.js'
 import { fileName } from './files.js'
 
 // Internal markdown links between files in the repo: finding them, the
@@ -6,7 +6,8 @@ import { fileName } from './files.js'
 // Only regular markdown links — [text](path), ![alt](path) and reference
 // definitions [id]: path. Links inside code are ignored.
 
-const INLINE_LINK = /(!?)\[([^\]\n]*)\]\([ \t]*(<[^>\n]*>|[^)\s]+)(?:[ \t]+"[^"\n]*")?[ \t]*\)/dg
+// The text of a link may hold brackets, escaped (\[) or in pairs ([draft]), but not another link
+const INLINE_LINK = /(!?)\[((?:\\[^\n]|\[[^[\]\n]*\](?!\()|[^\\[\]\n])*)\]\([ \t]*(<[^>\n]*>|[^)\s]+)(?:[ \t]+"[^"\n]*")?[ \t]*\)/dg
 const REF_DEF = /^ {0,3}\[[^\]\n]+\]:[ \t]*(<[^>\n]*>|\S+)/dgm
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
 // An inline code span: a run of backticks, up to the next run of the same length
@@ -161,9 +162,10 @@ export function rewriteLinks(text, oldNotePath, newNotePath, mapPath, files) {
     const raw = out.slice(l.targetStart, l.targetEnd)
     if (written !== raw) out = out.slice(0, l.targetStart) + written + out.slice(l.targetEnd)
     if (l.text !== null && baseOf(newPath) !== baseOf(oldPath)) {
-      const renamed = l.text === fileName(oldPath) ? fileName(newPath)
-        : l.text === baseOf(oldPath) ? baseOf(newPath) : null
-      if (renamed !== null) out = out.slice(0, l.textStart) + renamed + out.slice(l.textEnd)
+      const shown = l.text.replace(/\\([[\]])/g, '$1')
+      const renamed = shown === fileName(oldPath) ? fileName(newPath)
+        : shown === baseOf(oldPath) ? baseOf(newPath) : null
+      if (renamed !== null) out = out.slice(0, l.textStart) + linkText(renamed) + out.slice(l.textEnd)
     }
   }
   return out

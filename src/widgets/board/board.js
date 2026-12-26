@@ -1,5 +1,5 @@
 import { isTechnical } from '@/lib/folderNotes.js'
-import { properties, valueList } from '@/lib/frontmatter.js'
+import { properties, valueList, withValue } from '@/lib/frontmatter.js'
 import { renamedValueOrder, renamedValue, orderedValues, PROPERTY_SORT, sortKey, sortValue, byValue, byOrder } from '@/lib/propertySort.js'
 
 // A board widget (Kanban): the files in a folder, at any depth, are its cards,
@@ -82,6 +82,14 @@ export const looseName = board => `No ${board.group}`
 // A note's column: its first value of `group`, or LOOSE when it has none (or isn't a note on this device)
 export const cardStatus = (text, group = STATUS) => text === undefined ? LOOSE : (valueList(properties(text)[group] ?? '')[0] ?? LOOSE)
 
+// `text` moved from its column to `status`: the first value of `group`, which picks the column, is replaced and a list's
+// others stay. LOOSE: no value at all, as only a note without any is there
+export function withStatus(text, group, status) {
+  const have = properties(text)[group]
+  if (status === LOOSE || !Array.isArray(have)) return withValue(text, group, status)
+  return withValue(text, group, [status, ...valueList(have).slice(1).filter(v => v !== status)])
+}
+
 const nameOf = path => path.slice(path.lastIndexOf('/') + 1)
 const prefixOf = board => board.folder ? board.folder + '/' : ''
 
@@ -134,7 +142,7 @@ export function boardColumns(board, files, notes) {
 
 // The board after the file or folder (`isDir`) at `from` moved to `to` (a
 // rename or a move anywhere in the repo): its folder follows, and a card (or a
-// subfolder of cards) renamed or moved inside its folder keeps its place in its column
+// subfolder of cards) renamed or moved inside its folder keeps its place in its column, in every grouping
 export function movedBoard(board, from, to, isDir) {
   if (board.folder !== '' && (board.folder === from || board.folder.startsWith(from + '/'))) {
     return { ...board, folder: to + board.folder.slice(from.length) }
@@ -142,8 +150,9 @@ export function movedBoard(board, from, to, isDir) {
   const [was, now] = [keyOf(board, from), keyOf(board, to)]
   if (was === null || now === null) return board
   const follow = k => k === was ? now : isDir && k.startsWith(was + '/') ? now + k.slice(was.length) : k
-  const cards = Object.fromEntries(Object.entries(board.cards).map(([c, keys]) => [c, keys.map(follow)]))
-  return { ...board, cards }
+  const moved = cards => Object.fromEntries(Object.entries(cards).map(([c, keys]) => [c, keys.map(follow)]))
+  const groups = Object.fromEntries(Object.entries(board.groups).map(([k, own]) => [k, { ...own, cards: moved(own.cards) }]))
+  return { ...board, cards: moved(board.cards), groups }
 }
 
 // Where a card goes when dropped in `column` (a column's name, or LOOSE) at

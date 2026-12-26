@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseBoard, serializeBoard, newBoard, boardColumns, movedBoard, placeCard, moveColumn, cardStatus, groupedBy, looseName, cardProperties, orderedValues, renamedValue, renamedValueOrder, renamedBoardProperty, orderedBoardValues, columnNameError, addedColumn, renamedColumn, removedColumn, renamedSort, removedSort, restoredSort, LOOSE } from './board.js'
+import { parseBoard, serializeBoard, newBoard, boardColumns, movedBoard, withStatus, placeCard, moveColumn, cardStatus, groupedBy, looseName, cardProperties, orderedValues, renamedValue, renamedValueOrder, renamedBoardProperty, orderedBoardValues, columnNameError, addedColumn, renamedColumn, removedColumn, renamedSort, removedSort, restoredSort, LOOSE } from './board.js'
 
 const note = status => `---\nstatus: ${status}\n---\n# N\n`
 const files = ['T/b.md', 'T/a.md', 'T/old.md', 'T/loose.md', 'T/pic.png', 'T/sub/deep.md', 'T/.gitkeep', 'T/_index.md', 'T/_assets/x.md', 'T/sub/.x.md', 'Other/x.md']
@@ -64,7 +64,17 @@ describe('board', () => {
     expect(movedBoard(board, 'T/a.md', 'T/sub/a.md', false).cards.Todo).toEqual(['b.md', 'sub/a.md', 'sub/deep.md'])
     expect(movedBoard(board, 'T/sub', 'T/next', true).cards.Todo).toEqual(['b.md', 'a.md', 'next/deep.md'])
     expect(movedBoard(board, 'T/a.md', 'Other/a.md', false)).toBe(board)
+    const other = groupedBy(board, 'priority') // its order by status is kept for later, and follows too
+    expect(movedBoard(other, 'T/a.md', 'T/c.md', false).groups.status.cards.Todo).toEqual(['b.md', 'c.md', 'sub/deep.md'])
     expect(movedBoard(board, 'Other/x.md', 'Other/y.md', false)).toBe(board)
+  })
+
+  it('moves a card with a list to a column by its first value, keeping the others', () => {
+    const tags = value => `---\ntags: ${value}\n---\n`
+    expect(withStatus(tags('[a, b, c]'), 'tags', 'z')).toBe(tags('[z, b, c]'))
+    expect(withStatus(tags('[a, b, c]'), 'tags', 'c')).toBe(tags('[c, b]'))
+    expect(withStatus(tags('[a, b]'), 'tags', LOOSE)).toBe('---\ntags:\n---\n')
+    expect(withStatus(note('Todo'), 'status', 'Done')).toBe(note('Done'))
   })
 
   it('places cards: reordered in their column, or given another column\'s status', () => {

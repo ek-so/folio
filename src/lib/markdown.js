@@ -402,9 +402,12 @@ export function linkMarkdown(name, url, bare) {
   return `[${n || u}](${dest})`
 }
 
+// A file's name as a link's text: its brackets escaped, so they don't end it
+export const linkText = name => name.replace(/[[\]]/g, '\\$&')
+
 // A markdown link to `path` in the repo, from its root ("/notes/a.md"), so it works pasted in any note
 // (and follows renames like any link), named after it
-export const repoLink = path => linkMarkdown(fileName(path), '/' + path.replace(/[%?#]/g, encodeURIComponent))
+export const repoLink = path => linkMarkdown(linkText(fileName(path)), '/' + path.replace(/[%?#]/g, encodeURIComponent))
 
 // `text` with the link at `span` replaced by `markdown`; '' takes the link out with
 // one of the spaces around it

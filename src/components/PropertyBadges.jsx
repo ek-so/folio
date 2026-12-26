@@ -49,7 +49,8 @@ const toneOf = color => color === undefined ? undefined : `var(--tag-${color})`
 // `badges` ({ key: Component }): properties a widget shows its own way (a planner's type: widgets/planner/RecurrenceField.jsx),
 // one badge for the property, given `prop`, all `props` and `onChange`. `unit`: what has the values in the dialogs' words
 // ('note'; a table's cell: 'row'). `afterDescription`: an element (with its key) shown under the description, or first without one.
-export default function PropertyBadges({ props, all = props, withReminders, path, files, clamp, title, className, onChange, options, onRemoveValue, valueCount, scopeName, onEditValue, onReorderValues, onRenameProperty, canColor, fixedKeys = [], chosen, dateKeys, badges, overdue, hiddenValues, afterDescription, unit = 'note' }) {
+// `plain`: a property called description is one like any other (a table's column).
+export default function PropertyBadges({ props, all = props, withReminders, path, files, clamp, title, className, onChange, options, onRemoveValue, valueCount, scopeName, onEditValue, onReorderValues, onRenameProperty, canColor, fixedKeys = [], chosen, dateKeys, badges, overdue, hiddenValues, afterDescription, unit = 'note', plain }) {
   const [removing, setRemoving] = useState(null) // { key, value } being confirmed
   const [managing, setManaging] = useState(null) // the key whose values are in the dialog
   const canManage = key => !fixedKeys.includes(key) && (onEditValue || onRemoveValue || onRenameProperty || onReorderValues)
@@ -57,7 +58,7 @@ export default function PropertyBadges({ props, all = props, withReminders, path
   for (const prop of props) {
     if (isReminderOf(all, prop.key)) continue // a date's reminder: shown on its date (a bell), set in its date picker
     const values = valueList(prop.value)
-    if (prop.key === DESCRIPTION) { if (values.length) parts.push({ text: values.join(', ') }); continue }
+    if (prop.key === DESCRIPTION && !plain) { if (values.length) parts.push({ text: values.join(', ') }); continue }
     if (!values.length && !onChange) continue
     if (!parts.at(-1)?.badges) parts.push({ badges: [] })
     const labels = badges?.[prop.key] || !values.length ? [values[0] ?? null] : values

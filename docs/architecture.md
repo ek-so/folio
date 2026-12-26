@@ -42,6 +42,7 @@ App flow: **Auth → RepoSetup → FileBrowser / Editor / FileViewer**. `App.jsx
 - `useLocks` — `isLocked(path)`, `canEdit`, and `toggle`, `moved`, `removed` as changes.
 - `useRoles` — `readOnly`, `isOwner`, `roleOf(login)`, `listed`, `canEdit`, and `set(login, role)` as a change; `ReadOnlyContext` (App) and `useReadOnly` tell every component to hide what a reader can't do.
 - `useIcons` — `iconOf(path)`, `canEdit`, and `set`, `moved`, `removed` as changes; `IconsContext` (App) gives every `FileIcon` and `ItemMenu` the icons and `onSet`. `ItemActionsContext` (App, `components/ItemMenu.jsx`) gives every file's and folder's ⋯ what it does (rename, move, duplicate, remove, lock, show in folder, its GitHub address, Version history).
+- `useRetry` — contents that couldn't be fetched (config files, symlinks, a note's images) asked for again on coming online or returning.
 - `useConfigFile` — one `.folio` settings file read and written through parse and serialize (never saved over when unreadable): `useLocks`, `useIcons`, `useAssets`, `useTables` are built on it.
 - `useAssets` — `added`, and `record`, `moved`, `removed` as changes.
 - `useUndo` — the editor's undo and redo over a note's text: `onChange`, `undo()`, `redo()` (each giving where the cursor goes), `canUndo`, `canRedo`.

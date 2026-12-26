@@ -24,6 +24,7 @@ export function useNote(entry, edited, onEdit, required, order, onEdited) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null) // why it can't be shown: 'offline' | 'notText' | 'failed'; null when it is
   const originalRef = useRef(null)
+  const originalShaRef = useRef() // the GitHub version `originalRef` holds
   const pendingRef = useRef(null)
   const onEditRef = useRef(onEdit)
   const onEditedRef = useRef(onEdited)
@@ -80,6 +81,7 @@ export function useNote(entry, edited, onEdit, required, order, onEdited) {
     fetchOriginal(sha).then(original => {
       if (shaRef.current !== sha) return
       originalRef.current = original
+      originalShaRef.current = sha
       if (!loadedRef.current) show(editedRef.current ?? original)
       else if (editedRef.current === undefined && pendingRef.current === null) show(original)
       loadedRef.current = true
@@ -130,10 +132,13 @@ export function useNote(entry, edited, onEdit, required, order, onEdited) {
   }, [entry.sha])
 
   // Its text changed in the local changes by something else (a link rewritten by a rename, a widget's edit): shown,
-  // so typing goes on from it rather than saving the old text over it. Typing not reported yet wins
+  // so typing goes on from it rather than saving the old text over it. With its local changes gone (its latest version
+  // restored, discarded in another tab) that's GitHub's text, once it's here (`load` shows one still on its way). Typing
+  // not reported yet wins
   useEffect(() => {
-    if (edited === undefined || !loadedRef.current || pendingRef.current !== null) return
-    if (edited !== latestRef.current) show(edited)
+    if (!loadedRef.current || pendingRef.current !== null) return
+    const now = edited ?? (originalShaRef.current === entry.sha ? originalRef.current : null)
+    if (now !== null && now !== latestRef.current) show(now)
   }, [edited])
 
   function change(value) {

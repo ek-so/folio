@@ -31,6 +31,14 @@ describe('mergeSettings', () => {
     expect(views[1].widgets.map(w => w.name).sort()).toEqual(['Mine', 'Renamed', 'X'])
   })
 
+  it('keeps a widget moved to another view here and renamed there on that view alone, renamed', () => {
+    const views = (one, two) => ({ views: [{ id: 'v1', widgets: one }, { id: 'v2', widgets: two }] })
+    const w = { id: 'w', type: 'board' }, named = { ...w, name: 'New' }
+    const once = views([], [named])
+    expect(merge(views([w], []), views([], [w]), views([named], [])).data).toEqual(once)
+    expect(merge(views([w], []), views([named], []), views([], [w])).data).toEqual(once)
+  })
+
   it('gives way to the side that can be read', () => {
     expect(mergeFile('.folio/x.json', '{}', '{"a": 1', '{"a":2}\n').text).toBe('{"a":2}\n')
   })

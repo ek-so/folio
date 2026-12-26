@@ -379,8 +379,8 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   const [columnSpots, setColumnSpots] = useState([]) // table header spots for TableColumn
   const [cellSpots, setCellSpots] = useState([]) // table cell spots for TableCell
   const [countSpots, setCountSpots] = useState([]) // tables' count line spots for ProgressRing
-  const [tableViews, setTableViews] = useState({}) // { table: { filters: { col: filter }, sort } }, while the note is open (`sort` only while sorts can't be saved)
-  const [editingColumn, setEditingColumn] = useState(null) // { t, c }: the table column whose values are in the dialog (here, not in its header: a change redraws the table)
+  const [tableViews, setTableViews] = useState({}) // { table (its key, `keys`): { filters: { col: filter }, sort } }, while the note is open (`sort` only while sorts can't be saved)
+  const [editingColumn, setEditingColumn] = useState(null) // { key, c, name }: the table (its key) and column whose values are in the dialog (here, not in its header: a change redraws the table)
   const tableSettings = useTablesContext()
   const pickedNow = tableSettings.of(path)
   const pickedKey = JSON.stringify(pickedNow)
@@ -535,12 +535,16 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   useEffect(() => { setTableViews({}); setEditingColumn(null) }, [path]) // another note: no filters
 
   // Each table's sort, { col (its index), dir } or null for Manual (the note's order): saved per note and header row
-// (`tableKeys`: a second table with the same header has its own)
+  // (`tableKeys`: a second table with the same header has its own)
   // (`.folio/tables.json`), or, while that can't be saved, kept while the note is open
   const keys = tableKeys(tables.map(data => data ? data.columns.map(c => c.name) : null))
+  // What's kept while the note is open goes by the same key, and how many tables have that header: with one of several alike
+  // gone it's dropped, rather than filtering another
+  const viewKeys = keys.map(key => key && `${key} of ${keys.filter(k => k?.replace(/ #\d+$/, '') === key.replace(/ #\d+$/, '')).length}`)
+  const viewOf = t => tableViews[viewKeys[t]] ?? {}
   const sortsNow = tables.map((data, t) => {
     if (!data) return null
-    if (!tableSettings.onSort) return tableViews[t]?.sort ?? null
+    if (!tableSettings.onSort) return viewOf(t).sort ?? null
     const saved = tableSettings.sortOf(path, keys[t])
     const col = saved ? data.columns.findIndex(c => c.name === saved.col) : -1
     return col < 0 ? null : { col, dir: saved.dir }
@@ -558,7 +562,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   }
 
   // Whether a table's filters all let a row show
-  const rowShows = (t, r) => Object.entries(tableViews[t]?.filters ?? {}).every(([c, f]) => !tables[t].columns[c] || cellPasses(tables[t].columns[c].type, tables[t].texts[r][c] ?? '', f))
+  const rowShows = (t, r) => Object.entries(viewOf(t).filters ?? {}).every(([c, f]) => !tables[t].columns[c] || cellPasses(tables[t].columns[c].type, tables[t].texts[r][c] ?? '', f))
 
   // The columns each table's count line counts, { name: rule }: saved as its sort is
   const counted = tables.map((data, t) => data ? Object.fromEntries(Object.entries(tableSettings.countsOf(path, keys[t])).filter(([name]) => data.columns.some(c => c.name === name))) : {})
@@ -579,7 +583,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
       if (!data || !body) return
       body.querySelector('.table-filter-empty')?.remove()
       const rows = [...body.rows].sort((a, b) => a.dataset.row - b.dataset.row) // in the note's order, whatever a sort did
-      const view = tableViews[t] ?? {}
+      const view = viewOf(t)
       table.classList.toggle('table-filtered', Object.values(view.filters ?? {}).some(isFiltering)) // its rows can't be dragged (placeRowGrips)
       orderOf(t).forEach(r => body.append(rows[r]))
       rows.forEach((tr, r) => {
@@ -643,7 +647,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     const { start, raw } = tables[t].edit
     onChange(content.slice(0, start) + withCells(raw, edits) + content.slice(start + raw.length))
   }
-  const setView = (t, edit) => setTableViews(v => ({ ...v, [t]: edit(v[t] ?? {}) }))
+  const setView = (t, edit) => setTableViews(v => ({ ...v, [viewKeys[t]]: edit(v[viewKeys[t]] ?? {}) }))
 
   // A table's row (`active`) dropped next to another (`over`): the rows are written in the order shown with it in its
   // new place. In a sorted table that order becomes the note's, and the sort Manual, with Undo: it puts back the
@@ -737,10 +741,10 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   }
 
   // The dialog with a column's values (its popover's Edit values): added, ordered, renamed, recolored or removed, also ones no row has
-  function columnEditor({ t, c }) {
-    const column = tables[t]?.columns[c] && columnOf(t, c)
+  function columnEditor({ key, c, name }) {
+    const t = keys.indexOf(key)
+    const column = tables[t]?.columns[c]?.name === name && columnOf(t, c) // else the table changed meanwhile (a sync)
     if (!column?.onReorder) return null
-    const { name } = tables[t].columns[c]
     return (
       <WidgetPropertyEditor
         name={name} colors={{ [name]: column.colors }} scopeName="this table" unit="row" onClose={() => setEditingColumn(null)}
@@ -923,7 +927,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
         const { table: t, col: c } = spot.dataset
         const col = tables[t]?.columns[c]
         if (!col) return null
-        const view = tableViews[t] ?? {}
+        const view = viewOf(t)
         const column = columnOf(t, c)
         return createPortal(
           <TableColumn
@@ -932,7 +936,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
             columns={tables[t].columns} col={Number(c)} sort={sorts[t]} onSort={sort => setSort(t, sort)}
             filter={view.filters?.[c]} onFilter={f => setView(t, v => ({ ...v, filters: { ...v.filters, [c]: f } }))}
             values={OPTION_TYPES.includes(col.type) ? column.options.map(value => ({ value, count: column.count(value) })) : []}
-            onEditValues={column.onReorder && (() => setEditingColumn({ t, c }))}
+            onEditValues={column.onReorder && (() => setEditingColumn({ key: keys[t], c, name: col.name }))}
           />, spot, `column-${t}-${c}`)
       })}
       {cellSpots.map(spot => {

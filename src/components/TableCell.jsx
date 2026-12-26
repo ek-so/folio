@@ -13,7 +13,7 @@ export default function TableCell({ type, name, text, column, onChange }) {
   const value = type === 'multi' ? cellValue(type, text) : text.trim()
   return (
     <PropertyBadges
-      props={[{ key: name, value }]} unit="row" scopeName="this table"
+      props={[{ key: name, value }]} unit="row" scopeName="this table" plain
       dateKeys={type === 'date' ? [name] : undefined}
       options={() => column.options} chosen={{ [name]: column.colors }} valueCount={(_, v) => column.count(v)}
       onChange={onChange && ((_, v) => onChange(Array.isArray(v) ? v.join(', ') : v))}

@@ -140,7 +140,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
         }
       >{() => (
         noteGone ? (
-          <EmptyState message={`Its note “${source}” is gone.`} action={{ label: 'Select note', icon: <Note />, onClick: () => setPicking(true), disabled: !canEdit }} />
+          <EmptyState message={`Its note “${source}” is gone.`} action={readOnly ? undefined : { label: 'Select note', icon: <Note />, onClick: () => setPicking(true), disabled: !canEdit }} />
         ) : <div
           ref={body}
           onDragOver={addLink && (e => { if (e.dataTransfer.types.includes('text/uri-list') || e.dataTransfer.types.includes('text/plain')) { e.preventDefault(); setDragging(true) } })}
@@ -163,9 +163,9 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
                   <LinkPreviewCard key={JSON.stringify([folder, link.href])} link={link} folder={folder} services={services} hidden canEdit={canEdit} onToggle={() => toggle(link.href)} onRelinked={relinked} />
                 ))}
               </div>
-              <Button variant="ghost-quiet" disabled={!canEdit} className="justify-start gap-2 px-3 text-sm font-normal" onClick={() => unhide(foundHidden.map(link => link.href))}>
+              {!readOnly && <Button variant="ghost-quiet" disabled={!canEdit} className="justify-start gap-2 px-3 text-sm font-normal" onClick={() => unhide(foundHidden.map(link => link.href))}>
                 <Eye /> Show {foundHidden.length === 1 ? 'this link' : `these ${foundHidden.length} links`}
-              </Button>
+              </Button>}
             </Tray>
           )}
           {searching && !found.length && !foundHidden.length && <EmptyMessage emoji={EMPTY.found}>No links found</EmptyMessage>}

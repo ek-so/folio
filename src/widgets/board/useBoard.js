@@ -1,13 +1,13 @@
-import { boardPath, parseBoard, serializeBoard, boardColumns, placeCard, moveColumn, columnNameError, addedColumn, changedBoardValue, groupedBy, renamedBoardProperty, removedSort, restoredSort, orderedBoardValues, renamedValueOrder, LOOSE } from './board.js'
+import { boardPath, parseBoard, serializeBoard, boardColumns, withStatus, placeCard, moveColumn, columnNameError, addedColumn, changedBoardValue, groupedBy, renamedBoardProperty, removedSort, restoredSort, orderedBoardValues, renamedValueOrder, LOOSE } from './board.js'
 import { fileItem, withNoteKeys } from '@/lib/folderNotes.js'
 import { useFolderNotes } from '@/hooks/useFolderNotes.js'
 import { editNote } from '@/lib/changes.js'
-import { DESCRIPTION, withValue } from '@/lib/frontmatter.js'
+import { DESCRIPTION, withoutValue } from '@/lib/frontmatter.js'
 import { inOrder } from '@/lib/propertySort.js'
 
-// `ch` with the board's grouping property of each note in `paths` set to `status` (LOOSE: kept, empty)
-const withStatus = (services, board, paths, status) => ch => paths.reduce(
-  (next, path) => editNote(next, services.remoteFiles, path, t => withValue(t, board.group, status), services.remoteText), ch)
+// `ch` with `edit(text)` applied to each note in `paths`
+const editAll = (services, paths, edit) => ch => paths.reduce(
+  (next, path) => editNote(next, services.remoteFiles, path, edit, services.remoteText), ch)
 
 // A card dropped at `index` in `column`: the order is saved, and a card dropped in
 // another column gets that column as its grouping property's value, in the same step. Used by the
@@ -17,7 +17,7 @@ export function placeCardVia(services, id, board, data, path, column, index) {
   const { board: next, status, sorted } = placeCard(board, data, path, column, index)
   services.update(ch => {
     const saved = services.config.write(boardPath(id), serializeBoard(next))(ch)
-    return status === null ? saved : withStatus(services, board, [path], status)(saved)
+    return status === null ? saved : editAll(services, [path], t => withStatus(t, board.group, status))(saved)
   })
   return sorted ? () => services.update(ch => {
     const text = services.config.readIn(ch, boardPath(id))
@@ -99,9 +99,9 @@ export function useBoard(id, services) {
     newCard: column => services.newNote(board.folder, {
       keys: [board.group, DESCRIPTION, ...board.properties], values: column === LOOSE ? {} : { [board.group]: column }, stay: true,
     }),
-    // With its cards' files, or after emptying their grouping property (No status)
+    // With its cards' files, or after taking its value out of their grouping property (No status, or a list's next value)
     deleteColumn(column, keepCards) {
-      if (keepCards) update(ch => withStatus(services, board, column.cards.map(c => c.path), LOOSE)(write(changedBoardValue(board, data, board.group, column.name, null))(ch)))
+      if (keepCards) update(ch => editAll(services, column.cards.map(c => c.path), t => withoutValue(t, board.group, column.name))(write(changedBoardValue(board, data, board.group, column.name, null))(ch)))
       else {
         save(changedBoardValue(board, data, board.group, column.name, null))
         services.removeAll(column.cards.map(c => fileItem(c.path)))

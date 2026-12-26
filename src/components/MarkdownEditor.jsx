@@ -116,14 +116,16 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
     }
   }
 
-  // Files dropped or pasted (a screenshot): stored in the note's `.assets` (`onAttach`), and their markdown put in at the cursor
+  // Files dropped or pasted (a screenshot): stored in the note's `.assets` (`onAttach`), and their markdown put in at the cursor,
+  // in place of what was selected. When you typed or moved on while they were stored, at the cursor as it is then, replacing nothing
   async function attach(files) {
     const t = own.current
-    const [from, to] = selection.current
+    const state = () => [t.value, t.selectionStart, t.selectionEnd].join('\n')
+    const before = state()
     const markdown = await onAttach(files)
     if (!markdown.length || !t.isConnected) return // none stored, or the editor closed meanwhile
     t.focus()
-    insert(t, from, to, markdown.join('\n'))
+    insert(t, state() === before ? t.selectionStart : t.selectionEnd, t.selectionEnd, markdown.join('\n'))
   }
 
   function handleDrop(e) {

@@ -37,6 +37,27 @@ function mergeValue(base, local, remote, clash) {
   return local
 }
 
+// Merged views (.folio/views.json) with each widget on one view: one moved to another view on one side and changed on the
+// other is in both by then. It stays where it was moved to (this device's place when both moved it), with both sides' changes
+function inOneView(merged, base, local, remote) {
+  if (![merged, local, remote].every(data => Array.isArray(data?.views))) return merged
+  const widgets = view => Array.isArray(view?.widgets) ? view.widgets : []
+  const find = (data, id) => {
+    const view = (Array.isArray(data?.views) ? data.views : []).find(v => widgets(v).some(w => w?.id === id))
+    return { view: view?.id, widget: widgets(view).find(w => w?.id === id) }
+  }
+  const ids = merged.views.flatMap(v => widgets(v).map(w => w?.id))
+  let { views } = merged
+  for (const id of new Set(ids.filter((id, i) => id !== undefined && ids.indexOf(id) !== i))) {
+    const [b, l, r] = [base, local, remote].map(data => find(data, id))
+    const place = l.view !== undefined && l.view !== b.view ? l.view : r.view ?? l.view
+    const widget = mergeValue(b.widget, l.widget, r.widget, () => {})
+    views = views.map(v => widgets(v).some(w => w?.id === id)
+      ? { ...v, widgets: widgets(v).flatMap(w => w?.id !== id ? [w] : v.id === place ? [widget] : []) } : v)
+  }
+  return { ...merged, views }
+}
+
 const parsed = text => { try { return JSON.parse(text) } catch { return undefined } }
 
 // `base` changed into `local` (this device) and into `remote` (GitHub), the files' texts, as `mergeText` gives them:
@@ -46,5 +67,5 @@ export function mergeSettings(base, local, remote) {
   if (l === undefined || r === undefined) return { text: l === undefined && r !== undefined ? remote : local, clashed: true }
   let clashed = false
   const merged = mergeValue(b, l, r, () => { clashed = true })
-  return { text: JSON.stringify(merged, null, 2) + '\n', clashed }
+  return { text: JSON.stringify(inOneView(merged, b, l, r), null, 2) + '\n', clashed }
 }

@@ -47,6 +47,17 @@ describe('links', () => {
       .toBe('[i](../Trips/Italy.md)')
   })
 
+  it('keeps links to names with brackets, renamed again too', () => {
+    const [a, b] = ['Life/plan [draft].md', 'Life/odd ].md']
+    const once = rewriteLinks('[Packing](Packing.md)', 'Life/Trip.md', 'Life/Trip.md', move('Life/Packing.md', a), files)
+    expect(once).toBe('[plan \\[draft\\]](plan%20%5Bdraft%5D.md)')
+    const twice = rewriteLinks(once, 'Life/Trip.md', 'Life/Trip.md', move(a, b), { ...files, [a]: {} })
+    expect(twice).toBe('[odd \\]](odd%20%5D.md)')
+    expect(rewriteLinks(twice, 'Life/Trip.md', 'Life/Trip.md', move(b, 'Life/Packing.md'), { ...files, [b]: {} })).toBe('[Packing](Packing.md)')
+    expect(extractLinks('[plan [draft]](x.md) [![pic](p.png)](https://x.com) - [ ] [y](y.md)').map(l => l.target)).toEqual(['x.md', 'p.png', 'y.md'])
+    expect(extractLinks(repoLink(a))).toHaveLength(1)
+  })
+
   it('keeps links to names with # ? ( ) or % working', () => {
     for (const name of ['C# notes', 'C#', 'What?', 'x(1)', 'x (1)', '100%']) {
       const to = `Life/${name}.md`

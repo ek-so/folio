@@ -7,6 +7,7 @@ import { Favicon } from '@/components/LinkBadge.jsx'
 import MoreMenu from '@/components/MoreMenu.jsx'
 import { CardTile } from '@/components/ui/card-tile.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
+import { useReadOnly } from '@/hooks/useRoles.js'
 import LinkSheet from './LinkSheet.jsx'
 import { PreviewImage, useLinkPreview } from './LinkPreview.jsx'
 import MoveLinkSheet from './MoveLinkSheet.jsx'
@@ -15,6 +16,7 @@ import { siteIcon, withoutLink } from './linksCollection.js'
 export default function LinkPreviewCard({ link, folder, services, hidden, canEdit, onToggle, onRelinked }) {
   const { href, label } = link
   const notePath = link.file && `${folder ? folder + '/' : ''}${link.file}` // the note the card shows it under
+  const readOnly = useReadOnly() // a reader (lib/roles.js): Copy link only
   const [removing, setRemoving] = useState(false)
   const [moving, setMoving] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -46,8 +48,8 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
         side
         title={<><span className="block truncate font-medium">{label}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{href}</span></>}
         onClick={openSite}
-        trailing={canEdit && (
-          <MoreMenu label={`Actions for ${label}`} inRow reveal sections={[
+        trailing={(canEdit || readOnly) && (
+          <MoreMenu label={`Actions for ${label}`} inRow reveal sections={readOnly ? [<CopyLinkItem key="copy" link={href} />] : [
             <>
               <DropdownMenuItem disabled={!notePath || services.notes[notePath] === undefined || services.locked(notePath)} onSelect={() => setEditing(true)}>
                 <PencilSimple /> Edit link…
