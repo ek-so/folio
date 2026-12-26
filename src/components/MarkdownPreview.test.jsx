@@ -25,3 +25,10 @@ it('keeps a filter on its own table when one above it goes', () => {
   rerender(show(three))
   expect(hidden('f')).toBe(false)
 })
+
+it('shows the rows left when a table loses its last one', () => {
+  const { rerender } = render(show(table('One', ['a', 'x'], ['b', 'no'])))
+  rerender(show(table('One', ['a', 'x'])))
+  expect(screen.getByText('a')).toBeTruthy()
+  expect(screen.queryByText('b')).toBeNull()
+})

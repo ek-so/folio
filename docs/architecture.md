@@ -1,6 +1,6 @@
 # Architecture
 
-App flow: **Auth → RepoSetup → FileBrowser / Editor / FileViewer**. `App.jsx` is layout and UI actions.
+App flow: **Auth → RepoSetup → FileBrowser / Editor / FileViewer**. `App.jsx` is layout and UI actions; the dialogs that change the views are `components/ViewDialogs.jsx`, Profile and Sign out `components/AccountDialogs.jsx`.
 
 ## Code map
 **`lib/` (pure logic, tested where noted)**
@@ -19,6 +19,7 @@ App flow: **Auth → RepoSetup → FileBrowser / Editor / FileViewer**. `App.jsx
 - `versions.js` — Version history: a note's version from a commit's files (`versionOf`), a page of them following renames back (`versionsIn`), what changed from the one before as blocks to color (`diffNote`). Tested.
 - `revert.js` — Recent updates' Undo: an update's files back to how they were before it, as local changes, keeping what changed since (`reverted`, `sides`). Tested.
 - `tables.js` — notes' table columns: types (`detectType`, `cellValue`), sorting and filtering (`sortedRows`, `cellPasses`), writing cells and the rows' and columns' order back into the table's markdown (`tableRows`, `withCells`, `reorderTableRows`, `reorderTableColumns`), and the picked types and colors, the columns' own values (`options`) the tables' sorts and their counted columns (`columnCount`) in `.folio/tables.json`. Tested. `tableFollow.js` — those settings following a note's tables when their columns are renamed, added or removed (`followTables`; tested), with `noteTables.js` reading a text's tables as the preview does.
+- `noteTables.js` (a note's tables as its preview reads them; tested) and `tablePreview.js` (the spots put into a rendered table for its menus, cells and counts, `tableColumns`, and its rows' and columns' grips, `placeRowGrips`).
 - `reminders.js` — a date property's reminder in the note (`due-reminder: 1h`: `parseReminder`, `reminderText`; only beside its date, `isReminderOf`; none in hidden folders, `canRemind`), when it's due (`reminderAt`), every one the notes hold (`remindersIn`), and for Notifications those come due and not dismissed (`dueReminders`, which the nav counts) and those missed while away (`missedReminders`). Tested.
 - `locks.js` — files locked against editing, `.folio/locks.json` (`toggledLock`, `movedLocks`, `removedLocks`). Tested.
 - `roles.js` — who can only read the repo in Folio, `.folio/roles.json` (`parseRoles`, `withRole`, `isReadOnly`, `asReader`). Tested.
@@ -42,6 +43,7 @@ App flow: **Auth → RepoSetup → FileBrowser / Editor / FileViewer**. `App.jsx
 - `useLocks` — `isLocked(path)`, `canEdit`, and `toggle`, `moved`, `removed` as changes.
 - `useRoles` — `readOnly`, `isOwner`, `roleOf(login)`, `listed`, `canEdit`, and `set(login, role)` as a change; `ReadOnlyContext` (App) and `useReadOnly` tell every component to hide what a reader can't do.
 - `useIcons` — `iconOf(path)`, `canEdit`, and `set`, `moved`, `removed` as changes; `IconsContext` (App) gives every `FileIcon` and `ItemMenu` the icons and `onSet`. `ItemActionsContext` (App, `components/ItemMenu.jsx`) gives every file's and folder's ⋯ what it does (rename, move, duplicate, remove, lock, show in folder, its GitHub address, Version history).
+- `useTableViews` — a note preview's tables: sorts, filters and counts, moving and removing rows and columns, changing cells and columns' values. `components/NoteTables.jsx` draws what's in them, `MarkdownPreview` the grips.
 - `useRetry` — contents that couldn't be fetched (config files, symlinks, a note's images) asked for again on coming online or returning.
 - `useConfigFile` — one `.folio` settings file read and written through parse and serialize (never saved over when unreadable): `useLocks`, `useIcons`, `useAssets`, `useTables` are built on it.
 - `useAssets` — `added`, and `record`, `moved`, `removed` as changes.

@@ -15,7 +15,7 @@ import { focusQuietly } from '@/lib/utils.js'
 import ProfileAvatar from './ProfileAvatar.jsx'
 
 // Profile (the rail's and the phone menu's last item, in Sign out's old place): a sheet (a dialog on a computer) with who's
-// signed in (GitHub) and Sign out (red; App confirms it). The repository (`repo`) it's
+// signed in (GitHub) and Sign out (red; AccountDialogs confirms it). The repository (`repo`) it's
 // signed in to, as a row that steps (←) to the repos used on this device (`repos`, the open one chosen; another one opens
 // the app there, `onSwitchRepo(full)`), Switch to another repository… (its owner/repo field, a step of its own) and Open
 // on GitHub, as File manager's root menu (RepoMenu) has them; switching waits while a sync runs (`syncing`). `onBack`: its

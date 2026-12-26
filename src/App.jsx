@@ -12,12 +12,12 @@ import FileViewer from './components/FileViewer.jsx'
 import { fileKind, parentOf, displayName } from './lib/files.js'
 import PullToRefresh from './components/PullToRefresh.jsx'
 import NewFileModal from './components/NewFileModal.jsx'
-import EditListModal from './components/EditListModal.jsx'
+import ViewDialogs from './components/ViewDialogs.jsx'
+import AccountDialogs from './components/AccountDialogs.jsx'
 import PageTitle from './components/PageTitle.jsx'
 import PageIcon from './components/PageIcon.jsx'
 import FileIcon from './components/FileIcon.jsx'
 import { useAssets } from './hooks/useAssets.js'
-import EmojiPicker from './components/EmojiPicker.jsx'
 import SyncButton from './components/SyncButton.jsx'
 import SearchSheet from './components/SearchSheet.jsx'
 import ConfirmModal from './components/ConfirmModal.jsx'
@@ -26,7 +26,6 @@ import UploadClashModal from './components/UploadClashModal.jsx'
 import UploadErrorsModal from './components/UploadErrorsModal.jsx'
 import { isNetworkError } from './lib/github.js'
 import SyncErrorModal from './components/SyncErrorModal.jsx'
-import { EMPTY } from './components/EmptyState.jsx'
 import SyncCheckModal from './components/SyncCheckModal.jsx'
 import { useLinkIndex, LinksContext } from './hooks/useLinkIndex.js'
 import { useSymlinks } from './hooks/useSymlinks.js'
@@ -48,12 +47,10 @@ import { ItemActionsContext } from './components/ItemMenu.jsx'
 import { emojiNamed } from './lib/icons.js'
 import { withOldFlagRenamed } from './lib/markdown.js'
 import ViewPage from './components/ViewPage.jsx'
-import RenameModal from './components/RenameModal.jsx'
-import DeleteModal from './components/DeleteModal.jsx'
 import { useTheme } from './hooks/useTheme.js'
-import { storage, localChanges } from './lib/storage.js'
+import { storage } from './lib/storage.js'
 import { PAGE, mainPages, pageInfo } from './lib/pages.js'
-import { isConfigPath, addView, renameView, removeView, VIEWS_PATH, DEFAULT_VIEWS, parseViews, serializeViews, addWidget, removeWidget, moveWidget, renameWidget, moveView, setViewIcon, moveWidgetTo } from './lib/viewsConfig.js'
+import { isConfigPath, removeView, VIEWS_PATH, DEFAULT_VIEWS, parseViews, serializeViews, addWidget, removeWidget, moveWidget, renameWidget, setViewIcon, moveWidgetTo } from './lib/viewsConfig.js'
 import { withKeys, withValue, noteTitle } from './lib/frontmatter.js'
 import { widgetType, widgetTitle } from './widgets/index.js'
 import { urlForPage, pageForUrl } from './lib/url.js'
@@ -72,14 +69,13 @@ import { useArchive } from './hooks/useArchive.js'
 import { fileItem } from './lib/folderNotes.js'
 import {
   listDir, nameError, createError, add, setEdit, rename, getAllFolders,
-  virtualFiles, splitName, editNote, keptEdits, freeTarget as freeTargetIn, count, normalize,
+  virtualFiles, splitName, editNote, keptEdits, freeTarget as freeTargetIn,
 } from './lib/changes.js'
 import { plural } from './lib/plural.js'
 import { useNoteExport } from './hooks/useNoteExport.js'
 import { useRevert } from './hooks/useRevert.js'
 import { useTables, TablesContext } from './hooks/useTables.js'
 import { useReminderAlerts, RungContext } from './hooks/useReminderAlerts.js'
-import ProfileSheet from './components/ProfileSheet.jsx'
 import { useVisualViewport } from './hooks/useKeyboardInset.js'
 import { later } from './lib/later.js'
 
@@ -118,8 +114,7 @@ export default function App() {
   const locks = readOnly ? { ...ownLocks, isLocked: () => true } : ownLocks
   const icons = setting(useIcons(config)) // the emoji icons of files and folders (lib/icons.js)
   const tables = setting(useTables(config)) // the types picked for notes' table columns (lib/tables.js)
-  const [profileOpen, setProfileOpen] = useState(false) // the Profile sheet
-  const [profileFrom, setProfileFrom] = useState(null) // 'menu': opened from the phone's menu, its ← back to it
+  const [accountDialog, setAccountDialog] = useState(null) // the open one of AccountDialogs: { kind: 'profile', from? } ('menu': from the phone's menu, its ← back to it) or { kind: 'signOut' }
   const [menuOpen, setMenuOpen] = useState(false) // the phone's menu sheet (AccountMenu)
   const tablesInfo = useMemo(() => ({
     of: tables.of,
@@ -177,11 +172,9 @@ export default function App() {
     setPage(id)
   }
   const [newFile, setNewFile] = useState(null) // { folder, kind, keys?, values?, stay?, date? } while the sheet is open (keys: a new note's properties; stay: don't open it; date: { key, value } a date property the sheet asks for)
-  const [viewDialog, setViewDialog] = useState(null) // { kind: 'rename' | 'delete', view } while a view's dialog is open
+  const [viewDialog, setViewDialog] = useState(null) // the open one of ViewDialogs: { kind: 'new' } (the navigation's Views ⋯) or { kind: 'rename' | 'delete', view }
   const [editingViews, setEditingViews] = useState(false) // Edit views is open: add, order and remove views
-  const [newView, setNewView] = useState(false) // New view (the navigation's Views ⋯) asks for its name
   const [adding, setAdding] = useState(null) // { viewId, type } while a new widget's Setup is open
-  const [confirmSignOut, setConfirmSignOut] = useState(false)
   const [historyOf, setHistoryOf] = useState(null) // the note whose Version history is open
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [discards, setDiscards] = useState(0) // remounts the open note after a discard
@@ -344,6 +337,11 @@ export default function App() {
 
   function removeWidgetOf(viewId, widgetId) {
     if (viewsReady) update(ch => viewsChange(ch, removeWidget(views, viewId, widgetId), widgets.filter(w => w.id === widgetId)))
+  }
+
+  // Its widgets' settings go with it
+  function deleteView(viewId) {
+    if (viewsReady) update(ch => viewsChange(ch, removeView(views, viewId), views.find(v => v.id === viewId)?.widgets ?? []))
   }
 
   // Files dropped, picked or captured on this device are added as local changes.
@@ -567,7 +565,7 @@ export default function App() {
   }
 
   async function signOut() {
-    setConfirmSignOut(false)
+    setAccountDialog(null)
     setPage(PAGE.HOME)
     if (!repo.discardAll()) return
     await cache.clearAll()
@@ -592,11 +590,12 @@ export default function App() {
 
   // A symlink never opens itself (opening one opens its source instead)
   const entry = selectedFile && !(selectedFile in symlinks) && virtual[selectedFile]
-  // New view, Edit views, and Rename / Delete of a view (the dialogs below)
+  const NewWidgetSetup = adding && widgetType(adding.type).Setup // what the widget being added asks first
+  // New view, Edit views, and Rename / Delete of a view (components/ViewDialogs.jsx)
   const viewActions = {
     canEdit: viewsReady,
     onEditViews: () => setEditingViews(true),
-    onNewView: () => setNewView(true),
+    onNewView: () => setViewDialog({ kind: 'new' }),
     onRename: v => setViewDialog({ kind: 'rename', view: v }),
     onIcon: (v, emoji) => saveViews(setViewIcon(views, v.id, emoji)),
     onDelete: v => setViewDialog({ kind: 'delete', view: v }),
@@ -621,7 +620,7 @@ export default function App() {
     brokenCount: links.index.broken.length,
     dueReminders: reminders.due.length,
     avatar: auth.user?.avatar, // the GitHub picture on Profile
-    onProfile: from => { setProfileFrom(from ?? null); setProfileOpen(true) },
+    onProfile: from => setAccountDialog({ kind: 'profile', from }),
     open: menuOpen,
     onOpenChange: setMenuOpen,
   }
@@ -853,103 +852,32 @@ export default function App() {
           />
         )}
 
-        {profileOpen && (
-          <ProfileSheet
-            login={auth.user.login} avatar={auth.user.avatar}
-            repo={auth.repo} repos={auth.repos} syncing={repo.syncing} onSwitchRepo={switchRepo}
-            theme={theme} onTheme={setTheme} emojiNames={icons.canEdit && emojiNames.length ? { count: emojiNames.length, onMove: moveEmojisToIcons } : null}
-            oldFlags={oldFlags.length && !readOnly ? { count: oldFlags.length, onRename: renameOldFlags } : null}
-            people={roles.isOwner ? { roles, onRole: (login, role) => update(roles.set(login, role)) } : null}
-            readOnly={readOnly}
-            onSignOut={() => { setProfileOpen(false); setConfirmSignOut(true) }}
-            onBack={profileFrom === 'menu' ? () => { setProfileOpen(false); setMenuOpen(true) } : undefined}
-            onClose={() => setProfileOpen(false)}
-          />
+        <AccountDialogs
+          open={accountDialog} onOpen={setAccountDialog} onSignOut={signOut} unsynced={repo.changeCount}
+          profile={{
+            login: auth.user.login, avatar: auth.user.avatar, repo: auth.repo, repos: auth.repos, syncing: repo.syncing, onSwitchRepo: switchRepo,
+            theme, onTheme: setTheme, readOnly,
+            emojiNames: icons.canEdit && emojiNames.length ? { count: emojiNames.length, onMove: moveEmojisToIcons } : null,
+            oldFlags: oldFlags.length && !readOnly ? { count: oldFlags.length, onRename: renameOldFlags } : null,
+            people: roles.isOwner ? { roles, onRole: (login, role) => update(roles.set(login, role)) } : null,
+            onBack: accountDialog?.from === 'menu' ? () => { setAccountDialog(null); setMenuOpen(true) } : undefined,
+          }}
+        />
+
+        <ViewDialogs
+          open={viewDialog} onOpen={setViewDialog} editing={editingViews} onEditing={setEditingViews}
+          pages={pages} views={views} onSave={saveViews} onIcon={viewActions.onIcon} onDelete={deleteView} onShow={choosePage}
+        />
+
+        {adding && (
+          <Later compact>
+            <NewWidgetSetup
+              services={widgetServices}
+              onCreate={(change, initialName) => { addWidgetTo(adding.viewId, adding.type, change, initialName); setAdding(null) }}
+              onClose={() => setAdding(null)}
+            />
+          </Later>
         )}
-
-        {confirmSignOut && (() => {
-          // Every repo's unsynced changes go with signing out: this one's and those stored for others
-          const others = localChanges.others(auth.repo).map(([, ch]) => count(normalize(ch))).reduce((a, b) => a + b, 0)
-          const total = repo.changeCount + others
-          return (
-          <ConfirmModal
-            title="Sign out?"
-            description={total
-              ? `You have ${plural(total, 'unsynced change')}${others ? ` (${others} in other repos)` : ''}. Signing out removes them from this device.`
-              : 'The offline copies of your notes are removed from this device, and you\'ll need your token to sign in again.'}
-            confirm="Sign out"
-            onConfirm={signOut}
-            onClose={() => setConfirmSignOut(false)}
-          />
-          )
-        })()}
-
-        {newView && (
-          <NewFileModal
-            kind="view"
-            onCreate={(name, title, date, emoji) => {
-              const added = addView(views, name, emoji)
-              saveViews(added.views)
-              setNewView(false)
-              choosePage(added.id)
-              return null
-            }}
-            onClose={() => setNewView(false)}
-          />
-        )}
-
-        {editingViews && (
-          <EditListModal
-            title="Edit views"
-            description="Drag them into order. Removing a view removes its widgets; the notes stay."
-            items={pages.filter(p => p.view).map(p => ({ id: p.id, icon: <span onPointerDown={e => e.stopPropagation()}><EmojiPicker emoji={p.emoji} label={`Emoji of ${p.title}`} fallback={<PageIcon page={p} />} onChange={emoji => viewActions.onIcon(p, emoji)} className="size-control-md" /></span>, title: <PageTitle page={p} />, label: p.title, view: p }))}
-            onMove={(from, to) => saveViews(moveView(views, from, to))}
-            onRemove={item => setViewDialog({ kind: 'delete', view: item.view })}
-            empty={{ emoji: EMPTY.list, text: 'No views' }}
-            onClose={() => setEditingViews(false)}
-          />
-        )}
-
-        {viewDialog?.kind === 'rename' && (
-          <RenameModal
-            kind="view"
-            item={{ name: viewDialog.view.untitled ? '' : viewDialog.view.title, type: 'dir' }}
-            onRename={name => {
-              if (!name.trim()) return 'Enter a name.'
-              saveViews(renameView(views, viewDialog.view.id, name))
-              setViewDialog(null)
-              return null
-            }}
-            onClose={() => setViewDialog(null)}
-          />
-        )}
-
-        {viewDialog?.kind === 'delete' && (
-          <DeleteModal
-            kind="view"
-            item={{ name: viewDialog.view.title, type: 'dir' }}
-            onDelete={() => {
-              // Its widgets' settings go with it
-              const gone = views.find(v => v.id === viewDialog.view.id)?.widgets ?? []
-              if (viewsReady) update(ch => viewsChange(ch, removeView(views, viewDialog.view.id), gone))
-              setViewDialog(null)
-            }}
-            onClose={() => setViewDialog(null)}
-          />
-        )}
-
-        {adding && (() => {
-          const { Setup } = widgetType(adding.type)
-          return (
-            <Later compact>
-              <Setup
-                services={widgetServices}
-                onCreate={(change, initialName) => { addWidgetTo(adding.viewId, adding.type, change, initialName); setAdding(null) }}
-                onClose={() => setAdding(null)}
-              />
-            </Later>
-          )
-        })()}
 
         {newFile && (
           <NewFileModal

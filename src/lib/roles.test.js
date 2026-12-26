@@ -23,6 +23,7 @@ describe('roles', () => {
     expect(isReadOnly(null, 'kate/notes', 'anna')).toBe(true)
     expect(isReadOnly({ anna: READER }, 'kate/notes', 'Anna')).toBe(true)
     expect(isReadOnly({}, 'kate/notes', 'anna')).toBe(false)
+    expect(isReadOnly({}, null, undefined)).toBe(true) // just signed out
   })
 
   it('refuses a reader\'s changes and only pulls', () => {

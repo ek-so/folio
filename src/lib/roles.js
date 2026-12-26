@@ -34,8 +34,8 @@ export function withRole(roles, login, role) {
 export const isOwner = (repoName, login) => !!repoName && !!login && key(repoName.split('/')[0]) === key(login)
 
 // Whether `login` can only read `repoName`. Until the roles are read (`roles` null), only the owner can edit: a reader
-// never gets a moment to change something
-export const isReadOnly = (roles, repoName, login) => !isOwner(repoName, login) && (!roles || roleOf(roles, login) === READER)
+// never gets a moment to change something. Nobody signed in (just signed out) can't either
+export const isReadOnly = (roles, repoName, login) => !isOwner(repoName, login) && (!roles || !login || roleOf(roles, login) === READER)
 
 // The repo (useRepo) as a reader has it: nothing changes a file (`refuse()` says why) and nothing is pushed: Sync only
 // pulls. What they changed before becoming a reader stays on their device until they discard it

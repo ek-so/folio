@@ -16,15 +16,10 @@ import TagSubmenu from './TagSubmenu.jsx'
 import BlockMenu from './BlockMenu.jsx'
 import { Badge } from './ui/badge.jsx'
 import ImageHandle from './ImageHandle.jsx'
-import TableColumn from './TableColumn.jsx'
-import TableCell from './TableCell.jsx'
-import CountSubmenu, { countLabel } from './CountSubmenu.jsx'
-import ProgressRing from './ui/progress-ring.jsx'
-import WidgetPropertyEditor from './WidgetPropertyEditor.jsx'
-import { detectType, tableRows, withCells, sortedRows, cellPasses, columnValues, columnCount, countsWithValue, cellValues, checkboxText, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
-import { cellText, tableParts } from '../lib/noteTables.js'
-import { toast } from 'sonner'
-import { useTablesContext } from '../hooks/useTables.js'
+import NoteTables from './NoteTables.jsx'
+import CountSubmenu from './CountSubmenu.jsx'
+import { rowGrips, rowOf, headOf, columnCells, placeRowGrips, tableColumns, OPTION_TYPES } from '../lib/tablePreview.js'
+import { useTableViews, usePickedColumns } from '../hooks/useTableViews.js'
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core'
 import { useDragSensors } from '../hooks/useDragSensors.js'
 
@@ -132,72 +127,6 @@ const BLOCKS = 'blocks' // the blocks' ids ("blocks:3"), beside the lists' ("2:1
 const ROW = 'row'
 const COLUMN = 'column'
 
-// Every body row of a table whose rows line up with its markdown (`edit`) gets a `.row-grip` spot to drag it by among the
-// table's rows (never above the header), in the note's left gutter beside the table, as other blocks' grips: not in the
-// table, which scrolls sideways inside itself and would cut it off. `data-table`, `data-row`; placed level with its row
-// by `placeRowGrips`. Its columns, where there are two or more, get a `.column-grip` spot each (`data-col`) above the header,
-// in the block for the same reason
-function rowGrips(root, tables) {
-  root.querySelectorAll('table').forEach((table, t) => {
-    if (!tables[t]?.edit) return
-    const block = table.closest('[data-src]')
-    for (const tr of table.tBodies[0].rows) block.insertAdjacentHTML('beforeend', `<span class="row-grip" data-table="${t}" data-row="${tr.dataset.row}"></span><span class="row-menu" data-table="${t}" data-row="${tr.dataset.row}"></span>`)
-    const { columns } = tables[t]
-    if (columns.length > 1) columns.forEach((_, c) => block.insertAdjacentHTML('beforeend', `<span class="column-grip" data-table="${t}" data-col="${c}"></span>`))
-  })
-}
-
-// The row a `.row-grip` spot drags, or a `.row-menu` spot's ⋯ acts on
-const rowOf = spot => spot.parentElement.querySelector(`tbody > tr[data-row="${spot.dataset.row}"]`)
-
-// The header cell of the column a `.column-grip` spot drags, and all the column's cells
-const headOf = spot => spot.parentElement.querySelector('thead > tr').cells[spot.dataset.col]
-const columnCells = head => [...head.closest('table').querySelectorAll('thead > tr, tbody > tr[data-row]')].map(tr => tr.cells[head.cellIndex]).filter(Boolean)
-
-// Each column grip on top of its header cell, as wide as the part of it in sight; none for a column scrolled out of it
-function placeColumnGrips(root) {
-  for (const spot of root.querySelectorAll('.column-grip')) {
-    const head = headOf(spot)
-    const cell = head.getBoundingClientRect()
-    const box = head.closest('.table-scroll').getBoundingClientRect()
-    const block = spot.parentElement.getBoundingClientRect()
-    const left = Math.max(cell.left, box.left)
-    const width = Math.min(cell.right, box.right) - left
-    spot.hidden = width < MIN_GRIP
-    spot.style.left = `${left - block.left}px`
-    spot.style.top = `${cell.top - block.top}px`
-    spot.style.width = `${width}px`
-  }
-}
-const MIN_GRIP = 24 // a grip's width (App.css `--grip-w`)
-
-// A table's block grip and ⋯ level with its header row, as tall as it
-function placeTableHeads(root) {
-  for (const block of root.querySelectorAll('[data-src]')) {
-    const head = block.querySelector(':scope > .table-scroll thead tr')
-    if (!head) continue
-    const row = head.getBoundingClientRect()
-    for (const spot of block.querySelectorAll(':scope > .block-grip, :scope > .item-menu[data-block]')) {
-      spot.style.top = `${row.top - block.getBoundingClientRect().top}px`
-      spot.style.height = `${row.height}px`
-    }
-  }
-}
-
-// Each row grip level with its row, as tall as it; none for a row a filter hides or while the table is shown sorted
-function placeRowGrips(root) {
-  placeTableHeads(root)
-  placeColumnGrips(root)
-  for (const spot of root.querySelectorAll('.row-grip, .row-menu')) {
-    const tr = rowOf(spot)
-    spot.hidden = !tr || tr.hidden || Boolean(tr.closest('table.table-filtered'))
-    if (spot.hidden) continue
-    const row = tr.getBoundingClientRect()
-    spot.style.top = `${row.top - spot.parentElement.getBoundingClientRect().top}px`
-    spot.style.height = `${row.height}px`
-  }
-}
-
 // Each item's ⋯ right after the end of its text (a list item's own line, not its sub-items'; a paragraph's or heading's last
 // line), a short gap off it, so it isn't far from a short line; where there's no room left on the line it goes to the
 // gutter on the note's right, still level with that line (a link badge's ⋯ there: a badge is taller than a line of text);
@@ -287,7 +216,7 @@ function ghostHtml(item) {
   return `<${list.tagName.toLowerCase()}${start} class="${list.className}">${copy.outerHTML}</${list.tagName.toLowerCase()}>`
 }
 
-// `content` with what was dragged (`active`, a block or a list item; a table's row or column is MarkdownPreview's `dropRow`, `dropColumn`) moved
+// `content` with what was dragged (`active`, a block or a list item; a table's row or column is useTableViews' `dropRow`, `dropColumn`) moved
 // next to what it was dropped on (`over`)
 function dropped(content, lists, blocks, active, over, after) {
   const [kind, from] = String(active.id).split(':')
@@ -296,49 +225,6 @@ function dropped(content, lists, blocks, active, over, after) {
     return moveBlock(content, blocks, Number(from), Number(to) + (after ? 1 : 0))
   }
   return moveListItem(content, lists, [Number(kind), Number(from)], String(over.id).split(':').map(Number), after)
-}
-
-// A cell that is only a link
-const onlyLink = cell => cell.querySelectorAll('.link-spot').length === 1 && !cell.textContent.trim()
-
-const OPTION_TYPES = ['select', 'multi'] // with values to choose from
-const CELL_TYPES = ['select', 'multi', 'date', 'checkbox'] // shown as badges or a checkbox in the cell's place
-
-// Every table with a header gets a `.table-column` spot in each header cell (TableColumn: `data-table`, the table's
-// index among the note's tables, `data-col`); a select's, multi-select's, date's or checkbox's cell gets a `.table-cell`
-// spot in place of its text (kept hidden) (TableCell: `data-row`, its body row); a number's is aligned right. A column's type is the
-// one picked for its name (`picked`: lib/tables.js), else what its cells look like. Last, a hidden line for its counts (`.table-counts`, a `.table-count` spot per column), shown
-// while it counts any. Returns, per table index,
-// { columns: [{ name, type, detected, picked, ordered }], texts: each body row's cells' text, edit } (each body row's `data-row` its index; null for a table left
-// out); `edit` ({ start, raw }: where the table's markdown is in `content`) only when its rows line up with the markdown's
-function tableColumns(root, content, picked) {
-  return [...root.querySelectorAll('table')].map((table, t) => {
-    const parts = tableParts(table)
-    if (!parts) return null
-    const { heads, rows } = parts
-    const cells = rows.map(tr => [...tr.cells].map(td => ({ text: cellText(td), link: onlyLink(td) })))
-    const block = table.closest('[data-src]')
-    const start = Number(block?.dataset.src)
-    const raw = block ? content.slice(start, start + Number(block.dataset.len)) : ''
-    const md = block?.querySelectorAll('table').length === 1 && tableRows(raw)
-    const columns = heads.map((th, c) => {
-      const name = cellText(th)
-      const detected = detectType(cells.map(r => r[c] ?? { text: '', link: false }))
-      const chosen = picked[name]?.type
-      th.insertAdjacentHTML('beforeend', `<span class="table-column" data-table="${t}" data-col="${c}"></span>`)
-      const type = chosen ?? detected
-      return { name, type, detected, picked: chosen, ordered: OPTION_TYPES.includes(type) && Boolean(picked[name]?.options) }
-    })
-    rows.forEach((tr, r) => { tr.dataset.row = r })
-    rows.forEach((tr, r) => [...tr.cells].forEach((td, c) => {
-      const type = columns[c]?.type
-      if (type === 'number') td.classList.add('table-number')
-      // Its own content stays, hidden: the note's date badges and images are matched to the text by their order
-      if (CELL_TYPES.includes(type)) td.innerHTML = `<span hidden>${td.innerHTML}</span><span class="table-cell" data-table="${t}" data-row="${r}" data-col="${c}"></span>`
-    }))
-    table.insertAdjacentHTML('beforeend', `<tfoot><tr class="table-counts" hidden>${columns.map(({ type }, c) => `<td${type === 'number' ? ' class="table-number"' : ''}><span class="table-count" data-table="${t}" data-col="${c}"></span></td>`).join('')}</tr></tfoot>`)
-    return { columns, texts: cells.map(r => r.map(c => c.text)), edit: md && md.length === rows.length ? { start, raw } : null }
-  })
 }
 
 // <img> elements in `root` that show repo files: [img, repo path]
@@ -370,21 +256,10 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   const [drop, setDrop] = useState(null) // { id, side } of the item a list item is being dragged over
   const [ghost, setGhost] = useState(null) // the dragged item's HTML, for its copy under the pointer
   const [blockSpots, setBlockSpots] = useState([]) // block spots for ListGrip
-  const [rowSpots, setRowSpots] = useState([]) // table rows' spots for ListGrip
-  const [columnGripSpots, setColumnGripSpots] = useState([]) // table columns' spots for ListGrip
-  const [rowMenuSpots, setRowMenuSpots] = useState([]) // table rows' spots for their ⋯ (BlockMenu)
   const [menuSpots, setMenuSpots] = useState([]) // list items' and blocks' spots for BlockMenu
   const [tagSpots, setTagSpots] = useState([]) // each ==tag=='s spot
   const [handles, setHandles] = useState([]) // image spots for ImageHandle
-  const [columnSpots, setColumnSpots] = useState([]) // table header spots for TableColumn
-  const [cellSpots, setCellSpots] = useState([]) // table cell spots for TableCell
-  const [countSpots, setCountSpots] = useState([]) // tables' count line spots for ProgressRing
-  const [tableViews, setTableViews] = useState({}) // { table (its key, `keys`): { filters: { col: filter }, sort } }, while the note is open (`sort` only while sorts can't be saved)
-  const [editingColumn, setEditingColumn] = useState(null) // { key, c, name }: the table (its key) and column whose values are in the dialog (here, not in its header: a change redraws the table)
-  const tableSettings = useTablesContext()
-  const pickedNow = tableSettings.of(path)
-  const pickedKey = JSON.stringify(pickedNow)
-  const picked = useMemo(() => pickedNow, [pickedKey]) // the note's columns' picked types and colors, a new object only when they change
+  const picked = usePickedColumns(path)
   const sensors = useDragSensors()
 
   useImperativeHandle(handle, () => ({
@@ -503,15 +378,9 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     setDates([...ref.current.querySelectorAll('.date-spot')])
     setGrips([...ref.current.querySelectorAll('.list-grip')])
     setBlockSpots([...ref.current.querySelectorAll('.block-grip')])
-    setRowSpots([...ref.current.querySelectorAll('.row-grip')])
-    setColumnGripSpots([...ref.current.querySelectorAll('.column-grip')])
-    setRowMenuSpots([...ref.current.querySelectorAll('.row-menu')])
     setMenuSpots([...ref.current.querySelectorAll('.item-menu')])
     setTagSpots([...ref.current.querySelectorAll('.tag-spot')])
     setHandles([...ref.current.querySelectorAll('.image-handle')])
-    setColumnSpots([...ref.current.querySelectorAll('.table-column')])
-    setCellSpots([...ref.current.querySelectorAll('.table-cell')])
-    setCountSpots([...ref.current.querySelectorAll('.table-count')])
   }, [withImages])
 
   const [editorHost, setEditorHost] = useState(null)
@@ -532,69 +401,8 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     }
   }, [editAccordionAt, withImages])
 
-  useEffect(() => { setTableViews({}); setEditingColumn(null) }, [path]) // another note: no filters
+  const tableViews = useTableViews({ ref, html: withImages, tables, picked, path, content, onChange })
 
-  // Each table's sort, { col (its index), dir } or null for Manual (the note's order): saved per note and header row
-  // (`tableKeys`: a second table with the same header has its own)
-  // (`.folio/tables.json`), or, while that can't be saved, kept while the note is open
-  const keys = tableKeys(tables.map(data => data ? data.columns.map(c => c.name) : null))
-  // What's kept while the note is open goes by the same key, and how many tables have that header: with one of several alike
-  // gone it's dropped, rather than filtering another
-  const viewKeys = keys.map(key => key && `${key} of ${keys.filter(k => k?.replace(/ #\d+$/, '') === key.replace(/ #\d+$/, '')).length}`)
-  const viewOf = t => tableViews[viewKeys[t]] ?? {}
-  const sortsNow = tables.map((data, t) => {
-    if (!data) return null
-    if (!tableSettings.onSort) return viewOf(t).sort ?? null
-    const saved = tableSettings.sortOf(path, keys[t])
-    const col = saved ? data.columns.findIndex(c => c.name === saved.col) : -1
-    return col < 0 ? null : { col, dir: saved.dir }
-  })
-  const sortsKey = JSON.stringify(sortsNow)
-  const sorts = useMemo(() => sortsNow, [sortsKey, tables])
-  const setSort = (t, sort) => tableSettings.onSort
-    ? tableSettings.onSort(path, keys[t], sort && { col: tables[t].columns[sort.col].name, dir: sort.dir })
-    : setView(t, v => ({ ...v, sort }))
-  // A table's rows as shown: indexes in the note's order, sorted by its column
-  const orderOf = t => {
-    const data = tables[t]
-    const sort = sorts[t]
-    return sort && data.columns[sort.col] ? sortedRows(data.columns[sort.col].type, data.texts.map(r => r[sort.col] ?? ''), sort.dir, picked[data.columns[sort.col].name]?.options) : data.texts.map((_, r) => r)
-  }
-
-  // Whether a table's filters all let a row show
-  const rowShows = (t, r) => Object.entries(viewOf(t).filters ?? {}).every(([c, f]) => !tables[t].columns[c] || cellPasses(tables[t].columns[c].type, tables[t].texts[r][c] ?? '', f))
-
-  // The columns each table's count line counts, { name: rule }: saved as its sort is
-  const counted = tables.map((data, t) => data ? Object.fromEntries(Object.entries(tableSettings.countsOf(path, keys[t])).filter(([name]) => data.columns.some(c => c.name === name))) : {})
-  const setCounts = (t, rules) => rules !== counted[t] && tableSettings.onCounts?.(path, keys[t], rules)
-  const countedKey = JSON.stringify(counted.map(rules => Object.keys(rules).length > 0))
-  useLayoutEffect(() => {
-    ref.current.querySelectorAll('table').forEach((table, t) => {
-      const line = table.querySelector('.table-counts')
-      if (line) line.hidden = !Object.keys(counted[t] ?? {}).length
-    })
-  }, [withImages, countedKey])
-
-  // Rows sorted by a column, those a filter leaves out hidden; a table with none left says so in a row of its own
-  useLayoutEffect(() => {
-    ref.current.querySelectorAll('table').forEach((table, t) => {
-      const data = tables[t]
-      const body = table.tBodies[0]
-      if (!data || !body) return
-      body.querySelector('.table-filter-empty')?.remove()
-      const rows = [...body.rows].sort((a, b) => a.dataset.row - b.dataset.row) // in the note's order, whatever a sort did
-      const view = viewOf(t)
-      table.classList.toggle('table-filtered', Object.values(view.filters ?? {}).some(isFiltering)) // its rows can't be dragged (placeRowGrips)
-      orderOf(t).forEach(r => body.append(rows[r]))
-      rows.forEach((tr, r) => {
-        tr.hidden = !rowShows(t, r)
-      })
-      if (rows.every(tr => tr.hidden)) {
-        body.insertAdjacentHTML('beforeend', `<tr class="table-filter-empty"><td colspan="${data.columns.length}">No rows match the filters.</td></tr>`)
-      }
-    })
-    placeRowGrips(ref.current)
-  }, [withImages, tables, tableViews, sorts])
   useLayoutEffect(() => placeMenus(ref.current), [withImages, menuSpots, tagSpots])
   // Link badges and tags size themselves once drawn (a long link is cut in the middle): the ⋯ follows them
   useLayoutEffect(() => {
@@ -608,15 +416,6 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     resizes.observe(ref.current)
     return () => resizes.disconnect()
   }, [])
-  // Columns widen with what's drawn in them and move as their table scrolls sideways: their grips follow
-  useLayoutEffect(() => {
-    const el = ref.current
-    const place = () => placeColumnGrips(el)
-    const resizes = new ResizeObserver(place)
-    columnGripSpots.forEach(spot => resizes.observe(headOf(spot)))
-    el.addEventListener('scroll', place, true)
-    return () => { resizes.disconnect(); el.removeEventListener('scroll', place, true) }
-  }, [columnGripSpots])
   // What's copied from the preview has the spaces kept as written (`keepSpaces`: non-breaking) as plain spaces again
   function copyPlainSpaces(e) {
     const selection = window.getSelection()
@@ -628,135 +427,6 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     e.clipboardData.setData('text/plain', plain(selection.toString()))
     e.clipboardData.setData('text/html', plain(box.innerHTML.replace(/&nbsp;/g, ' ')))
   }
-  // With a mouse a row's grip and ⋯, and a column's grip, show while a cell of theirs (or they) are hovered (`data-hover`, App.css)
-  const hovered = useRef([])
-  function hoverCell(e) {
-    const spot = e.target.closest?.('.row-grip, .row-menu, .column-grip')
-    const cell = e.target.closest?.('thead > tr > th, tbody > tr[data-row] > td')
-    const row = spot ? spot.dataset.row : cell?.parentElement.dataset.row
-    const col = spot ? spot.dataset.col : cell && String(cell.cellIndex)
-    const spots = [...(spot ?? cell)?.closest('[data-src]')?.querySelectorAll('.row-grip, .row-menu, .column-grip') ?? []]
-      .filter(g => g.dataset.row !== undefined ? g.dataset.row === row : g.dataset.col === col)
-    hovered.current.filter(g => !spots.includes(g)).forEach(g => g.removeAttribute('data-hover'))
-    spots.forEach(g => g.setAttribute('data-hover', ''))
-    hovered.current = spots
-  }
-
-  // `content` with a table's cells written (`edits`: [{ row, col, text }])
-  const writeCells = (t, edits) => {
-    const { start, raw } = tables[t].edit
-    onChange(content.slice(0, start) + withCells(raw, edits) + content.slice(start + raw.length))
-  }
-  const setView = (t, edit) => setTableViews(v => ({ ...v, [viewKeys[t]]: edit(v[viewKeys[t]] ?? {}) }))
-
-  // A table's row (`active`) dropped next to another (`over`): the rows are written in the order shown with it in its
-  // new place. In a sorted table that order becomes the note's, and the sort Manual, with Undo: it puts back the
-  // sort and the rows' order, keeping any edit made since (as long as the table still has as many rows)
-  const latest = useRef()
-  latest.current = { content, tables, onChange }
-  function dropRow(active, over, after) {
-    const [, t, from] = String(active.id).split(':').map(Number)
-    const to = Number(String(over.id).split(':')[2])
-    if (!tables[t]?.edit) return // the table changed meanwhile (a sync): its rows no longer line up with the note
-    const order = movedInOrder(orderOf(t), from, to, after)
-    if (order.every((r, i) => r === i)) return
-    const { start, raw } = tables[t].edit
-    onChange(content.slice(0, start) + reorderTableRows(raw, order) + content.slice(start + raw.length))
-    const sort = sorts[t]
-    if (!sort) return
-    setSort(t, null)
-    toast.success('Sorting changed to Manual', { action: { label: 'Undo', onClick: () => {
-      setSort(t, sort)
-      const now = latest.current
-      const edit = now.tables[t]?.edit
-      if (!edit || now.tables[t].texts.length !== order.length) return
-      now.onChange(now.content.slice(0, edit.start) + reorderTableRows(edit.raw, undoneOrder(order)) + now.content.slice(edit.start + edit.raw.length))
-    } } })
-  }
-
-  // A table's column (`active`) dropped next to another (`over`): every line of the table is written with its cells in the
-  // new order. Its filters, kept by the column's place, move along (as its sort does while it can't be saved)
-  function dropColumn(active, over, after) {
-    const [, t, from] = String(active.id).split(':').map(Number)
-    const to = Number(String(over.id).split(':')[2])
-    if (!tables[t]?.edit) return // the table changed meanwhile, as in dropRow
-    const order = movedInOrder(tables[t].columns.map((_, c) => c), from, to, after)
-    const { start, raw } = tables[t].edit
-    const moved = reorderTableColumns(raw, order)
-    if (moved === raw) return
-    onChange(content.slice(0, start) + moved + content.slice(start + raw.length))
-    const place = undoneOrder(order)
-    setView(t, v => ({
-      ...v,
-      filters: Object.fromEntries(Object.entries(v.filters ?? {}).map(([c, f]) => [place[c], f])),
-      sort: v.sort && { ...v.sort, col: place[v.sort.col] },
-    }))
-  }
-
-  // What a typed column's cells need (TableCell): its values, colors and counts, and, with `onChange`, its values'
-  // removal and renaming in every row (and their colors and order, saved for the note's column). Once the order is saved
-  // (`saved`) it lists every value the column offers, so what's added, renamed or removed changes it too
-  function columnOf(t, c) {
-    const { columns, texts, edit } = tables[t]
-    const { name, type } = columns[c]
-    const cells = texts.map(r => r[c] ?? '')
-    const has = (text, v) => type === 'multi' ? cellValues(text).includes(v) : text.trim() === v
-    const rewrite = (from, to) => count(from) && writeCells(t, cells.flatMap((text, row) => !has(text, from) ? [] : [{
-      row, col: c, text: type === 'multi' ? [...new Set(cellValues(text).map(x => x === from ? to : x).filter(Boolean))].join(', ') : to,
-    }]))
-    const editable = onChange && edit
-    const count = v => cells.filter(text => has(text, v)).length
-    const saved = picked[name]?.options
-    const options = columnValues(type, cells, saved)
-    const save = editable && tableSettings.onOptions && OPTION_TYPES.includes(type) ? values => tableSettings.onOptions(path, name, type, [...new Set(values)]) : undefined
-    return {
-      options,
-      colors: picked[name]?.colors ?? {},
-      count,
-      checkboxText: checked => checkboxText(cells, checked),
-      onWrite: text => { // a cell's new text: a value typed there joins the saved ones
-        const added = saved && OPTION_TYPES.includes(type) ? columnValues(type, [text]).filter(v => !saved.includes(v)) : []
-        if (added.length) save?.([...saved, ...added])
-      },
-      onAdd: save && (v => {
-        if (type === 'multi' && v.includes(',')) return 'A comma separates values here, so a value can\'t have one.'
-        if (!options.includes(v)) save([...options, v])
-        return null
-      }),
-      onReorder: save,
-      onRemoveValue: editable && (v => {
-        rewrite(v, '')
-        setCounts(t, countsWithValue(counted[t], name, v, null))
-        if (saved?.includes(v)) save?.(saved.filter(x => x !== v))
-      }),
-      onEditValue: editable && tableSettings.onColor && ((from, to, color) => {
-        if (to !== from) {
-          rewrite(from, to)
-          setCounts(t, countsWithValue(counted[t], name, from, to))
-          if (saved?.includes(from)) save?.(saved.map(v => v === from ? to : v))
-        }
-        tableSettings.onColor(path, name, to, color) // the old value keeps its color: another table with this column may still have it
-      }),
-    }
-  }
-
-  // The dialog with a column's values (its popover's Edit values): added, ordered, renamed, recolored or removed, also ones no row has
-  function columnEditor({ key, c, name }) {
-    const t = keys.indexOf(key)
-    const column = tables[t]?.columns[c]?.name === name && columnOf(t, c) // else the table changed meanwhile (a sync)
-    if (!column?.onReorder) return null
-    return (
-      <WidgetPropertyEditor
-        name={name} colors={{ [name]: column.colors }} scopeName="this table" unit="row" onClose={() => setEditingColumn(null)}
-        act={{
-          valuesOf: () => column.options, valueCount: (_, v) => column.count(v), addValue: column.onAdd,
-          removeValue: (_, v) => column.onRemoveValue(v), editValue: (_, from, to, color) => column.onEditValue(from, to, color),
-          reorderValues: (_, values) => column.onReorder(values),
-        }}
-      />
-    )
-  }
-
   // Always up-to-date handler without re-attaching the listener
   linkHandlerRef.current = (e) => {
     const link = e.target.closest('a')
@@ -843,9 +513,8 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
         ref={ref}
         className={cn('editor-preview min-w-0 break-words leading-relaxed touch-manipulation [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-md', 'p-space text-base', accordionEditor && 'editing-accordion')}
         onClick={handleClick}
-        onPointerOver={hoverCell}
+        {...tableViews.hover}
         onCopy={copyPlainSpaces}
-        onPointerLeave={() => { hovered.current.forEach(g => g.removeAttribute('data-hover')); hovered.current = [] }}
         dangerouslySetInnerHTML={{ __html: withImages || '<p class="text-muted-foreground italic">Nothing to preview yet.</p>' }}
       />
       {accordionEditor && editorHost && createPortal(accordionEditor, editorHost)}
@@ -867,8 +536,8 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           setDrop(null)
           setGhost(null)
           if (!e.over) return
-          if (String(e.active.id).startsWith(`${ROW}:`)) return dropRow(e.active, e.over, dropAfter(e))
-          if (isColumn(e.active)) return dropColumn(e.active, e.over, dropAfter(e))
+          if (String(e.active.id).startsWith(`${ROW}:`)) return tableViews.dropRow(e.active, e.over, dropAfter(e))
+          if (isColumn(e.active)) return tableViews.dropColumn(e.active, e.over, dropAfter(e))
           const moved = dropped(content, lists, blocks, e.active, e.over, dropAfter(e))
           if (moved !== content) onChange(moved)
         }}
@@ -877,11 +546,11 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           const id = `${BLOCKS}:${spot.dataset.item}`
           return createPortal(<ListGrip spot={spot} id={id} drop={drop?.id === id ? drop.side : null} />, spot, `block-${spot.dataset.item}`)
         })}
-        {rowSpots.map(spot => {
+        {tableViews.spots.rowGrips.map(spot => {
           const id = `${ROW}:${spot.dataset.table}:${spot.dataset.row}`
           return createPortal(<ListGrip spot={spot} item={rowOf(spot)} id={id} drop={drop?.id === id ? drop.side : null} />, spot, `row-${id}`)
         })}
-        {columnGripSpots.map(spot => {
+        {tableViews.spots.columnGrips.map(spot => {
           const id = `${COLUMN}:${spot.dataset.table}:${spot.dataset.col}`
           const head = headOf(spot)
           return createPortal(<ListGrip sideways spot={spot} item={head} marked={columnCells(head)} id={id} drop={drop?.id === id ? drop.side : null} />, spot, id)
@@ -901,7 +570,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
           const t = noun === 'table' ? spot.parentElement.querySelector('.table-counts .table-count')?.dataset.table : undefined
           return createPortal(
             <BlockMenu noun={noun} removes={noun === 'heading' ? 'Everything under it, down to the next heading of its level or higher, goes with it.' : undefined}
-              extra={tables[t] && tableSettings.onCounts && <CountSubmenu columns={tables[t].columns.map((c, i) => ({ ...c, values: OPTION_TYPES.includes(c.type) ? columnOf(t, i).options : [] }))} counted={counted[t]} onChange={rules => setCounts(t, rules)} />}
+              extra={tables[t] && tableViews.setCounts && <CountSubmenu columns={tables[t].columns.map((c, i) => ({ ...c, values: OPTION_TYPES.includes(c.type) ? tableViews.columnOf(t, i).options : [] }))} counted={tableViews.counted[t]} onChange={rules => tableViews.setCounts(t, rules)} />}
               onRemove={() => onChange(removeBlock(content, blocks, Number(block)))} />,
             spot, `menu-block-${block}`)
         }
@@ -915,52 +584,11 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
             onRemove={() => onChange(removeListItem(content, lists, [Number(list), Number(item)]))}
           />, spot, `menu-${list}-${item}`)
       })}
-      {rowMenuSpots.map(spot => {
-        const { table: t, row } = spot.dataset
-        if (!tables[t]?.edit) return null
-        return createPortal(
-          <BlockMenu noun="row" onRemove={() => { const now = latest.current; const edit = now.tables[t]?.edit; if (edit) now.onChange(now.content.slice(0, edit.start) + withoutRow(edit.raw, Number(row)) + now.content.slice(edit.start + edit.raw.length)) }} />,
-          spot, `menu-row-${t}-${row}`)
-      })}
       {tagSpots.map((spot, i) => createPortal(<Badge inline tone={spot.dataset.tag === 'Important' ? 'var(--destructive)' : 'var(--success)'} className="mr-space-xs">{spot.dataset.tag}</Badge>, spot, `tag-${i}`))}
-      {columnSpots.map(spot => {
-        const { table: t, col: c } = spot.dataset
-        const col = tables[t]?.columns[c]
-        if (!col) return null
-        const view = viewOf(t)
-        const column = columnOf(t, c)
-        return createPortal(
-          <TableColumn
-            name={col.name} type={col.type} detected={col.detected} picked={col.picked}
-            onType={tableSettings.onType && (type => { tableSettings.onType(path, col.name, type); setView(t, v => ({ ...v, filters: { ...v.filters, [c]: null } })) })}
-            columns={tables[t].columns} col={Number(c)} sort={sorts[t]} onSort={sort => setSort(t, sort)}
-            filter={view.filters?.[c]} onFilter={f => setView(t, v => ({ ...v, filters: { ...v.filters, [c]: f } }))}
-            values={OPTION_TYPES.includes(col.type) ? column.options.map(value => ({ value, count: column.count(value) })) : []}
-            onEditValues={column.onReorder && (() => setEditingColumn({ key: keys[t], c, name: col.name }))}
-          />, spot, `column-${t}-${c}`)
-      })}
-      {cellSpots.map(spot => {
-        const { table: t, row: r, col: c } = spot.dataset
-        const col = tables[t]?.columns[c]
-        if (!col) return null
-        const column = columnOf(t, c)
-        return createPortal(
-          <TableCell
-            type={col.type} name={col.name} text={tables[t].texts[r][c] ?? ''} column={column}
-            onChange={onChange && tables[t].edit ? text => { writeCells(t, [{ row: Number(r), col: Number(c), text }]); column.onWrite(text) } : undefined}
-          />, spot, `cell-${t}-${r}-${c}`)
-      })}
-      {countSpots.map(spot => {
-        const { table: t, col: c } = spot.dataset
-        const col = tables[t]?.columns[c]
-        if (!col || !counted[t][col.name]) return null
-        const { done, total } = columnCount(col.type, tables[t].texts.filter((_, r) => rowShows(t, r)).map(r => r[c] ?? ''), counted[t][col.name])
-        return createPortal(<ProgressRing done={done} total={total} label={`${done} of ${total}: ${countLabel(col.type, counted[t][col.name])}`} />, spot, `count-${t}-${c}`)
-      })}
       {handles.map(spot => createPortal(
         <ImageHandle spot={spot} onResize={width => onChange(withImageWidth(content, imageSpans(content)[Number(spot.dataset.image)], width))} />, spot, `image-${spot.dataset.image}`))}
       {linkEdits.dialogs}
-      {editingColumn && columnEditor(editingColumn)}
+      <NoteTables tables={tables} views={tableViews} onChange={onChange} />
       {footer}
       {brokenTip && (
         <div
