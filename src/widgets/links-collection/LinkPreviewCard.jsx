@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowSquareRight, Eye, EyeSlash, PencilSimple, Trash } from '@phosphor-icons/react'
-import { useDraggable } from '@dnd-kit/core'
+import { useSortable } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { toast } from 'sonner'
 import ConfirmModal from '@/components/ConfirmModal.jsx'
 import CopyLinkItem from '@/components/CopyLinkItem.jsx'
@@ -15,7 +16,7 @@ import LinkTile from './LinkTile.jsx'
 import MoveLinkSheet from './MoveLinkSheet.jsx'
 import { withoutLink } from './linksCollection.js'
 
-// `canDrag`: it can be dragged into another note or folder (LinkDrag around it), unless its own note can't be written to
+// `canDrag`: it can be dragged into another note or folder, or another place in its note (LinkDrag around it), unless its own note can't be written to
 export default function LinkPreviewCard({ link, folder, services, hidden, canEdit, canDrag = false, onToggle, onRelinked }) {
   const { href, label } = link
   const notePath = link.file && `${folder ? folder + '/' : ''}${link.file}` // the note the card shows it under
@@ -24,7 +25,7 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
   const [moving, setMoving] = useState(false)
   const [editing, setEditing] = useState(false)
   const still = !canDrag || !!unavailableNote(services, notePath)
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: href, data: { link, from: notePath }, disabled: still })
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id: href, data: { link, from: notePath }, disabled: still })
 
   // Takes the link out of its note (the one it's listed under); the card goes with it unless another note has it too
   function remove() {
@@ -45,7 +46,7 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
     <>
       <LinkTile
         link={link} folder={folder} services={services}
-        tileProps={{ ref: setNodeRef, ...ownListeners(listeners) }}
+        tileProps={{ ref: setNodeRef, style: { transform: CSS.Translate.toString(transform), transition }, ...ownListeners(listeners) }}
         className={cn(!still && ['touch-manipulation select-none', NO_CALLOUT], isDragging && 'opacity-40')}
         onClick={openSite}
         trailing={(canEdit || readOnly) && (

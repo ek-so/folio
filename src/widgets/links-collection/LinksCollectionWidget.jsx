@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowsInLineVertical, CaretRight, Eye, EyeSlash, FolderOpen, MagnifyingGlass, Note, Plus } from '@phosphor-icons/react'
+import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
 import { useGridColumns } from '@/hooks/useGridColumns.js'
 import BottomSheet from '@/components/BottomSheet.jsx'
 import EmptyState, { EMPTY, EmptyBox, EmptyMessage } from '@/components/EmptyState.jsx'
@@ -156,7 +157,7 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
           <LinkDrag services={services} folder={folder}>{opened => (
-            <LinkPreviewCards groups={groups} onHide={canEdit ? togglePath : undefined} folder={folder} services={services} canEdit={canEdit} canDrag={canEdit && !source} opened={opened} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} closed={closedGroups} onChangeClosed={changeClosed} />
+            <LinkPreviewCards groups={groups} onHide={canEdit ? togglePath : undefined} folder={folder} services={services} canEdit={canEdit} canDrag={canEdit} opened={opened} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} closed={closedGroups} onChangeClosed={changeClosed} />
           )}</LinkDrag>
           {foundHidden.length > 0 && (
             <Tray className="@container mt-space-sm">
@@ -205,9 +206,10 @@ function NoteLinks({ links, expanded, onExpand, onCollapse, children }) {
   const [grid, setGrid] = useState(null)
   const limit = useGridColumns(grid) * SHOWN_ROWS
   const all = expanded || links.length <= limit
+  const shown = all ? links : links.slice(0, limit)
   return (
     <div ref={setGrid} className={LINK_GRID}>
-      {(all ? links : links.slice(0, limit)).map(children)}
+      <SortableContext items={shown.map(link => link.href)} strategy={rectSortingStrategy}>{shown.map(children)}</SortableContext>
       <TrayFooter
         grid more={all ? 0 : links.length - limit} onShowMore={onExpand}
         onShowLess={expanded && onCollapse && links.length > limit ? onCollapse : undefined}
@@ -219,7 +221,7 @@ function NoteLinks({ links, expanded, onExpand, onCollapse, children }) {
 // One accordion per subfolder (its path below the selected folder), and in it a tray per note, like a board's column: its
 // name with a ▸, its cards, then Show more or Show less. The header + adds to this note.
 // Both close with their ▸ (`closed` and `onChangeClosed`: kept in the widget's settings; Hidden items and a read-only view keep it
-// only while open). Each new search starts expanded. `canDrag`: cards drag into other notes and folders (LinkDrag); `opened`: the
+// only while open). Each new search starts expanded. `canDrag`: cards drag into other notes and folders and into another order (LinkDrag); `opened`: the
 // closed folders open for that drag alone.
 function LinkPreviewCards({ groups, onHide, folder, services, canEdit, canDrag, opened, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onChangeClosed }) {
   const [localClosed, setClosed] = useState(() => new Set())

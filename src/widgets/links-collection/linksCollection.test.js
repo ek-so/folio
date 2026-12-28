@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks, hasLink, withWritten, writtenLink, linkText, withLinkEdited, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, collapseKeys, groupLinks, webLink, withLink, dropTarget } from './linksCollection.js'
+import { collectionLinks, hasLink, withWritten, writtenLink, linkText, withLinkEdited, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, collapseKeys, groupLinks, webLink, withLink, dropTarget, withLinkMoved } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -145,12 +145,26 @@ test('hidden paths exclude descendants before URL deduplication and preserve sib
   expect(links.map(link => link.file)).toEqual(['ab/x.md'])
 })
 
-test('a dragged link lands in the innermost note or folder, never where it already is', () => {
+test('a dragged link lands in the innermost note or folder, never in its own folder', () => {
   const target = (kind, path) => ({ kind, path })
   const [a, sub, note] = [target('folder', 'a'), target('folder', 'a/sub'), target('file', 'a/sub/x.md')]
   expect(dropTarget([a, note, sub], 'y.md')).toBe(note)
   expect(dropTarget([a, sub], 'a/y.md')).toBe(sub)
   expect(dropTarget([a, sub], 'a/sub/x.md')).toBeNull()
-  expect(dropTarget([a, sub, note], 'a/sub/x.md')).toBeNull()
+  expect(dropTarget([a, sub, note], 'a/sub/x.md')).toBe(note)
   expect(dropTarget([], 'y.md')).toBeNull()
+})
+
+test('moves a link next to another in its note, with the item, line or section it is written in', () => {
+  const [a, b, c] = ['https://a.com/', 'https://b.com/', 'https://c.com/']
+  const list = `---\ntags:\n  - x\nurl: https://p.com/\n---\n# T\n\n- [A](${a}) good\n  - why\n- ${b}\n\n## More\n\n- ${c}\n\nEnd\n`
+  expect(withLinkMoved(list, a, b, true)).toBe(`---\ntags:\n  - x\nurl: https://p.com/\n---\n# T\n\n- ${b}\n- [A](${a}) good\n  - why\n\n## More\n\n- ${c}\n\nEnd\n`)
+  expect(withLinkMoved(list, b, c)).toBe(list.replace(`- ${b}\n`, '').replace(`- ${c}`, `- ${b}\n- ${c}`))
+  expect(withLinkMoved(list, a, 'https://p.com/')).toBeNull()
+  expect(withLinkMoved(`${a}\n${b}\n${c}\n\nEnd\n`, c, a)).toBe(`${c}\n${a}\n${b}\n\nEnd\n`)
+  expect(withLinkMoved(`${a}\n\n${b}\n\n- ${c}\n`, c, a)).toBe(`- ${c}\n\n${a}\n\n${b}\n`)
+  expect(withLinkMoved(`## [A](${a})\n\nabout a\n\n## [B](${b})\n\nabout b\n`, a, b, true)).toBe(`## [B](${b})\n\nabout b\n\n## [A](${a})\n\nabout a\n`)
+  expect(withLinkMoved(`See ${a} and ${b}\n`, a, b, true)).toBeNull()
+  expect(withLinkMoved(`| x |\n|---|\n| ${a} |\n| ${b} |\n`, a, b, true)).toBeNull()
+  expect(withLinkMoved(`- ${a}\n- ${b}\n\n${c}\n`, c, a)).toBeNull()
 })

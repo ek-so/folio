@@ -1,7 +1,7 @@
 import { frontMatter } from '@/lib/frontmatter.js'
 import { isTechnical } from '@/lib/folderNotes.js'
 import { SYMLINK_MODE } from '@/lib/links.js'
-import { linkSpans } from '@/lib/markdown.js'
+import { blockSection, linkSpans, moveBlock, moveListItem, noteBlocks } from '@/lib/markdown.js'
 
 const dirOf = path => path.split('/').slice(0, -1).join('/')
 
@@ -136,10 +136,10 @@ export function destinationRows(folder, entries, folders, query = '') {
 }
 
 // Where a dragged link lands, of the notes and folders under the pointer (`targets`: { kind, path }, one inside another): the
-// innermost, or null when that's the note it's in (`from`) or that note's own folder
+// innermost (the note it's in, `from`: it's put in order there), or null when that's that note's own folder
 export function dropTarget(targets, from) {
   const inner = targets.reduce((best, target) => !best || target.path.length > best.path.length ? target : best, null)
-  return inner && inner.path !== from && inner.path !== dirOf(from) ? inner : null
+  return inner && inner.path !== dirOf(from) ? inner : null
 }
 
 // The links that match every word of `query` (any case) in their title, address, note or folder; all of them for no words
@@ -186,3 +186,48 @@ export function writtenLink(text, href) {
 
 // Whether the body of `text` has the web link `href`
 export const hasLink = (text, href) => linkSpans(text).some(span => matches(span, href))
+
+// `text` with the web link `href` moved next to the link `to` in the same note, before it or `after` it, along with what it's
+// written in: its list item (sub-items too), its line of a paragraph, or its paragraph or heading with its section. Null when
+// that can't be done without taking other links along or apart (a table, a sentence with both, a list and a text), or one
+// of them is in a property
+export function withLinkMoved(text, href, to, after) {
+  const spans = linkSpans(text)
+  const [from, target] = [href, to].map(link => spans.find(s => matches(s, link)))
+  if (!from || !target) return null
+  const blocks = noteBlocks(text)
+  const [a, b] = [from, target].map(s => blocks.findIndex(k => s.start >= k.start && s.start < k.end))
+  if (a < 0 || b < 0) return null
+  const lists = blocks.flatMap(k => k.lists)
+  const [item, targetItem] = [from, target].map(s => itemAt(lists, s.start))
+  if (item && targetItem) {
+    const next = moveListItem(text, lists, item, targetItem, after)
+    return next === text ? null : next
+  }
+  if (a === b) return blocks[a].type === 'paragraph' ? withLineMoved(text, blocks[a], from.start, target.start, after) : null
+  const bodies = blocks.map(k => text.slice(k.start, k.end).replace(/\s+$/, ''))
+  const [first, end] = blockSection(bodies, a)
+  const alone = spans.filter(s => s.start >= blocks[first].start && s.start < blocks[end - 1].end).length === 1
+  if (!alone || !['paragraph', 'heading', 'blockquote', 'list'].includes(blocks[a].type)) return null
+  // A list moves or is landed beside whole, so only one of a single item
+  if ([a, b].some(k => blocks[k].type === 'list' && blocks[k].lists.flatMap(l => l.items).length > 1)) return null
+  return moveBlock(text, blocks, a, after ? blockSection(bodies, b)[1] : b)
+}
+
+// The innermost item at `offset`, as [list, item] of `lists`, or undefined
+function itemAt(lists, offset) {
+  return lists.flatMap((l, i) => l.items.map((item, k) => ({ at: [i, k], start: item.start, end: item.end })))
+    .filter(i => offset >= i.start && offset < i.end).sort((x, y) => y.start - x.start)[0]?.at
+}
+
+// `text` with the line at `from` in a paragraph moved before the one at `to`, or `after` it; null when it's the same line
+function withLineMoved(text, block, from, to, after) {
+  const body = text.slice(block.start, block.end).replace(/\n+$/, '')
+  const lines = body.split('\n')
+  const lineOf = offset => text.slice(block.start, offset).split('\n').length - 1
+  const [i, j] = [lineOf(from), lineOf(to)]
+  if (i === j) return null
+  const [line] = lines.splice(i, 1)
+  lines.splice(j - (i < j ? 1 : 0) + (after ? 1 : 0), 0, line)
+  return text.slice(0, block.start) + lines.join('\n') + text.slice(block.start + body.length)
+}

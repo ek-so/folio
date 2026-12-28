@@ -474,6 +474,25 @@ export function listsIn(raw) {
   return lists
 }
 
+// The top-level blocks of a note's `source`, in order: [{ type (marked's), start, end, lists }] (offsets into `source`;
+// `lists`: a list's, as listsIn gives them, with offsets into `source` too)
+export function noteBlocks(source) {
+  const markdown = blankFrontMatter(source)
+  const blocks = []
+  let offset = 0
+  for (const token of marked.lexer(markdown)) {
+    const start = markdown.indexOf(token.raw, offset)
+    if (start === -1) continue
+    offset = start + token.raw.length
+    if (token.type === 'space' || token.type === 'def') continue
+    const lists = token.type === 'list'
+      ? listsIn(token.raw).map(l => ({ ...l, items: l.items.map(i => ({ ...i, start: i.start + start, end: i.end + start })) }))
+      : []
+    blocks.push({ type: token.type, start, end: offset, lists })
+  }
+  return blocks
+}
+
 // Where an item's text ends: before the line breaks that end it
 const itemTextEnd = (text, i) => i.start + text.slice(i.start, i.end).replace(/\n+$/, '').length
 
