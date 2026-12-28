@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { collectionLinks, hasLink, withWritten, writtenLink, linkText, withLinkEdited, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, collapseKeys, groupLinks, webLink, withLink } from './linksCollection.js'
+import { collectionLinks, hasLink, withWritten, writtenLink, linkText, withLinkEdited, withoutLink, parseCollection, writeCollection, destinationRows, filterLinks, collapseKeys, groupLinks, webLink, withLink, dropTarget } from './linksCollection.js'
 
 test('collects distinct web links from a folder’s Markdown body and properties', () => {
   const notes = {
@@ -143,4 +143,14 @@ test('hidden paths exclude descendants before URL deduplication and preserve sib
   const { hiddenPaths } = parseCollection(JSON.stringify({ folder: '', hiddenPaths: ['a/sub/', 'a/y.md'] }))
   const { links } = collectionLinks('', notes, notes, undefined, hiddenPaths)
   expect(links.map(link => link.file)).toEqual(['ab/x.md'])
+})
+
+test('a dragged link lands in the innermost note or folder, never where it already is', () => {
+  const target = (kind, path) => ({ kind, path })
+  const [a, sub, note] = [target('folder', 'a'), target('folder', 'a/sub'), target('file', 'a/sub/x.md')]
+  expect(dropTarget([a, note, sub], 'y.md')).toBe(note)
+  expect(dropTarget([a, sub], 'a/y.md')).toBe(sub)
+  expect(dropTarget([a, sub], 'a/sub/x.md')).toBeNull()
+  expect(dropTarget([a, sub, note], 'a/sub/x.md')).toBeNull()
+  expect(dropTarget([], 'y.md')).toBeNull()
 })

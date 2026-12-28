@@ -1,26 +1,30 @@
 import { useState } from 'react'
 import { ArrowSquareRight, Eye, EyeSlash, PencilSimple, Trash } from '@phosphor-icons/react'
+import { useDraggable } from '@dnd-kit/core'
 import { toast } from 'sonner'
 import ConfirmModal from '@/components/ConfirmModal.jsx'
 import CopyLinkItem from '@/components/CopyLinkItem.jsx'
-import { Favicon } from '@/components/LinkBadge.jsx'
 import MoreMenu from '@/components/MoreMenu.jsx'
-import { CardTile } from '@/components/ui/card-tile.jsx'
+import { NO_CALLOUT, ownListeners } from '@/components/NoteCard.jsx'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu.jsx'
 import { useReadOnly } from '@/hooks/useRoles.js'
+import { cn } from '@/lib/utils.js'
+import { unavailableNote } from './DestinationList.jsx'
 import LinkSheet from './LinkSheet.jsx'
-import { PreviewImage, useLinkPreview } from './LinkPreview.jsx'
+import LinkTile from './LinkTile.jsx'
 import MoveLinkSheet from './MoveLinkSheet.jsx'
-import { siteIcon, withoutLink } from './linksCollection.js'
+import { withoutLink } from './linksCollection.js'
 
-export default function LinkPreviewCard({ link, folder, services, hidden, canEdit, onToggle, onRelinked }) {
+// `canDrag`: it can be dragged into another note or folder (LinkDrag around it), unless its own note can't be written to
+export default function LinkPreviewCard({ link, folder, services, hidden, canEdit, canDrag = false, onToggle, onRelinked }) {
   const { href, label } = link
   const notePath = link.file && `${folder ? folder + '/' : ''}${link.file}` // the note the card shows it under
   const readOnly = useReadOnly() // a reader (lib/roles.js): Copy link only
   const [removing, setRemoving] = useState(false)
   const [moving, setMoving] = useState(false)
   const [editing, setEditing] = useState(false)
-  const { entry, paths } = useLinkPreview(services, folder, href)
+  const still = !canDrag || !!unavailableNote(services, notePath)
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: href, data: { link, from: notePath }, disabled: still })
 
   // Takes the link out of its note (the one it's listed under); the card goes with it unless another note has it too
   function remove() {
@@ -39,14 +43,10 @@ export default function LinkPreviewCard({ link, folder, services, hidden, canEdi
 
   return (
     <>
-      <CardTile
-        media={entry ? <PreviewImage key={entry.sha} sha={entry.sha} /> : (
-          <span className="flex aspect-video w-full items-center justify-center bg-background">
-            {paths && <Favicon key={href} href={href} src={siteIcon(href)} className="size-8 object-contain" />}
-          </span>
-        )}
-        side
-        title={<><span className="block truncate font-medium">{label}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{href}</span></>}
+      <LinkTile
+        link={link} folder={folder} services={services}
+        tileProps={{ ref: setNodeRef, ...ownListeners(listeners) }}
+        className={cn(!still && ['touch-manipulation select-none', NO_CALLOUT], isDragging && 'opacity-40')}
         onClick={openSite}
         trailing={(canEdit || readOnly) && (
           <MoreMenu label={`Actions for ${label}`} inRow reveal sections={readOnly ? [<CopyLinkItem key="copy" link={href} />] : [

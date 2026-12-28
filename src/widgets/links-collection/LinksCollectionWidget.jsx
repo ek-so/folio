@@ -18,6 +18,7 @@ import { Tray, TrayFooter } from '@/components/ui/tray.jsx'
 import { cn } from '@/lib/utils.js'
 import { unavailableNote } from './DestinationList.jsx'
 import LinkSheet from './LinkSheet.jsx'
+import LinkDrag, { DROP_OVER, useLinkDrop } from './LinkDrag.jsx'
 import LinkPreviewCard from './LinkPreviewCard.jsx'
 import SourceSheet from './SourceSheet.jsx'
 import { collapseKeys, collectionLinks, collectionsPath, filterLinks, groupLinks, parseCollection, webLink, writeCollection } from './linksCollection.js'
@@ -154,7 +155,9 @@ export default function LinksCollectionWidget({ id, services, onRemove }) {
           })}
           className={dragging ? 'rounded-lg ring-2 ring-primary ring-offset-4 ring-offset-background' : undefined}
         >
-          <LinkPreviewCards groups={groups} onHide={canEdit ? togglePath : undefined} folder={folder} services={services} canEdit={canEdit} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} closed={closedGroups} onChangeClosed={changeClosed} />
+          <LinkDrag services={services} folder={folder}>{opened => (
+            <LinkPreviewCards groups={groups} onHide={canEdit ? togglePath : undefined} folder={folder} services={services} canEdit={canEdit} canDrag={canEdit && !source} opened={opened} onToggle={toggle} onRelinked={relinked} onNew={addLink} searching={searching} closed={closedGroups} onChangeClosed={changeClosed} />
+          )}</LinkDrag>
           {foundHidden.length > 0 && (
             <Tray className="@container mt-space-sm">
               <div className="flex min-h-control-md items-center gap-1 pl-space-sm pr-space-xs text-sm font-semibold"><EyeSlash className="size-4 shrink-0 text-muted-foreground" />Hidden</div>
@@ -216,8 +219,9 @@ function NoteLinks({ links, expanded, onExpand, onCollapse, children }) {
 // One accordion per subfolder (its path below the selected folder), and in it a tray per note, like a board's column: its
 // name with a ▸, its cards, then Show more or Show less. The header + adds to this note.
 // Both close with their ▸ (`closed` and `onChangeClosed`: kept in the widget's settings; Hidden items and a read-only view keep it
-// only while open). Each new search starts expanded.
-function LinkPreviewCards({ groups, onHide, folder, services, canEdit, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onChangeClosed }) {
+// only while open). Each new search starts expanded. `canDrag`: cards drag into other notes and folders (LinkDrag); `opened`: the
+// closed folders open for that drag alone.
+function LinkPreviewCards({ groups, onHide, folder, services, canEdit, canDrag, opened, hidden = false, onToggle, onRelinked, onNew, searching = false, closed: kept, onChangeClosed }) {
   const [localClosed, setClosed] = useState(() => new Set())
   const closed = kept ?? localClosed
   const [expanded, setExpanded] = useState(() => new Set()) // notes showing all their cards
@@ -229,7 +233,7 @@ function LinkPreviewCards({ groups, onHide, folder, services, canEdit, hidden = 
     const add = onNew && (() => onNew({ target: { kind: 'file', path } }))
     const unavailable = add && unavailableNote(services, path)
     return (
-      <Tray key={file} className="@container bg-card ring-1 ring-inset ring-border">
+      <NoteTray key={file} path={path} services={services}>
         <div className="flex items-center gap-space-xs">
           <button
             type="button" aria-expanded={open} onClick={() => flip(`f:${file}`)}
@@ -264,21 +268,22 @@ function LinkPreviewCards({ groups, onHide, folder, services, canEdit, hidden = 
                 services={services}
                 hidden={hidden}
                 canEdit={canEdit}
+                canDrag={canDrag}
                 onToggle={() => onToggle(link.href)}
                 onRelinked={onRelinked}
               />
             )}
           </NoteLinks>
         )}
-      </Tray>
+      </NoteTray>
     )
   })
   function folders(children) {
     return children.map(({ group, files, children }) => {
       const key = `d:${group}`
-      const open = !closed.has(key)
+      const open = !closed.has(key) || !!opened?.has(folder ? folder + '/' + group : group)
       return (
-        <Group onHide={onHide} key={group} group={group} folder={folder} onOpenFolder={services.revealFolder} open={open} onToggle={() => flip(key)}>
+        <Group onHide={onHide} key={group} group={group} folder={folder} services={services} open={open} onToggle={() => flip(key)}>
           {open && notes(files)}
           {open && folders(children)}
         </Group>
@@ -293,17 +298,25 @@ function LinkPreviewCards({ groups, onHide, folder, services, canEdit, hidden = 
   )
 }
 
+// A note's tray: a card dropped on it moves its link into the note
+function NoteTray({ path, services, children }) {
+  const { setNodeRef, over } = useLinkDrop('file', path, services)
+  return <Tray ref={setNodeRef} className={cn('@container ring-1 ring-inset', over ? DROP_OVER : 'bg-card ring-border')}>{children}</Tray>
+}
+
 function hideAction(onHide, path) {
   return onHide && <DropdownMenuItem onSelect={() => onHide(path)}><EyeSlash /> Hide from widget</DropdownMenuItem>
 }
 
 // Only the outer folder has a tinted surface. Subfolders share it and indent one level.
 // Its header lines up with a tray's (same padding, row height and text size). Custom: the app has no accordion and shadcn's needs a package we don't have
-function Group({ onHide, group, folder, open, onToggle, onOpenFolder, children }) {
+// A card dropped on it asks for the note in it
+function Group({ onHide, group, folder, services, open, onToggle, children }) {
   const path = folder ? folder + '/' + group : group
+  const { setNodeRef, over } = useLinkDrop('folder', path, services)
   const nested = group.includes('/')
   return (
-    <section className={cn('flex min-w-0 flex-col gap-space-sm', nested ? 'pl-space-sm' : 'rounded-xl bg-secondary/60 p-space-sm', !nested && open && 'rounded-b-3xl')}>
+    <section ref={setNodeRef} className={cn('flex min-w-0 flex-col gap-space-sm', nested ? 'pl-space-sm' : 'rounded-xl bg-secondary/60 p-space-sm', !nested && open && 'rounded-b-3xl', over && [DROP_OVER, nested && 'rounded-xl'])}>
       <div className="flex items-center gap-space-sm">
         <button
           type="button" aria-expanded={open} onClick={onToggle}
@@ -317,7 +330,7 @@ function Group({ onHide, group, folder, open, onToggle, onOpenFolder, children }
         </button>
         <MoreMenu inRow label={`Actions for ${group}`} sections={[
           hideAction(onHide, path + '/'),
-          <DropdownMenuItem onSelect={() => onOpenFolder(path)}><FolderOpen /> Open in File manager</DropdownMenuItem>,
+          <DropdownMenuItem onSelect={() => services.revealFolder(path)}><FolderOpen /> Open in File manager</DropdownMenuItem>,
         ]} />
       </div>
       {open && (

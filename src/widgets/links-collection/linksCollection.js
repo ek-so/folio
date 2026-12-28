@@ -135,6 +135,13 @@ export function destinationRows(folder, entries, folders, query = '') {
   return rows
 }
 
+// Where a dragged link lands, of the notes and folders under the pointer (`targets`: { kind, path }, one inside another): the
+// innermost, or null when that's the note it's in (`from`) or that note's own folder
+export function dropTarget(targets, from) {
+  const inner = targets.reduce((best, target) => !best || target.path.length > best.path.length ? target : best, null)
+  return inner && inner.path !== from && inner.path !== dirOf(from) ? inner : null
+}
+
 // The links that match every word of `query` (any case) in their title, address, note or folder; all of them for no words
 export function filterLinks(links, query) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
