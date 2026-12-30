@@ -437,30 +437,34 @@ export function withoutRow(raw, row) {
 // The order that puts back what `order` reordered (reorderTableRows, reorderTableColumns): where each one went
 export const undoneOrder = order => order.reduce((back, r, i) => { back[r] = i; return back }, [])
 
-const escapeCell = text => text.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')
+// A cell's text as written in its table (a line break as a space, `|` escaped unless it is already), and read back
+export const escapeCell = text => text.replace(/\r?\n/g, ' ').replace(/\\.|\|/g, m => m === '|' ? '\\|' : m)
+export const unescapeCell = text => text.replace(/\\(.)/g, (m, c) => c === '|' ? c : m)
 
-// `raw` with cells written: `edits` [{ row, col, text }] (body rows); a row too short gets the cells it lacks
-export function withCells(raw, edits) {
-  const rows = tableRows(raw)
-  if (!rows) return raw
-  let out = raw
-  // From the end, so the offsets before stay right
-  const byRow = {}
-  for (const e of edits) if (rows[e.row]) (byRow[e.row] ||= []).push(e)
-  for (const r of Object.keys(byRow).map(Number).sort((a, b) => b - a)) {
-    const row = rows[r]
-    let line = raw.slice(row.start, row.end)
-    const cells = row.cells.map(c => ({ start: c.start - row.start, end: c.end - row.start }))
-    const add = Math.max(...byRow[r].map(e => e.col)) + 1 - cells.length
-    if (add > 0) {
-      if (!row.closed) line += ' |'
-      for (let i = 0; i < add; i++) { cells.push({ start: line.length, end: line.length + 2 }); line += '  |' }
-    }
-    for (const e of [...byRow[r]].sort((a, b) => b.col - a.col)) {
-      const c = cells[e.col]
-      line = line.slice(0, c.start) + ` ${escapeCell(e.text)} ` + line.slice(c.end)
-    }
-    out = out.slice(0, row.start) + line + out.slice(row.end)
+// Where the cell in column `col` of body row `row` (HEAD: the header's) is in `raw` (one table): `start` and `end` of its text,
+// and `before` and `after`, what stands around it once it's written. A row too short gets the cells it lacks there, and a
+// first or last cell the outer pipe it lacks, so an emptied one is still a cell. Null when there's no such row
+export const HEAD = -1
+export function tableCell(raw, row, col) {
+  const lines = tableLines(raw)
+  const line = row === HEAD ? lines?.[0] : lines?.slice(2)[row]
+  if (!line) return null
+  const cell = line.cells[col]
+  if (!cell) {
+    const lacking = '  |'.repeat(col - line.cells.length)
+    return { start: line.end, end: line.end, before: raw.slice(0, line.end) + (line.closed ? '' : ' |') + lacking + ' ', after: ' |' + raw.slice(line.end) }
   }
-  return out
+  const text = raw.slice(cell.start, cell.end)
+  const start = cell.start + (text.trim() ? text.length - text.trimStart().length : 0)
+  return {
+    start, end: start + text.trim().length,
+    before: raw.slice(0, cell.start) + (cell.start === line.start ? '| ' : ' '),
+    after: (cell.end === line.end ? ' |' : ' ') + raw.slice(cell.end),
+  }
 }
+
+// `raw` with cells written: `edits` [{ row, col, text }] (body rows)
+export const withCells = (raw, edits) => edits.reduce((out, { row, col, text }) => {
+  const cell = tableCell(out, row, col)
+  return cell ? cell.before + escapeCell(text) + cell.after : out
+}, raw)

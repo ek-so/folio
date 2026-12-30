@@ -19,6 +19,7 @@ import ImageHandle from './ImageHandle.jsx'
 import NoteTables from './NoteTables.jsx'
 import CountSubmenu from './CountSubmenu.jsx'
 import { rowGrips, rowOf, headOf, columnCells, placeRowGrips, tableColumns, OPTION_TYPES } from '../lib/tablePreview.js'
+import { tableCell, HEAD } from '../lib/tables.js'
 import { useTableViews, usePickedColumns } from '../hooks/useTableViews.js'
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core'
 import { useDragSensors } from '../hooks/useDragSensors.js'
@@ -235,7 +236,8 @@ const repoImages = (root, notePath) => [...root.querySelectorAll('img')]
 // Rendered note, read-only apart from task checkboxes, links' Edit link / Remove and dragging
 // list items, and the note's blocks, into another order (with `onChange`). Double-tapping (or
 // double-clicking) text calls onDoubleTap with the markdown offset of the (and, second, where on the screen: { x, y })
-// tapped word (empty space: the end of the note). `marks` ({ offset: 'added' | 'removed' }, lib/versions.js
+// tapped word (empty space: the end of the note), and third, inside an accordion or a table's cell, that part alone ({ start, end },
+// lib/notePart.js). `editing`: such a part being edited, `partEditor` shown in its place. `marks` ({ offset: 'added' | 'removed' }, lib/versions.js
 // `diffNote`): the blocks starting there are colored as added or removed (a version's changes). `hideTitle`: the
 // "# heading" the note's title comes from isn't shown (`withoutTitleHeading`: its title shows above it already).
 // On mount, scrolls the block holding `scrollTo` (a markdown
@@ -243,7 +245,7 @@ const repoImages = (root, notePath) => [...root.querySelectorAll('img')]
 // visibleOffset() is the markdown offset of the first block on screen, where
 // editing starts. `children` render above the note (a double tap there edits
 // from the start of the file) and `footer` below it; both scroll with it.
-const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, files, marks, hideTitle, scrollTo, accordionState, editAccordionAt, accordionEditor, onDoubleTap, onChange, onOpenFile, onNavigate, footer, children }, handle) {
+const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, files, marks, hideTitle, scrollTo, accordionState, editing, partEditor, onDoubleTap, onChange, onOpenFile, onNavigate, footer, children }, handle) {
   const ref = useRef()
   const scrollRef = useRef()
   const lastTap = useRef(null) // { time, x, y } of the previous tap on text
@@ -346,10 +348,10 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
 
   // Keep the portal mounted while typing, even if a preview image finishes loading.
   const editingHtml = useRef(null)
-  const withImages = editAccordionAt === undefined ? loadedHtml : editingHtml.current ?? loadedHtml
+  const withImages = !editing ? loadedHtml : editingHtml.current ?? loadedHtml
   useLayoutEffect(() => {
-    editingHtml.current = editAccordionAt === undefined ? null : withImages
-  }, [editAccordionAt, withImages])
+    editingHtml.current = !editing ? null : withImages
+  }, [editing, withImages])
 
   useEffect(() => {
     if (scrollTo === null || scrollTo === undefined) return
@@ -385,11 +387,30 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
 
   const [editorHost, setEditorHost] = useState(null)
   useLayoutEffect(() => {
-    if (editAccordionAt === undefined) {
+    if (!editing) {
       setEditorHost(null)
       return
     }
-    const details = ref.current.querySelector(`details[data-accordion-start="${editAccordionAt}"]`)
+    if (editing.cell) {
+      // In the cell, whose content stays, hidden, in its place: what's drawn into it (badges, a column's button) comes back
+      const { table, row, col } = editing.cell
+      const tr = ref.current.querySelectorAll('table')[table]?.querySelector(row === HEAD ? 'thead > tr' : `tbody > tr[data-row="${row}"]`)
+      const cell = tr?.cells[col]
+      if (!cell) return
+      const shown = document.createElement('span')
+      const host = document.createElement('div')
+      shown.hidden = true
+      shown.append(...cell.childNodes)
+      cell.append(shown, host)
+      cell.classList.add('editing-cell')
+      setEditorHost(host)
+      return () => {
+        cell.classList.remove('editing-cell')
+        host.remove()
+        shown.replaceWith(...shown.childNodes)
+      }
+    }
+    const details = ref.current.querySelector(`details[data-accordion-start="${editing.start}"]`)
     if (!details) return
     const host = document.createElement('div')
     details.before(host)
@@ -399,7 +420,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
       details.hidden = false
       host.remove()
     }
-  }, [editAccordionAt, withImages])
+  }, [editing, withImages])
 
   const tableViews = useTableViews({ ref, html: withImages, tables, picked, path, content, onChange })
 
@@ -455,8 +476,8 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
 
   // Markdown offset for a tap: the tapped block, at the tapped word (a date badge: at its date). Before
   // it, date badges count as what's typed, as in the markdown
-  function offsetAt(x, y, target, accordion, scope) {
-    const block = accordion ?? target.closest('[data-src]')
+  function offsetAt(x, y, target, part, scope) {
+    const block = part ?? target.closest('[data-src]')
     if (!block) return content.length
     const start = scope?.start ?? Number(block.dataset.src)
     const end = scope?.end ?? start + Number(block.dataset.len)
@@ -474,6 +495,21 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     return start + tapOffset(raw, typed.textContent, textAfter)
   }
 
+  // A table's cell as what a double tap edits alone (lib/notePart.js); null in a table that doesn't line up with its
+  // markdown (in a quote, a list or an accordion)
+  function cellScope(td) {
+    const table = [...ref.current.querySelectorAll('table')].indexOf(td.closest('table'))
+    const edit = tables[table]?.edit
+    const row = td.parentElement.dataset.row === undefined ? HEAD : Number(td.parentElement.dataset.row)
+    const found = edit && tableCell(edit.raw, row, td.cellIndex)
+    if (!found) return null
+    return {
+      start: edit.start + found.start, end: edit.start + found.end,
+      before: content.slice(0, edit.start) + found.before, after: found.after + content.slice(edit.start + edit.raw.length),
+      cell: { table, row, col: td.cellIndex },
+    }
+  }
+
   function handleClick(e) {
     if (isPortaled(e)) return // a dialog or menu opened from the note
     if (e.target.matches('input[type="checkbox"]')) {
@@ -485,6 +521,9 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     }
     if (e.target.closest(OWN_CLICKS)) return // summary opens/closes its accordion
     if (!isDoubleTap(e) || !onDoubleTap) return
+    const td = e.target.closest('th, td')
+    const cell = td && cellScope(td)
+    if (cell) return onDoubleTap(offsetAt(e.clientX, e.clientY, e.target, td, cell), { x: e.clientX, y: e.clientY }, cell)
     const details = e.target.closest('details[data-accordion-start][data-accordion-end]')
     const scope = details && { start: Number(details.dataset.accordionStart), end: Number(details.dataset.accordionEnd) }
     onDoubleTap(offsetAt(e.clientX, e.clientY, e.target, details, scope), { x: e.clientX, y: e.clientY }, scope)
@@ -511,13 +550,13 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
       {children && <div onClick={e => { if (!isPortaled(e) && !e.target.closest('a') && isDoubleTap(e)) onDoubleTap?.(0, { x: e.clientX, y: e.clientY }) }}>{children}</div>}
       <div
         ref={ref}
-        className={cn('editor-preview min-w-0 break-words leading-relaxed touch-manipulation [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-md', 'p-space text-base', accordionEditor && 'editing-accordion')}
+        className={cn('editor-preview min-w-0 break-words leading-relaxed touch-manipulation [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-md', 'p-space text-base', partEditor && 'editing-part')}
         onClick={handleClick}
         {...tableViews.hover}
         onCopy={copyPlainSpaces}
         dangerouslySetInnerHTML={{ __html: withImages || '<p class="text-muted-foreground italic">Nothing to preview yet.</p>' }}
       />
-      {accordionEditor && editorHost && createPortal(accordionEditor, editorHost)}
+      {partEditor && editorHost && createPortal(partEditor, editorHost)}
       {carets.map((spot, i) => createPortal(<CaretRight />, spot, i))}
       {links.map((spot, i) => {
         const { href, text, kind, path: target } = spot.dataset

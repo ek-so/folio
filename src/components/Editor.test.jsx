@@ -53,3 +53,51 @@ test('edits an accordion in place and saves only its changed text', async () => 
     vi.unstubAllGlobals()
   }
 })
+
+test('edits one table cell in place, and only it', async () => {
+  const note = 'Text above.\n\n| Name | Note |\n| --- | --- |\n| One | first one |\n| Two | second one |\n\nText below.'
+  const onEdit = vi.fn()
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  const range = document.createRange.bind(document)
+  const createRange = vi.spyOn(document, 'createRange').mockImplementation(() => Object.assign(range(), { getClientRects: () => [] }))
+  const { unmount } = render(
+    <Tooltip.Provider>
+      <ItemActionsContext.Provider value={{ isLocked: () => false }}>
+        <Editor path="test.md" entry={{ sha: null }} files={{}} edited={note} onEdit={onEdit} />
+      </ItemActionsContext.Provider>
+    </Tooltip.Provider>,
+  )
+  const doubleTap = el => { fireEvent.click(el); fireEvent.click(el) }
+
+  try {
+    doubleTap(await screen.findByText('second one'))
+    const editor = screen.getByRole('textbox', { name: 'Edit cell' })
+    expect(document.activeElement).toBe(editor)
+    expect(editor.value).toBe('second one')
+    expect(editor.closest('td').cellIndex).toBe(1)
+    expect(screen.getByText('first one').closest('table')).toBe(editor.closest('table'))
+
+    fireEvent.change(editor, { target: { value: 'a | b' } })
+    expect(editor.value).toBe('a | b')
+    fireEvent.keyDown(editor, { key: 'Enter' })
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getByText('a | b').closest('td').cellIndex).toBe(1)
+    await waitFor(() => expect(onEdit).toHaveBeenLastCalledWith(note.replace('second one', 'a \\| b'), ''))
+
+    // Opened and closed without typing: the cell is as it was
+    onEdit.mockClear()
+    doubleTap(screen.getByText('first one'))
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Edit cell' }), { key: 'Escape' })
+    expect(screen.getByText('first one').closest('td').children.length).toBe(0)
+    expect(onEdit).not.toHaveBeenCalled()
+
+    // The pencil still opens the whole note
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByRole('textbox').value).toBe(note.replace('second one', 'a \\| b'))
+  } finally {
+    unmount()
+    createRange.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})

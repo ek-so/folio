@@ -25,6 +25,7 @@ export function useTableViews({ ref, html, tables, picked, path, content, onChan
   const [countSpots, setCountSpots] = useState([]) // tables' count line spots for ProgressRing
   const [tableViews, setTableViews] = useState({}) // { table (its key, `keys`): { filters: { col: filter }, sort } }, while the note is open (`sort` only while sorts can't be saved)
   const [editingColumn, setEditingColumn] = useState(null) // { key, c, name }: the table (its key) and column whose values are in the dialog (here, not in its header: a change redraws the table)
+  const scrolled = useRef({}) // { a table's index: how far it's scrolled sideways }
 
   useLayoutEffect(() => {
     setRowSpots([...ref.current.querySelectorAll('.row-grip')])
@@ -35,7 +36,7 @@ export function useTableViews({ ref, html, tables, picked, path, content, onChan
     setCountSpots([...ref.current.querySelectorAll('.table-count')])
   }, [html])
 
-  useEffect(() => { setTableViews({}); setEditingColumn(null) }, [path]) // another note: no filters
+  useEffect(() => { setTableViews({}); setEditingColumn(null); scrolled.current = {} }, [path]) // another note: no filters
 
   // Each table's sort, { col (its index), dir } or null for Manual (the note's order): saved per note and header row
   // (`tableKeys`: a second table with the same header has its own)
@@ -98,6 +99,16 @@ export function useTableViews({ ref, html, tables, picked, path, content, onChan
     })
     placeRowGrips(ref.current)
   }, [html, tables, tableViews, sorts])
+  // A redraw (a cell's editor opened or closed, a change) keeps each wide table scrolled sideways to where it was: put back once
+  // what's drawn in its cells is there, as wide as before
+  useLayoutEffect(() => {
+    const boxOf = table => table.closest('.table-scroll')
+    ref.current.querySelectorAll('table').forEach((table, t) => { if (scrolled.current[t] && boxOf(table)) boxOf(table).scrollLeft = scrolled.current[t] })
+    const el = ref.current
+    const keep = e => el.querySelectorAll('table').forEach((table, t) => { if (boxOf(table) === e.target) scrolled.current[t] = e.target.scrollLeft })
+    el.addEventListener('scroll', keep, true)
+    return () => el.removeEventListener('scroll', keep, true)
+  }, [html, columnSpots, cellSpots])
   // Columns widen with what's drawn in them and move as their table scrolls sideways: their grips follow
   useLayoutEffect(() => {
     const el = ref.current

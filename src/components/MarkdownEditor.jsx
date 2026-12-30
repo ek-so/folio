@@ -11,7 +11,9 @@ import FileIcon from './FileIcon.jsx'
 import { cn } from '@/lib/utils.js'
 
 // Shared by the textarea and its styling layer so they line up exactly
-const TEXT_LAYOUT = 'w-full h-full p-space font-mono text-base leading-relaxed whitespace-pre-wrap break-words'
+const TEXT = 'w-full h-full font-mono text-base leading-relaxed whitespace-pre-wrap break-words'
+const TEXT_LAYOUT = `${TEXT} p-space`
+const CELL_LAYOUT = `${TEXT} px-space-sm py-space-xs`
 
 // Markdown text box with live styling: a transparent textarea over a styled
 // copy of the same text. The ref is the textarea.
@@ -34,6 +36,8 @@ const TEXT_LAYOUT = 'w-full h-full p-space font-mono text-base leading-relaxed w
 // lib/noteAssets.js), are put in at the cursor.
 // `locked`: property keys that can't be changed here (a planner's date and repeat: their badges change them): their lines
 // (`keyLines`) are greyed out, and typing that would change, add or remove one is refused, with a message.
+// `inline`: in its place in the preview, as tall as its text. `cell`: a table's cell, one line of text: Enter ends editing, and
+// a line break pasted becomes a space.
 const NONE = []
 
 // A mouse or trackpad: the text keeps being edited when it loses focus
@@ -41,7 +45,8 @@ const hasMouse = () => window.matchMedia('(hover: hover) and (pointer: fine)').m
 
 const NO_FILES = {}
 
-const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, onUndo, onRedo, onDone, locked: lockedKeys = NONE, files = NO_FILES, path, inline, label, onAttach }, textareaRef) {
+const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, onUndo, onRedo, onDone, locked: lockedKeys = NONE, files = NO_FILES, path, inline, cell, label, onAttach }, textareaRef) {
+  const layout = cell ? CELL_LAYOUT : TEXT_LAYOUT
   const repo = useNav()?.repo
   const lockedKey = lockedKeys.join('\n')
   const locked = useMemo(() => lockedKey ? lockedKey.split('\n') : NONE, [lockedKey]) // the same list while its keys are
@@ -125,7 +130,7 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
     const markdown = await onAttach(files)
     if (!markdown.length || !t.isConnected) return // none stored, or the editor closed meanwhile
     t.focus()
-    insert(t, state() === before ? t.selectionStart : t.selectionEnd, t.selectionEnd, markdown.join('\n'))
+    insert(t, state() === before ? t.selectionStart : t.selectionEnd, t.selectionEnd, markdown.join(cell ? ' ' : '\n'))
   }
 
   function handleDrop(e) {
@@ -140,10 +145,12 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
       e.preventDefault()
       return attach([...e.clipboardData.files])
     }
-    const item = sharedItem(e.clipboardData.getData('text/plain'), window.location.origin, import.meta.env.BASE_URL, repo)
-    if (!item) return
+    const text = e.clipboardData.getData('text/plain')
+    const item = sharedItem(text, window.location.origin, import.meta.env.BASE_URL, repo)
+    const lines = cell && /[\r\n]/.test(text)
+    if (!item && !lines) return
     e.preventDefault()
-    insert(e.currentTarget, e.currentTarget.selectionStart, e.currentTarget.selectionEnd, repoLink(item.path))
+    insert(e.currentTarget, e.currentTarget.selectionStart, e.currentTarget.selectionEnd, item ? repoLink(item.path) : text.trim().replace(/\s*[\r\n]+\s*/g, ' '))
   }
 
   function pick(target) {
@@ -187,7 +194,11 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
       }
       if (e.key === 'Escape') return setDismissed(typed.from)
     }
-    if (e.key === 'Escape') return hasMouse() ? onDone() : e.currentTarget.blur()
+    const leaves = e.key === 'Escape' || (cell && e.key === 'Enter' && !e.nativeEvent.isComposing)
+    if (leaves) {
+      e.preventDefault()
+      return hasMouse() ? onDone() : e.currentTarget.blur()
+    }
     const t = e.currentTarget
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || t.selectionStart !== t.selectionEnd) return
     const edit = continueList(t.value, t.selectionStart)
@@ -198,8 +209,8 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
 
   return (
     // data-no-pull: drags here scroll, never refresh
-    <div ref={boxRef} className={cn("relative flex-1 min-h-0 bg-card", inline && "mb-space")} data-no-pull>
-      {inline && <pre aria-hidden="true" className={cn(TEXT_LAYOUT, 'invisible m-0 h-auto')}>{content}{'\n'}</pre>}
+    <div ref={boxRef} className={cn("relative flex-1 min-h-0 bg-card", inline && !cell && "mb-space")} data-no-pull>
+      {inline && <pre aria-hidden="true" className={cn(layout, 'invisible m-0 h-auto')}>{content}{'\n'}</pre>}
       {band && (
         // Clipped to the editor; the scroll moves it at once, only a move to another line glides
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -210,26 +221,26 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
       )}
       {cursor !== null && (
         // A copy of the text up to the cursor's line and that line, laid out as the textarea's, to find where it is
-        <div aria-hidden="true" className={cn(TEXT_LAYOUT, 'invisible absolute inset-0 overflow-hidden m-0')}>
+        <div aria-hidden="true" className={cn(layout, 'invisible absolute inset-0 overflow-hidden m-0')}>
           {content.slice(0, lineStart)}<span ref={lineRef} className="inline-block w-full align-top">{content.slice(lineStart, lineEnd) || '\u200b'}</span>
         </div>
       )}
       <pre
         ref={highlightRef}
         aria-hidden="true"
-        className={cn(TEXT_LAYOUT, 'absolute inset-0 overflow-hidden m-0 text-foreground pointer-events-none')}
+        className={cn(layout, 'absolute inset-0 overflow-hidden m-0 text-foreground pointer-events-none')}
         dangerouslySetInnerHTML={{ __html: highlighted }}
       />
       {typed && (
         // A copy of the text up to the `[[`, laid out as the textarea's, to find where it is
-        <div aria-hidden="true" className={cn(TEXT_LAYOUT, 'invisible absolute inset-0 overflow-hidden m-0')}>
+        <div aria-hidden="true" className={cn(layout, 'invisible absolute inset-0 overflow-hidden m-0')}>
           {content.slice(0, typed.from)}<span ref={markRef}>[[</span>
         </div>
       )}
       <textarea
         ref={setRef}
         aria-label={label}
-        className={cn(TEXT_LAYOUT, 'absolute inset-0 bg-transparent text-transparent caret-foreground selection:bg-primary/30 resize-none outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', inline ? 'overflow-hidden' : 'overflow-y-auto')}
+        className={cn(layout, 'absolute inset-0 bg-transparent text-transparent caret-foreground selection:bg-primary/30 resize-none outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', inline ? 'overflow-hidden' : 'overflow-y-auto')}
         value={content}
         onChange={handleChange}
         onSelect={e => {

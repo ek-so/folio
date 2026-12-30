@@ -42,7 +42,7 @@
 .editor-preview > [data-diff=added] { background: color-mix(in oklab, var(--success) var(--tag-tint), var(--card)); }
 .editor-preview > [data-diff=removed] { background: color-mix(in oklab, var(--destructive) var(--tag-tint), var(--card)); color: var(--color-destructive-ink); text-decoration: line-through; }
 /* Blocks' grips: in a left gutter as wide as a grip, at the block's first line; with a mouse only while it's hovered, on touch faint */
-.editor-preview:is(.editing-accordion, :has(> [data-src] > .block-grip)) { padding-inline: calc(var(--space) + var(--grip-w)); }
+.editor-preview:is(.editing-part, :has(> [data-src] > .block-grip)) { padding-inline: calc(var(--space) + var(--grip-w)); }
 .editor-preview > [data-src]:has(> .block-grip) { position: relative; }
 .editor-preview .block-grip { position: absolute; top: 0; right: 100%; width: var(--grip-w); height: 1lh; opacity: 0.8; }
 /* Beside a heading, its line is the heading's: the grip's font size is the heading's (h1–h3 above), so 1lh matches it and the grip is centred on its text */
@@ -140,4 +140,6 @@
 .editor-preview .table-column { display: inline-flex; vertical-align: middle; margin-inline-start: var(--space-xs); font-weight: normal; }
 .editor-preview td.table-number { text-align: right; font-variant-numeric: tabular-nums; }
 .editor-preview .table-cell { display: block; }
+/* A cell being edited in its place (MarkdownPreview): the editor fills it, its text as the editor writes it, with room to type in a narrow column */
+.editor-preview :is(th, td).editing-cell { padding: 0; min-width: 12rem; font-weight: normal; text-align: left; font-variant-numeric: normal; }
 .editor-preview .table-filter-empty td { color: var(--muted-foreground); font-style: italic; }

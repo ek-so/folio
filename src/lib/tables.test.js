@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, withTableSort, withColumnOptions, copiedTables, sortOf, withTableCounts, countsOf, columnCount, countsWithValue, movedTables, removedTables, headerKey, tableKeys } from './tables.js'
+import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, tableCell, escapeCell, unescapeCell, HEAD, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, withTableSort, withColumnOptions, copiedTables, sortOf, withTableCounts, countsOf, columnCount, countsWithValue, movedTables, removedTables, headerKey, tableKeys } from './tables.js'
 
 const cells = texts => texts.map(text => ({ text, link: false }))
 
@@ -52,6 +52,25 @@ describe('tables', () => {
     // As on GitHub, a pipe in `code` splits cells too, so the columns line up with the preview's
     expect(withCells('| a | b | c |\n|---|---|---|\n| `p|q` | r |\n', [{ row: 0, col: 1, text: 'X' }])).toBe('| a | b | c |\n|---|---|---|\n| `p| X | r |\n')
     expect(tableRows('> | A |\n> |---|\n')).toBe(null)
+  })
+
+  it('finds one cell in the table\'s markdown, and what stands around it once written', () => {
+    const raw = 'A | B\n---|---\n|  one two |x|\n| 3 |\n'
+    const cell = (row, col) => {
+      const c = tableCell(raw, row, col)
+      return [raw.slice(c.start, c.end), c.before + '*' + c.after]
+    }
+    expect(cell(0, 0)).toEqual(['one two', 'A | B\n---|---\n| * |x|\n| 3 |\n'])
+    expect(cell(1, 1)).toEqual(['', 'A | B\n---|---\n|  one two |x|\n| 3 | * |\n']) // a short row
+    expect(cell(HEAD, 0)).toEqual(['A', '| * | B\n---|---\n|  one two |x|\n| 3 |\n']) // its outer pipes, so it can be emptied
+    expect(cell(HEAD, 1)).toEqual(['B', 'A | * |\n---|---\n|  one two |x|\n| 3 |\n'])
+    expect(tableCell(raw, 2, 0)).toBe(null)
+  })
+
+  it('escapes the pipes typed in a cell, once', () => {
+    expect(escapeCell('a|b\nc')).toBe('a\\|b c')
+    expect(escapeCell('a\\|b')).toBe('a\\|b')
+    expect(unescapeCell(escapeCell('a|b \\* c'))).toBe('a|b \\* c')
   })
 
   it('ticks a checkbox in the column\'s own words', () => {
