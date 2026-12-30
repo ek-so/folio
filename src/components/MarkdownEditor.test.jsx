@@ -28,6 +28,23 @@ async function pasted(meanwhile) {
   return box.value
 }
 
+it('ends editing on Escape wherever the focus is, unless it closes something open over the note', () => {
+  const onDone = vi.fn()
+  render(<><MarkdownEditor content="hello" onChange={() => {}} onDone={onDone} label="Note" /><button>Other</button></>)
+  screen.getByRole('textbox', { name: 'Note' }).focus()
+  fireEvent.keyDown(document.activeElement, { key: 'Escape' })
+  expect(onDone).toHaveBeenCalledTimes(1)
+  document.activeElement.blur()
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(onDone).toHaveBeenCalledTimes(2)
+  const menu = document.body.appendChild(document.createElement('div'))
+  menu.setAttribute('role', 'menu')
+  menu.dataset.state = 'open'
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Other' }), { key: 'Escape' })
+  expect(onDone).toHaveBeenCalledTimes(2)
+  menu.remove()
+})
+
 it('puts a pasted image in place of what was selected', async () => {
   expect(await pasted(() => {})).toBe('![](i.png) world')
 })

@@ -9,6 +9,7 @@ import { Popover, PopoverAnchor, PopoverContent } from './ui/popover.jsx'
 import { ListRow, ListBox } from './ui/list-row.jsx'
 import FileIcon from './FileIcon.jsx'
 import { cn } from '@/lib/utils.js'
+import { useEscape } from '@/hooks/useEscape.js'
 
 // Shared by the textarea and its styling layer so they line up exactly
 const TEXT = 'w-full h-full font-mono text-base leading-relaxed whitespace-pre-wrap break-words'
@@ -20,7 +21,8 @@ const CELL_LAYOUT = `${TEXT} px-space-sm py-space-xs`
 //
 // On a touch screen, closing the keyboard in any way calls onDone (back to preview): iOS Done, tapping elsewhere or
 // Escape. Scrolling keeps editing. With a mouse there's no keyboard to close, so losing focus (a click elsewhere,
-// another window or tab, a file dragged in from outside) keeps editing: only Escape or ✓ ends it.
+// another window or tab, a file dragged in from outside) keeps editing: only Escape, wherever
+// the focus is (`useEscape`), or ✓ ends it.
 // Enter in a list continues it (`continueList`). Ctrl/⌘+Z undoes, Shift+Ctrl/⌘+Z and Ctrl+Y redo (`onUndo`, `onRedo`).
 // Typing `[[` suggests the repo's files (`files`, never the note's own `path`) in a popover at the caret, narrowed by
 // what's typed after it (`typedLink`, `linkTargets`); ↑ ↓ choose, Enter (once something's typed or chosen; right after
@@ -105,6 +107,13 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
     resizes.observe(boxRef.current)
     return () => resizes.disconnect()
   }, [])
+
+  // On a touch screen by closing the keyboard, which ends editing (onBlur)
+  function leave() {
+    if (!hasMouse() && document.activeElement === own.current) own.current.blur()
+    else onDone()
+  }
+  useEscape(leave)
 
   function setRef(el) {
     own.current = el
@@ -194,10 +203,9 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
       }
       if (e.key === 'Escape') return setDismissed(typed.from)
     }
-    const leaves = e.key === 'Escape' || (cell && e.key === 'Enter' && !e.nativeEvent.isComposing)
-    if (leaves) {
+    if (cell && e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault()
-      return hasMouse() ? onDone() : e.currentTarget.blur()
+      return leave()
     }
     const t = e.currentTarget
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || t.selectionStart !== t.selectionEnd) return
