@@ -89,7 +89,9 @@ export function useTableViews({ ref, html, tables, picked, path, content, onChan
       const rows = [...body.rows].sort((a, b) => a.dataset.row - b.dataset.row) // in the note's order, whatever a sort did
       const view = viewOf(t)
       table.classList.toggle('table-filtered', Object.values(view.filters ?? {}).some(isFiltering)) // its rows can't be dragged (placeRowGrips)
-      orderOf(t).forEach(r => body.append(rows[r]))
+      // Never while typing in one of its cells (every save comes by here): a row put back in the page loses the focus, which on a
+      // touch screen ends editing. The end of editing redraws the table, in order
+      if (!body.querySelector('.editing-cell :focus')) orderOf(t).forEach(r => body.append(rows[r]))
       rows.forEach((tr, r) => {
         tr.hidden = !rowShows(t, r)
       })

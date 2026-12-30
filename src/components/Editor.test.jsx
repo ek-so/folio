@@ -101,3 +101,36 @@ test('edits one table cell in place, and only it', async () => {
     vi.unstubAllGlobals()
   }
 })
+
+test('keeps the focus in a cell while its typing is saved', async () => {
+  const note = '| Name | Note |\n| --- | --- |\n| One | first one |\n| Two | second one |'
+  const onBlur = vi.fn()
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })) // a touch screen: losing the focus ends editing
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  const range = document.createRange.bind(document)
+  const createRange = vi.spyOn(document, 'createRange').mockImplementation(() => Object.assign(range(), { getClientRects: () => [] }))
+  const page = (files, edited) => (
+    <Tooltip.Provider>
+      <ItemActionsContext.Provider value={{ isLocked: () => false }}>
+        <Editor path="test.md" entry={{ sha: null }} files={files} edited={edited} onEdit={() => {}} />
+      </ItemActionsContext.Provider>
+    </Tooltip.Provider>
+  )
+  const { rerender, unmount } = render(page({}, note))
+  try {
+    const cell = await screen.findByText('first one')
+    fireEvent.click(cell)
+    fireEvent.click(cell)
+    const editor = screen.getByRole('textbox', { name: 'Edit cell' })
+    editor.addEventListener('blur', onBlur)
+    fireEvent.change(editor, { target: { value: 'typed' } })
+    rerender(page({ 'test.md': { sha: 'saved' } }, note.replace('first one', 'typed'))) // the save: the repo's files are listed anew
+    expect(onBlur).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(editor)
+    expect(editor.value).toBe('typed')
+  } finally {
+    unmount()
+    createRange.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
