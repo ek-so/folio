@@ -137,4 +137,13 @@ describe('typing a link', () => {
     expect(linkTargets(paths, 'plan', 'Note.md')).toEqual(['a/Plan.md', 'b/My plan.md', 'plans/x.md'])
     expect(linkTargets(paths, '', 'Note.md')).toEqual(['a/Plan.md', 'b/My plan.md', 'plans/x.md'])
   })
+
+  it('offers folders after files that match as well, an exact name first, never one a note of its name hides', () => {
+    const paths = ['Trips/Rome/plan.md', 'Rome food.md', 'Work.md', 'Work/x.md', '.archive/Rome/y.md']
+    const folders = ['Trips', 'Trips/Rome', 'Work', '.archive', '.archive/Rome']
+    const find = query => linkTargets(paths, query, 'Note.md', 8, folders)
+    expect(find('ro')).toEqual(['Rome food.md', 'Trips/Rome', 'Trips/Rome/plan.md'])
+    expect(find('rome')).toEqual(['Trips/Rome', 'Rome food.md', 'Trips/Rome/plan.md'])
+    expect(find('work')).toEqual(['Work.md', 'Work/x.md'])
+  })
 })

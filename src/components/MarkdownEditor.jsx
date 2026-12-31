@@ -4,6 +4,7 @@ import { highlightMarkdown, keyLines, continueList, repoLink } from '../lib/mark
 import { sharedItem } from '../lib/url.js'
 import { useNav } from '../hooks/useNav.js'
 import { typedLink, linkTargets } from '../lib/links.js'
+import { getAllFolders } from '../lib/changes.js'
 import { displayName } from '../lib/files.js'
 import { Popover, PopoverAnchor, PopoverContent } from './ui/popover.jsx'
 import { ListRow, ListBox } from './ui/list-row.jsx'
@@ -24,7 +25,7 @@ const CELL_LAYOUT = `${TEXT} px-space-sm py-space-xs`
 // another window or tab, a file dragged in from outside) keeps editing: only Escape, wherever
 // the focus is (`useEscape`), or ✓ ends it.
 // Enter in a list continues it (`continueList`). Ctrl/⌘+Z undoes, Shift+Ctrl/⌘+Z and Ctrl+Y redo (`onUndo`, `onRedo`).
-// Typing `[[` suggests the repo's files (`files`, never the note's own `path`) in a popover at the caret, narrowed by
+// Typing `[[` suggests the repo's files and folders (from `files`, never the note's own `path`) in a popover at the caret, narrowed by
 // what's typed after it (`typedLink`, `linkTargets`); ↑ ↓ choose, Enter (once something's typed or chosen; right after
 // `[[` it's a new line) or Tab or a tap puts in the link to it, from the
 // repo's root (`repoLink`), and Escape closes the list (not the editor). Pasting a share link (Copy link's, lib/url.js
@@ -72,7 +73,7 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
   const [at, setAt] = useState(null) // { top, left } of the `[[`, inside the editor
   const typed = caret === null ? null : typedLink(content, caret)
   const query = typed?.query
-  const targets = useMemo(() => query === undefined ? [] : linkTargets(Object.keys(files), query, path), [files, query, path])
+  const targets = useMemo(() => query === undefined ? [] : linkTargets(Object.keys(files), query, path, undefined, getAllFolders(files)), [files, query, path])
   const suggesting = targets.length > 0 && dismissed !== typed.from
 
   const current = Math.min(active, targets.length - 1) // the list can shrink under it (files changed by a pull)
@@ -283,7 +284,7 @@ const MarkdownEditor = forwardRef(function MarkdownEditor({ content, onChange, o
             {targets.map((target, i) => (
               <li key={target}>
                 <ListRow
-                  icon={<FileIcon path={target} />}
+                  icon={<FileIcon path={target} dir={!files[target]} />}
                   title={displayName(target)}
                   description={target.split('/').slice(0, -1).join('/')}
                   className={i === current && 'bg-secondary hover:bg-secondary'} // as a menu's item under the keyboard
