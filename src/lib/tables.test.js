@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, tableCell, escapeCell, unescapeCell, HEAD, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, withTableSort, withColumnOptions, copiedTables, sortOf, withTableCounts, countsOf, columnCount, countsWithValue, movedTables, removedTables, headerKey, tableKeys } from './tables.js'
+import { detectType, parseNumber, sortedRows, cellPasses, tableRows, withCells, tableCell, escapeCell, unescapeCell, HEAD, checkboxText, parseTables, serializeTables, withColumnType, withValueColor, columnValues, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, withNewRow, withNewColumn, undoneOrder, withTableSort, withColumnOptions, copiedTables, sortOf, withTableCounts, countsOf, columnCount, countsWithValue, movedTables, removedTables, headerKey, tableKeys } from './tables.js'
 
 const cells = texts => texts.map(text => ({ text, link: false }))
 
@@ -217,5 +217,18 @@ describe('withoutRow', () => {
   it('leaves the header when the last row goes, and changes nothing for a row that is not there', () => {
     expect(withoutRow('| a |\n| - |\n| 1 |', 0)).toBe('| a |\n| - |')
     expect(withoutRow(raw, 9)).toBe(raw)
+  })
+})
+
+describe('new rows and columns', () => {
+  it('adds an empty row at the bottom, also under a header alone', () => {
+    expect(withNewRow('| a | b |\n| - | - |\n| 1 | 2 |\n\n')).toBe('| a | b |\n| - | - |\n| 1 | 2 |\n|  |  |\n\n')
+    expect(withNewRow('| a |\r\n| - |')).toBe('| a |\r\n| - |\r\n|  |')
+    expect(withNewRow('not a table')).toBe('not a table')
+  })
+  it('adds an empty column on the right, in line for rows too short, too long or without outer pipes', () => {
+    expect(withNewColumn('| a | b |\n|---|--:|\n| 1 | 2 |\n')).toBe('| a | b |  |\n|---|--:|---|\n| 1 | 2 |  |\n')
+    expect(withNewColumn('a | b\n--- | ---\n| 1 |\n| 1 | 2 | 3 |')).toBe('| a | b |  |\n| --- | --- | --- |\n| 1 |  |  |\n| 1 | 2 |  | 3 |')
+    expect(withNewColumn('not a table')).toBe('not a table')
   })
 })

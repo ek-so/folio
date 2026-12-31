@@ -30,6 +30,6 @@ export function useTables(config) {
 
 // What App shares with the note preview: `of(path)`, `sortOf(path, header)`, `countsOf(path, header)`, and `onType(path, column, type)` /
 // `onOptions(path, column, type, options)` / `onColor(path, column, value, color)` / `onSort(path, header, sort)` /
-// `onCounts(path, header, rules)` (undefined while they can't be saved)
+// `onCounts(path, header, rules)` / `onEdited(path, before, after)` (undefined while they can't be saved)
 export const TablesContext = createContext({ of: () => ({}), sortOf: () => null, countsOf: () => ({}) })
 export const useTablesContext = () => useContext(TablesContext)

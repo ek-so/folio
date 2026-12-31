@@ -408,19 +408,42 @@ export function reorderTableRows(raw, order) {
 // columns' alignment). Cells keep their spacing; a row too short gets the empty cells it needs before its last one, and a
 // line without its outer pipes gets them (an empty cell at its start would be lost); cells past the header's stay last
 export function reorderTableColumns(raw, order) {
-  const lines = tableLines(raw)
-  if (!lines || order.length !== lines[0].cells.length) return raw
+  if (order.length !== tableLines(raw)?.[0].cells.length) return raw
+  return withLines(raw, texts => {
+    const moved = [...order.map(c => texts[c]), ...texts.slice(order.length)]
+    while (moved.length > 1 && moved.at(-1) === undefined) moved.pop()
+    return moved
+  })
+}
+
+// `raw` with every line's cells written as `edit(texts, i)` gives them (`i`: 0 the header, 1 the divider; undefined: an empty cell)
+function withLines(raw, edit) {
   let out = raw
-  for (const { start, end, cells, closed } of [...lines].reverse()) {
+  for (const [i, { start, end, cells, closed }] of [...tableLines(raw).entries()].reverse()) {
     const line = raw.slice(start, end)
     const indent = line.match(/^\s*/)[0]
     const framed = closed && line[indent.length] === '|'
     const texts = cells.map(c => raw.slice(c.start, c.end)).map(t => framed ? t : ` ${t.trim()} `)
-    const moved = [...order.map(c => texts[c]), ...texts.slice(order.length)]
-    while (moved.length > 1 && moved.at(-1) === undefined) moved.pop()
-    out = out.slice(0, start) + `${indent}|${moved.map(t => t ?? '  ').join('|')}|` + out.slice(end)
+    out = out.slice(0, start) + `${indent}|${edit(texts, i).map(t => t ?? '  ').join('|')}|` + out.slice(end)
   }
   return out
+}
+
+// `raw` (one table) with an empty row at the bottom, or an empty column on the right (in every line; cells past the header's,
+// which don't show, stay past it); nothing changes when `raw` isn't a plain table
+export function withNewRow(raw) {
+  const lines = tableLines(raw)
+  if (!lines) return raw
+  const { end } = lines.at(-1)
+  return raw.slice(0, end) + (raw.includes('\r\n') ? '\r\n' : '\n') + `|${'  |'.repeat(lines[0].cells.length)}` + raw.slice(end)
+}
+export function withNewColumn(raw) {
+  const count = tableLines(raw)?.[0].cells.length
+  if (!count) return raw
+  return withLines(raw, (texts, i) => {
+    const divider = texts[count - 1]?.startsWith(' ') ? ' --- ' : '---'
+    return [...Array.from({ length: count }, (_, c) => texts[c]), i === 1 ? divider : undefined, ...texts.slice(count)]
+  })
 }
 
 // `raw` (one table) without body row `row` (its line and the break after it, or before it for the last line); nothing

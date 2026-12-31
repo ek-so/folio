@@ -77,7 +77,7 @@ const onlyLink = cell => cell.querySelectorAll('.link-spot').length === 1 && !ce
 export const OPTION_TYPES = ['select', 'multi'] // with values to choose from
 const CELL_TYPES = ['select', 'multi', 'date', 'checkbox'] // shown as badges or a checkbox in the cell's place
 
-// Every table with a header gets a `.table-column` spot in each header cell (TableColumn: `data-table`, the table's
+// Every table gets its index among the note's tables (`data-table`); one with a header and rows a `.table-column` spot in each header cell (TableColumn: `data-table`, the table's
 // index among the note's tables, `data-col`); a select's, multi-select's, date's or checkbox's cell gets a `.table-cell`
 // spot in place of its text (kept hidden) (TableCell: `data-row`, its body row); a number's is aligned right. A column's type is the
 // one picked for its name (`picked`: lib/tables.js), else what its cells look like. Last, a hidden line for its counts (`.table-counts`, a `.table-count` spot per column), shown
@@ -86,6 +86,7 @@ const CELL_TYPES = ['select', 'multi', 'date', 'checkbox'] // shown as badges or
 // out); `edit` ({ start, raw }: where the table's markdown is in `content`) only when its rows line up with the markdown's
 export function tableColumns(root, content, picked) {
   return [...root.querySelectorAll('table')].map((table, t) => {
+    table.dataset.table = t
     const parts = tableParts(table)
     if (!parts) return null
     const { heads, rows } = parts
@@ -98,6 +99,7 @@ export function tableColumns(root, content, picked) {
       const name = cellText(th)
       const detected = detectType(cells.map(r => r[c] ?? { text: '', link: false }))
       const chosen = picked[name]?.type
+      if (!name) th.classList.add('table-unnamed')
       th.insertAdjacentHTML('beforeend', `<span class="table-column" data-table="${t}" data-col="${c}"></span>`)
       const type = chosen ?? detected
       return { name, type, detected, picked: chosen, ordered: OPTION_TYPES.includes(type) && Boolean(picked[name]?.options) }

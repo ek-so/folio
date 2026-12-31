@@ -140,6 +140,8 @@
   .editor-preview :is(.row-grip, .row-menu, .column-grip) { opacity: 0; transition: opacity 0.15s; }
   .editor-preview :is(.row-grip, .row-menu, .column-grip):is([data-hover], :hover, :focus-within) { opacity: 1; }
 }
+.editor-preview td { height: calc(1lh + 2 * var(--cell-pad)); } /* a row of empty cells is as tall as a line of text (a cell's height is its least) */
+.editor-preview th.table-unnamed { min-width: 8rem; } /* room beside its button to double tap and name it */
 .editor-preview th { background: var(--secondary); font-weight: 600; white-space: nowrap; } /* a column's name and its menu button stay on one line: the column widens for them */
 /* A column's menu (TableColumn) after the header's text; a number's cells aligned right; a table its filters leave empty says so, muted */
 .editor-preview .table-column { display: inline-flex; vertical-align: middle; margin-inline-start: var(--space-xs); font-weight: normal; }

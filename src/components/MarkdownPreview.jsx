@@ -5,7 +5,7 @@ import { renderBlocks, keptSpaces, tapOffset, taskOffsets, resolveImage, linkSpa
 import { useRepoImages } from '../hooks/useRepoImages.js'
 import { linkSpots, openLink } from '../lib/previewLinks.js'
 import { cn, isPortaled } from '../lib/utils.js'
-import { CaretRight } from '@phosphor-icons/react'
+import { CaretRight, ColumnsPlusRight, RowsPlusBottom } from '@phosphor-icons/react'
 import { createPortal } from 'react-dom'
 import LinkBadge from './LinkBadge.jsx'
 import { DateField } from './DateBadge.jsx'
@@ -18,6 +18,7 @@ import { Badge } from './ui/badge.jsx'
 import ImageHandle from './ImageHandle.jsx'
 import NoteTables from './NoteTables.jsx'
 import CountSubmenu from './CountSubmenu.jsx'
+import { DropdownMenuItem } from './ui/dropdown-menu.jsx'
 import { rowGrips, rowOf, headOf, columnCells, placeRowGrips, tableColumns, OPTION_TYPES } from '../lib/tablePreview.js'
 import { tableCell, HEAD } from '../lib/tables.js'
 import { useTableViews, usePickedColumns } from '../hooks/useTableViews.js'
@@ -616,10 +617,14 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
         const { list, item, block } = spot.dataset
         if (block !== undefined) {
           const noun = blockNoun(spot.parentElement)
-          const t = noun === 'table' ? spot.parentElement.querySelector('.table-counts .table-count')?.dataset.table : undefined
+          const t = noun === 'table' ? Number(spot.parentElement.querySelector('table').dataset.table) : -1
           return createPortal(
             <BlockMenu noun={noun} removes={noun === 'heading' ? 'Everything under it, down to the next heading of its level or higher, goes with it.' : undefined}
-              extra={tables[t] && tableViews.setCounts && <CountSubmenu columns={tables[t].columns.map((c, i) => ({ ...c, values: OPTION_TYPES.includes(c.type) ? tableViews.columnOf(t, i).options : [] }))} counted={tableViews.counted[t]} onChange={rules => tableViews.setCounts(t, rules)} />}
+              extra={t >= 0 && <>
+                <DropdownMenuItem onSelect={() => tableViews.addRow(t, blocks[block])}><RowsPlusBottom /> New row</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => tableViews.addColumn(t, blocks[block])}><ColumnsPlusRight /> New column</DropdownMenuItem>
+                {tables[t] && tableViews.setCounts && <CountSubmenu columns={tables[t].columns.map((c, i) => ({ ...c, values: OPTION_TYPES.includes(c.type) ? tableViews.columnOf(t, i).options : [] }))} counted={tableViews.counted[t]} onChange={rules => tableViews.setCounts(t, rules)} />}
+              </>}
               onRemove={() => onChange(removeBlock(content, blocks, Number(block)))} />,
             spot, `menu-block-${block}`)
         }

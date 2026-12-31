@@ -125,6 +125,7 @@ export default function App() {
     onType: tables.canEdit ? (path, column, type) => update(tables.setType(path, column, type)) : undefined,
     onOptions: tables.canEdit ? (path, column, type, options) => update(tables.setOptions(path, column, type, options)) : undefined,
     onColor: tables.canEdit ? (path, column, value, color) => update(tables.setColor(path, column, value, color)) : undefined,
+    onEdited: tables.canEdit ? (path, before, after) => update(tables.edited(path, before, after)) : undefined,
   }), [tables.canEdit, tables.key])
   const iconsInfo = useMemo(() => ({ iconOf: icons.iconOf, onSet: icons.canEdit ? (path, emoji) => update(icons.set(path, emoji)) : undefined }), [icons.canEdit, icons.key])
   const assets = useAssets(config) // when files were added, for the Assets page (lib/assets.js)

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTablesContext } from './useTables.js'
-import { withCells, sortedRows, cellPasses, columnValues, countsWithValue, cellValues, checkboxText, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
+import { withCells, sortedRows, cellPasses, columnValues, countsWithValue, cellValues, checkboxText, movedInOrder, reorderTableRows, reorderTableColumns, withoutRow, withNewRow, withNewColumn, undoneOrder, tableKeys, isFiltering } from '../lib/tables.js'
 import { OPTION_TYPES, headOf, placeColumnGrips, placeRowGrips } from '../lib/tablePreview.js'
 
 // The types and colors picked for the columns of the note at `path`, a new object only when they change
@@ -9,6 +9,13 @@ export function usePickedColumns(path) {
   const pickedNow = useTablesContext().of(path)
   const pickedKey = JSON.stringify(pickedNow)
   return useMemo(() => pickedNow, [pickedKey])
+}
+
+// The keys of what's kept for a note's tables while it's open (`headers`: as `tableKeys`'): theirs, and how many tables have that
+// header: with one of several alike gone it's dropped, rather than filtering another
+const viewKeysOf = headers => {
+  const keys = tableKeys(headers)
+  return keys.map(key => key && `${key} of ${keys.filter(k => k?.replace(/ #\d+$/, '') === key.replace(/ #\d+$/, '')).length}`)
 }
 
 // How the tables of a note's preview are shown and changed: their sorts, filters and counts, their rows' and columns' order, and
@@ -26,6 +33,7 @@ export function useTableViews({ ref, html, tables, picked, path, content, onChan
   const [tableViews, setTableViews] = useState({}) // { table (its key, `keys`): { filters: { col: filter }, sort } }, while the note is open (`sort` only while sorts can't be saved)
   const [editingColumn, setEditingColumn] = useState(null) // { key, c, name }: the table (its key) and column whose values are in the dialog (here, not in its header: a change redraws the table)
   const scrolled = useRef({}) // { a table's index: how far it's scrolled sideways }
+  const added = useRef(null) // the index of the table that just got a new row, to scroll to it
 
   useLayoutEffect(() => {
     setRowSpots([...ref.current.querySelectorAll('.row-grip')])
@@ -41,10 +49,9 @@ export function useTableViews({ ref, html, tables, picked, path, content, onChan
   // Each table's sort, { col (its index), dir } or null for Manual (the note's order): saved per note and header row
   // (`tableKeys`: a second table with the same header has its own)
   // (`.folio/tables.json`), or, while that can't be saved, kept while the note is open
-  const keys = tableKeys(tables.map(data => data ? data.columns.map(c => c.name) : null))
-  // What's kept while the note is open goes by the same key, and how many tables have that header: with one of several alike
-  // gone it's dropped, rather than filtering another
-  const viewKeys = keys.map(key => key && `${key} of ${keys.filter(k => k?.replace(/ #\d+$/, '') === key.replace(/ #\d+$/, '')).length}`)
+  const headers = tables.map(data => data ? data.columns.map(c => c.name) : null)
+  const keys = tableKeys(headers)
+  const viewKeys = viewKeysOf(headers)
   const viewOf = t => tableViews[viewKeys[t]] ?? {}
   const sortsNow = tables.map((data, t) => {
     if (!data) return null
@@ -111,6 +118,14 @@ export function useTableViews({ ref, html, tables, picked, path, content, onChan
     el.addEventListener('scroll', keep, true)
     return () => el.removeEventListener('scroll', keep, true)
   }, [html, columnSpots, cellSpots])
+  // A new row below the screen is scrolled to (a note's own scroll only: a Note widget's card has none), once what's drawn in the cells is there
+  useLayoutEffect(() => {
+    const row = added.current !== null && [...ref.current.querySelectorAll('table')[added.current]?.tBodies[0]?.rows ?? []].at(-1)
+    added.current = null
+    if (!row) return
+    const box = ref.current.parentElement
+    box.scrollTop += Math.max(0, row.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom)
+  }, [cellSpots])
   // Columns widen with what's drawn in them and move as their table scrolls sideways: their grips follow
   useLayoutEffect(() => {
     const el = ref.current
@@ -248,9 +263,30 @@ export function useTableViews({ ref, html, tables, picked, path, content, onChan
     if (edit) now.onChange(now.content.slice(0, edit.start) + withoutRow(edit.raw, row) + now.content.slice(edit.start + edit.raw.length))
   }
 
+  // An empty row at the bottom, or an empty column on the right, of table `t` (its index), whose block is `start` to `end` in the
+  // note; one with only a header has no `tables[t]`. Filters that would hide the new row go
+  const writeTable = ({ start, end }, edit) => {
+    const next = content.slice(0, start) + edit(content.slice(start, end)) + content.slice(end)
+    onChange(next)
+    return next
+  }
+  function addRow(t, block) {
+    added.current = t
+    writeTable(block, withNewRow)
+    if (tables[t]) setView(t, v => ({ ...v, filters: Object.fromEntries(Object.entries(v.filters ?? {}).filter(([c, f]) => cellPasses(tables[t].columns[c]?.type, '', f))) }))
+  }
+  // The new column changes the table's header, which its sort, counts and filters are kept by: they follow
+  function addColumn(t, block) {
+    scrolled.current[t] = 1e6 // to its right end, where the new column is
+    const next = writeTable(block, withNewColumn)
+    tableSettings.onEdited?.(path, content, next)
+    const to = viewKeysOf(headers.map((names, i) => names && i === t ? [...names, ''] : names))
+    setTableViews(v => Object.fromEntries(viewKeys.flatMap((key, i) => v[key] ? [[to[i], v[key]]] : [])))
+  }
+
   return {
     keys, sorts, counted, viewOf, rowShows, setView, setSort, setCounts: tableSettings.onCounts && setCounts, setType,
-    columnOf, writeCells, dropRow, dropColumn, removeRow, editingColumn, setEditingColumn,
+    columnOf, writeCells, dropRow, dropColumn, removeRow, addRow, addColumn, editingColumn, setEditingColumn,
     spots: { rowGrips: rowSpots, columnGrips: columnGripSpots, rowMenus: rowMenuSpots, columns: columnSpots, cells: cellSpots, counts: countSpots },
     hover: { onPointerOver: hoverCell, onPointerLeave: leaveCells },
   }
