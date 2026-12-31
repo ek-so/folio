@@ -130,6 +130,21 @@ describe('name checks', () => {
     expect(nameFromTitle('Café Zürich')).toBe('café-zürich')
   })
 
+  it('leaves filler words out of a suggested name', () => {
+    expect(nameFromTitle('Portfolio and case study advice')).toBe('portfolio-case-study-advice')
+    expect(nameFromTitle('Portfolio & case study advice')).toBe('portfolio-case-study-advice')
+    expect(nameFromTitle('The best of a trip or an outing')).toBe('best-trip-outing')
+    expect(nameFromTitle('Train from Berlin to Rome')).toBe('train-from-berlin-to-rome')
+    expect(nameFromTitle('Android orders')).toBe('android-orders')
+  })
+
+  it('keeps a suggested name usable when its words are all fillers or a letter', () => {
+    expect(nameFromTitle('The')).toBe('the')
+    expect(nameFromTitle('And or &')).toBe('or')
+    expect(nameFromTitle('Plan A')).toBe('plan-a')
+    expect(nameFromTitle('Vitamin A and iron')).toBe('vitamin-a-iron')
+  })
+
   it('allows names starting with a dot, like GitHub', () => {
     expect(nameError('.assets')).toBe(null)
     expect(nameError('..')).not.toBe(null)

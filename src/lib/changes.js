@@ -109,9 +109,18 @@ function affected(virtual, path, isDir) {
   return Object.entries(virtual).filter(([p]) => p.startsWith(path + '/'))
 }
 
-// A file name from a note's title, in kebab-case: "Use Lidl coupon" gives "use-lidl-coupon" (letters and digits of any
-// language stay; every other run of characters becomes one "-", none at the ends)
-export const nameFromTitle = title => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')
+// Text in kebab-case: letters and digits of any language stay; every other run of characters becomes one "-", none at the ends
+export const kebab = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')
+
+// Words a file name does without. Not "to", "from", "for", "with" or "not": a name can mean something else without them.
+const FILLER_WORDS = new Set(['and', 'or', 'a', 'an', 'the', 'of'])
+
+// A file name from a note's title: its kebab-case without filler words, "Portfolio and case study" gives "portfolio-case-study".
+// The last word always stays ("Plan A", "And or"), and so does a capital A after the first word ("Vitamin A and iron").
+export function nameFromTitle(title) {
+  const words = title.split(/\s+/).filter(kebab)
+  return kebab(words.filter((w, i) => i === words.length - 1 || (w === 'A' && i > 0) || !FILLER_WORDS.has(w.toLowerCase())).join(' '))
+}
 
 // Problem with a new file or folder name, or null if it's fine.
 export function nameError(name) {
