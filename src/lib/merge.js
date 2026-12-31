@@ -13,6 +13,7 @@
 import { virtualFiles, targetOf, discard, add, upload, setEdit, freePath, splitName } from './changes.js'
 import { mergeSettings } from './mergeSettings.js'
 import { isConfigPath } from './viewsConfig.js'
+import { frontMatter, gapBefore, withBlockUnderTitle, withoutFrontMatter } from './frontmatter.js'
 
 // A text's lines, without the empty one after a last line break
 const lines = text => text === '' ? [] : text.replace(/\n$/, '').split('\n')
@@ -72,10 +73,13 @@ export function mergeLines(base, local, remote, both = (l, r) => [...l, ...r], c
   return out
 }
 
-// A note's front matter lines (between its "---" lines; null without any) and the rest of its text
+// A note's front matter lines (between its "---" lines; null without any), the rest of its text and, when they are under
+// its heading, the blank lines between the two
 function splitNote(text) {
   const match = /^---\n([\s\S]*?)\n?---(?:\n|$)/.exec(text)
-  return match ? [lines(match[1]), text.slice(match[0].length)] : [null, text]
+  if (match) return [lines(match[1]), text.slice(match[0].length)]
+  const fm = text.includes('\r') ? null : frontMatter(text)
+  return fm?.start ? [lines(text.slice(fm.open, fm.close)), withoutFrontMatter(text), gapBefore(text, fm)] : [null, text]
 }
 
 // Front matter lines as its properties, in order: Map key → its lines (the "key: value" line and any lines under it,
@@ -114,14 +118,17 @@ function mergeProperties(baseFm, localFm, remoteFm, moved, clash) {
 export function mergeText(base, local, remote) {
   let clashed = false
   const clash = () => { clashed = true }
-  const [baseFm, baseBody] = splitNote(base), [localFm, localBody] = splitNote(local), [remoteFm, remoteBody] = splitNote(remote)
+  const [baseFm, baseBody] = splitNote(base), [localFm, localBody, localGap] = splitNote(local), [remoteFm, remoteBody, remoteGap] = splitNote(remote)
   const body = mergeLines(lines(baseBody), lines(localBody), lines(remoteBody), undefined, clash)
   const end = local.endsWith('\n') || remote.endsWith('\n') ? '\n' : '' // a last line break, as either had
   const join = list => list.length ? list.join('\n') + end : ''
   if (localFm === null && remoteFm === null) return { text: join(body), clashed }
   const moved = [] // GitHub's front matter lines that clashed: into the note, under the front matter
   const fm = mergeProperties(baseFm, localFm, remoteFm, moved, clash)
-  return { text: `---\n${fm.length ? fm.join('\n') + '\n' : ''}---\n${join([...moved, ...body])}`, clashed }
+  const block = `---\n${fm.length ? fm.join('\n') + '\n' : ''}---\n`
+  const gap = localFm ? localGap : remoteGap // under the heading, where this device has them (else GitHub), or on top
+  if (gap === undefined) return { text: block + join([...moved, ...body]), clashed }
+  return { text: withBlockUnderTitle(join(body), block + moved.map(line => line + '\n').join(''), gap), clashed }
 }
 
 // The same for the text file at `path`: the app's settings by what they hold, any other line by line

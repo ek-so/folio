@@ -1,5 +1,5 @@
 import { marked } from 'marked'
-import { blankFrontMatter, frontMatter, withValue } from './frontmatter.js'
+import { blankFrontMatter, frontMatter, gapBefore, withBlockUnderTitle, withoutFrontMatter, withValue } from './frontmatter.js'
 import { fileName } from './files.js'
 import { findDates, formatDate, dateLabel, isoDate } from './dates.js'
 
@@ -255,10 +255,11 @@ const detailsDepth = raw => (raw.match(/<details[\s>]/gi) || []).length - (raw.m
 // A <details> accordion (as on GitHub: <summary>, then markdown after a blank
 // line, then </details>) is one block from its opening to its closing tag, so
 // the browser doesn't close it early. The front matter (properties) isn't
-// rendered: the preview shows it as badges. `hidden`: { start, end } of a line blanked out (a title heading the card
-// shows above it): it doesn't count among the blank lines after a block.
+// rendered: the preview shows it as badges. `hidden`: { start, end } of a line left out (a title heading the card
+// shows above it, `titleHeadingSpan`): it doesn't count among the blank lines after a block.
 export function renderBlocks(source, hidden = null) {
-  const original = blankFrontMatter(source)
+  const noProps = blankFrontMatter(source)
+  const original = hidden ? noProps.slice(0, hidden.start) + ' '.repeat(hidden.end - hidden.start) + noProps.slice(hidden.end) : noProps
   // Marked normalizes line endings. Recover source offsets for CRLF files.
   const breaks = [...original.matchAll(/\r\n/g)].map((match, i) => match.index - i)
   const sourceOffset = offset => {
@@ -295,6 +296,7 @@ export function renderBlocks(source, hidden = null) {
     emit(start, offset, [token])
   }
   if (group) emit(group.start, group.end, group.tokens, group.starts) // never closed: still one block
+  const fm = frontMatter(source)
   // More than one blank line written after a block shows as more room under it (`--gap-lines`, App.css)
   return emitted.map(({ start, end, part }, i) => {
     const next = emitted[i + 1]
@@ -306,7 +308,8 @@ export function renderBlocks(source, hidden = null) {
       const after = between.slice(hidden.end - start + 1)
       between = before + (/\n[ \t]*\n$/.test(before) ? after.replace(/^[ \t]*\n/, '') : after)
     }
-    const blank = next ? blankLines(between) : 0
+    // Nor are the properties under the note's heading
+    const blank = next && !(fm?.start >= end && fm.end <= next.start) ? blankLines(between) : 0
     return `<div data-src="${start}" data-len="${end - start}"${blank > 1 ? ` style="--gap-lines: ${Math.min(blank, 20)}"` : ''}>${part}</div>`
   }).join('')
 }
@@ -326,8 +329,7 @@ export function keptSpaces(text, lineStart) {
 
 // A note's body (the front matter left out) as its top-level blocks' markdown, each without the line breaks after it
 export function blocksOf(text) {
-  const fm = frontMatter(text)
-  return marked.lexer(fm ? text.slice(fm.end) : text).filter(t => t.type !== 'space').map(t => t.raw.replace(/\n+$/, ''))
+  return marked.lexer(withoutFrontMatter(text)).filter(t => t.type !== 'space').map(t => t.raw.replace(/\n+$/, ''))
 }
 
 // Every markdown link in `source` (not images), in the order the preview shows them:
@@ -566,13 +568,25 @@ export function removeListItem(text, lists, from) {
 
 // `text` without the block at `at` of `blocks` (as moveBlock's), a heading's section with it, the gap after it (the last
 // block takes the gap before it instead)
-export function removeBlock(text, blocks, at) {
+export const removeBlock = (text, blocks, at) => besideProperties(text, blocks, (text, blocks) => {
   const bodies = blocks.map(b => text.slice(b.start, b.end).replace(/\s+$/, ''))
   const [first, end] = blockSection(bodies, at)
   const stop = blocks[end - 1].start + bodies[end - 1].length
   if (end < blocks.length) return text.slice(0, blocks[first].start) + text.slice(blocks[end].start)
   const from = first ? blocks[first - 1].start + bodies[first - 1].length : blocks[first].start
   return text.slice(0, from) + text.slice(stop)
+})
+
+// `text` with its blocks edited (`edit(text, blocks)`), the properties under its heading kept out of it: they aren't a
+// block, so they stay when the heading or what's under it moves or goes, under the heading the note then opens with, or on top
+function besideProperties(text, blocks, edit) {
+  const fm = frontMatter(text)
+  if (!fm?.start) return edit(text, blocks)
+  const gap = gapBefore(text, fm)
+  const body = withoutFrontMatter(text)
+  const at = offset => offset >= fm.end ? offset - (text.length - body.length) : Math.min(offset, fm.start - gap.length)
+  const next = edit(body, blocks.map(b => ({ ...b, start: at(b.start), end: at(b.end) })))
+  return next === body ? text : withBlockUnderTitle(next, text.slice(fm.start, fm.end), gap)
 }
 
 // A block's heading level (1-6), or 0 when it isn't a heading; whether it's a list
@@ -595,7 +609,7 @@ export function blockSection(bodies, from) {
 // after it; what lies between blocks (blank lines, link definitions) stays where it was, at least a blank line next to a
 // block that moved, so it never runs into its new neighbour, except between two lists, which are joined by a line break
 // alone: one tight list (a blank line would merge them into a loose one, spaced apart)
-export function moveBlock(text, blocks, from, at) {
+export const moveBlock = (text, blocks, from, at) => besideProperties(text, blocks, (text, blocks) => {
   const bodies = blocks.map(b => text.slice(b.start, b.end).replace(/\s+$/, ''))
   const [first, end] = blockSection(bodies, from)
   if (at >= first && at <= end) return text
@@ -615,7 +629,7 @@ export function moveBlock(text, blocks, from, at) {
     return bodies[k] + (breaks(gap) >= least ? gap : gap.replace(/^[ \t]*\n?/, least === 2 ? '\n\n' : '\n'))
   }).join('')
   return text.slice(0, blocks[0].start) + joined + text.slice(blocks.at(-1).start + bodies.at(-1).length)
-}
+})
 
 // Offsets of each task checkbox's mark (the " " or "x" in "- [ ]") in a
 // block's markdown, in order. Only a box opening a list item counts, not
@@ -739,17 +753,17 @@ function highlightInline(line) {
 // HTML for the styling layer behind the markdown editor: same characters as
 // `text`, with links/images in the accent color and bold/italic/etc. styled.
 // The indexes of `text`'s lines that set one of the properties `keys` in its front matter: the `key: value` line and its
-// `- item` lines, between a first line `---` and the next `---` or `...` line (none when that's missing: then it isn't front
-// matter, as for frontMatter). The markdown editor greys them out and refuses typing that changes them (a planner's date and repeat).
+// `- item` lines (none when it has no front matter; `typing`: a line half typed doesn't end it). The markdown editor greys them out and refuses typing that changes them (a planner's date and repeat).
 export function keyLines(text, keys) {
   if (!keys.length) return []
   const lines = text.split('\n')
-  if (!/^---\s*$/.test(lines[0])) return []
-  const close = lines.findIndex((l, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(l))
-  if (close < 0) return []
+  const fm = frontMatter(text, true)
+  if (!fm) return []
+  const lineAt = offset => text.slice(0, offset).split('\n').length - 1
+  const close = lineAt(fm.close)
   const out = []
   let inKey = false // the line belongs to one of `keys`
-  for (let i = 1; i < close; i++) {
+  for (let i = lineAt(fm.open); i < close; i++) {
     const m = lines[i].match(/^([^\s#-][^:]*):/) // a key never starts with "-": that's an item, indented or not
     if (m) inKey = keys.includes(m[1].trim())
     else if (!/^\s*-\s/.test(lines[i])) inKey = false

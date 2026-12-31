@@ -183,7 +183,7 @@ export default function Editor({ linkedBy, onOpenLink, path, entry, files, notes
           onChange={part ? undefined : changeUnlocked} onOpenFile={onOpenFile} onNavigate={onNavigate}
           footer={<Backlinks links={backlinks} onOpen={onOpenFile} />}
         >
-          <PropertyBadges props={ordered(frontMatter(content)?.props ?? [], valueScope?.order)} withReminders path={path} files={files} title="Properties" onChange={locked || part ? undefined : setProperty} {...(part ? undefined : propertyActions)} className="px-space pt-space" />
+          <PropertyBadges props={ordered(frontMatter(content)?.props ?? [], valueScope?.order)} withReminders path={path} files={files} title="Properties" onChange={locked || part ? undefined : setProperty} {...(part ? undefined : propertyActions)} />
         </MarkdownPreview>
       )}
       <Popover open={Boolean(lockedTap && locked)} onOpenChange={open => { if (!open) setLockedTap(null) }}>

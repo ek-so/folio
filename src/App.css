@@ -104,6 +104,9 @@
 .editor-preview hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
 .editor-preview strong { font-weight: 600; }
 .editor-preview em { font-style: italic; }
+/* The properties written under the note's heading (MarkdownPreview), as far from what follows as the heading is from them */
+.editor-preview .properties:not(:has(> :empty)) { margin-bottom: 16px; }
+.editor-preview .properties p { margin: 0; }
 /* A table is at least as wide as the page and a wider one scrolls inside its box (`.table-scroll`), never the page; a column is as wide as its content needs (the table is as wide as its columns together, `max-content`), at most 20rem: longer text wraps; cells wrap at words, long words get <wbr> break points (MarkdownPreview) */
 .editor-preview .table-scroll { overflow-x: auto; margin: 0 0 14px; }
 .editor-preview table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 14px; }

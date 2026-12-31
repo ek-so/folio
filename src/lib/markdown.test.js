@@ -329,3 +329,30 @@ describe('withOldFlagRenamed', () => {
     expect(withOldFlagRenamed('- ==Important== a')).toBe('- ==Important== a')
   })
 })
+
+describe('properties under the title', () => {
+  const md = '# T\n\n---\nstatus: a\n---\n\nOne.\n\nTwo.\n'
+  const spans = text => [...renderBlocks(text).matchAll(/data-src="(\d+)" data-len="(\d+)"/g)].map(m => ({ start: +m[1], end: +m[1] + +m[2] }))
+
+  it('aren\'t rendered as text, nor as blank lines', () => {
+    const html = renderBlocks(md)
+    expect(html).not.toContain('<hr>')
+    expect(html).not.toContain('status')
+    expect(html).not.toContain('--gap-lines')
+    expect(spans(md).map(b => md.slice(b.start, b.end).trim())).toEqual(['# T', 'One.', 'Two.'])
+    expect(renderBlocks(md, { start: 0, end: 3 })).not.toMatch(/<h1>|<hr>|status/)
+  })
+
+  it('stay properties when blocks move or go', () => {
+    expect(moveBlock(md, spans(md), 2, 1)).toBe('# T\n\n---\nstatus: a\n---\n\nTwo.\n\nOne.\n')
+    expect(moveBlock(md, spans(md), 2, 0)).toBe('---\nstatus: a\n---\nTwo.\n\n# T\n\nOne.\n')
+    expect(moveBlock(md, spans(md), 1, 1)).toBe(md)
+    expect(removeBlock(md, spans(md), 1)).toBe('# T\n\n---\nstatus: a\n---\n\nTwo.\n')
+    expect(removeBlock(md, spans(md), 0)).toBe('---\nstatus: a\n---\n\n')
+  })
+
+  it('stay locked in the editor while a line is being typed', () => {
+    expect(keyLines(md, ['status'])).toEqual([3])
+    expect(keyLines(md.replace('status: a\n', 'status: a\npri\n'), ['status'])).toEqual([3])
+  })
+})

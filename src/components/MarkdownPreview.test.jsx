@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import MarkdownPreview from './MarkdownPreview.jsx'
@@ -31,4 +31,18 @@ it('shows the rows left when a table loses its last one', () => {
   rerender(show(table('One', ['a', 'x'])))
   expect(screen.getByText('a')).toBeTruthy()
   expect(screen.queryByText('b')).toBeNull()
+})
+
+it('shows properties written under the title there, keeping them in place as they change', () => {
+  const rects = Range.prototype.getClientRects
+  Range.prototype.getClientRects = () => [] // jsdom has none
+  onTestFinished(() => { Range.prototype.getClientRects = rects })
+  const note = status => <Tooltip.Provider><MarkdownPreview content={`# T\n\n---\nstatus: ${status}\n---\n\nBody\n`} path="a.md" files={{}} onChange={() => {}}><p>Props</p></MarkdownPreview></Tooltip.Provider>
+  const { rerender } = render(note('a'))
+  const props = screen.getByText('Props')
+  const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  expect([follows(screen.getByText('T'), props), follows(props, screen.getByText('Body'))]).toEqual([true, true])
+  rerender(note('longer'))
+  expect(screen.getByText('Props')).toBe(props) // the same element: what's open from it stays open
+  expect([follows(screen.getByText('T'), props), follows(props, screen.getByText('Body'))]).toEqual([true, true])
 })

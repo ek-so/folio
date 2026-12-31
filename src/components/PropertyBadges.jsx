@@ -119,7 +119,7 @@ export default function PropertyBadges({ props, all = props, withReminders, path
   return (
     <div className={className}>
       <section className="flex flex-col gap-space rounded-xl bg-secondary/50 p-space">
-        <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>
+        <div role="heading" aria-level={2} className="text-xs font-medium text-muted-foreground">{title}</div>
         <div className="flex flex-col gap-space-sm">{body}</div>
       </section>
       {confirm}{manage}

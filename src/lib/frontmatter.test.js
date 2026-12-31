@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { frontMatter, properties, withKeys, withKeysFirst, blankFrontMatter, valueList, noteTitle, withoutKeys, renameKey, keyNameError, withValue, valuesOf, valueColors, withoutValue, countValue, renameValue, withTitle, withNoteTitle, valueActions, copyTitled, withoutTitleHeading, MAIN_COLORS, PROPERTY_COLORS } from './frontmatter.js'
+import { frontMatter, properties, withKeys, withKeysFirst, blankFrontMatter, valueList, noteTitle, withoutKeys, renameKey, keyNameError, withValue, valuesOf, valueColors, withoutValue, countValue, renameValue, withTitle, withNoteTitle, valueActions, copyTitled, titleHeadingSpan, withBlockUnderTitle, MAIN_COLORS, PROPERTY_COLORS } from './frontmatter.js'
 
 describe('front matter', () => {
   it('moves some properties to the top, in order', () => {
@@ -16,8 +16,11 @@ describe('front matter', () => {
     expect(properties(text)).toEqual({ status: 'In progress', tags: ['a', 'b'], owners: ['Ann', 'Bo'], description: '', title: 'x: y' })
   })
 
-  it('needs the block at the very top, closed', () => {
-    expect(frontMatter('# Note\n---\na: 1\n---\n')).toBeNull()
+  it('needs the block at the very top or under the title, closed', () => {
+    expect(frontMatter('# Note\n\nIntro\n\n---\na: 1\n---\n')).toBeNull()
+    expect(frontMatter('Intro\n---\na: 1\n---\n')).toBeNull()
+    expect(frontMatter('## Part\n---\na: 1\n---\n')).toBeNull()
+    expect(frontMatter('# Note\n---\na: 1\n')).toBeNull()
     expect(frontMatter('---\na: 1\n')).toBeNull()
     expect(frontMatter('---\n---\nbody').props).toEqual([])
   })
@@ -49,18 +52,18 @@ describe('front matter', () => {
     expect(noteTitle('## Only h2\n', 'file')).toBe('file')
   })
 
-  it('blanks out the heading its title comes from, keeping every offset', () => {
+  it('finds the heading its title comes from', () => {
     const text = '---\ns: a\n---\n# Plan\n\nBody\n'
-    expect(withoutTitleHeading(text)).toBe('---\ns: a\n---\n      \n\nBody\n')
-    expect(withoutTitleHeading(text)).toHaveLength(text.length)
-    expect(withoutTitleHeading('---\ntitle: T\n---\n# Plan\n')).toBe('---\ntitle: T\n---\n# Plan\n')
-    expect(withoutTitleHeading('No title\n')).toBe('No title\n')
+    const { start, end } = titleHeadingSpan(text)
+    expect(text.slice(start, end)).toBe('# Plan')
+    expect(titleHeadingSpan('---\ntitle: T\n---\n# Plan\n')).toBeNull()
+    expect(titleHeadingSpan('No title\n')).toBeNull()
   })
 
   it('takes no title from a "# line" in fenced code', () => {
     const text = 'Setup:\n```bash\n# install deps\nnpm i\n```\n'
     expect(noteTitle(text, 'file')).toBe('file')
-    expect(withoutTitleHeading(text)).toBe(text)
+    expect(titleHeadingSpan(text)).toBeNull()
     expect(noteTitle('~~~\n# not\n~~~\n\n# Real\r\n', 'file')).toBe('Real')
     expect(withNoteTitle('```\n# code\n```\n# Old #\n', 'New')).toBe('```\n# code\n```\n# New #\n')
     expect(copyTitled('# Plan\nx\n')).toBe('# Plan (copy)\nx\n')
@@ -170,6 +173,37 @@ describe('front matter', () => {
     expect(withKeysFirst(t, ['date'])).toBe('---\ndate: 1 Nov 2026\ntitle: X\ntags:\n- a\n- b\n---\nbody\n')
     expect(withValue(t, 'tags', ['a', 'c'])).toBe('---\ntitle: X\ntags:\n- a\n- c\ndate: 1 Nov 2026\n---\nbody\n')
     expect(withoutKeys(t, ['tags'])).toBe('---\ntitle: X\ndate: 1 Nov 2026\n---\nbody\n')
+  })
+})
+
+describe('properties under the title', () => {
+  const text = '# Note\n\n---\ndescription: How\nlink: https://a.b/\ntags:\n  - x\n---\n\n1. One\n'
+
+  it('reads them', () => {
+    expect(properties(text)).toEqual({ description: 'How', link: 'https://a.b/', tags: ['x'] })
+    expect(noteTitle(text, 'file')).toBe('Note')
+    expect(blankFrontMatter(text)).toHaveLength(text.length)
+    expect(blankFrontMatter(text).split(/\s+/).join(' ')).toBe('# Note 1. One ')
+  })
+
+  it('leaves text between two dividers alone', () => {
+    for (const body of ['Just text', 'a: 1\nand text', '- item', '## Part\na: 1', '']) expect(frontMatter(`# Note\n\n---\n${body}\n---\n\nMore\n`)).toBeNull()
+  })
+
+  it('changes them where they are', () => {
+    expect(withValue(text, 'description', 'Why')).toBe(text.replace('How', 'Why'))
+    expect(withValue(text, 'status', 'done')).toBe(text.replace('  - x\n', '  - x\nstatus: done\n'))
+    expect(renameKey(text, 'link', 'url')).toBe(text.replace('link:', 'url:'))
+    expect(withKeysFirst(text, ['link'])).toBe('# Note\n\n---\nlink: https://a.b/\ndescription: How\ntags:\n  - x\n---\n\n1. One\n')
+    expect(withoutKeys(text, ['tags'])).toBe(text.replace('tags:\n  - x\n', ''))
+    expect(withoutKeys('# Note\n---\na: 1\n---\nBody\n', ['a'])).toBe('# Note\nBody\n')
+    expect(withNoteTitle(text, 'New')).toBe(text.replace('# Note', '# New'))
+  })
+
+  it('goes back under the heading, or on top without one', () => {
+    expect(withBlockUnderTitle('# A\n\nB', '---\na: 1\n---\n', '\n')).toBe('# A\n\n---\na: 1\n---\n\nB')
+    expect(withBlockUnderTitle('# A', '---\na: 1\n---')).toBe('# A\n---\na: 1\n---')
+    expect(withBlockUnderTitle('B\n', '---\na: 1\n---\n')).toBe('---\na: 1\n---\nB\n')
   })
 })
 

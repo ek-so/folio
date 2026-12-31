@@ -1,5 +1,5 @@
 import { marked } from 'marked'
-import { blankFrontMatter, frontMatter, noteTitle } from './frontmatter.js'
+import { noteTitle, withoutFrontMatter } from './frontmatter.js'
 import { splitName } from './changes.js'
 import { safeHtml } from './sanitize.js'
 import './markdown.js' // the app's marked options (line breaks, dividers)
@@ -9,7 +9,7 @@ import './markdown.js' // the app's marked options (line breaks, dividers)
 
 // The note's body (no front matter) and whether its title still has to go on top
 function parts(text, fallback) {
-  const body = text.slice(frontMatter(text)?.end ?? 0).replace(/^\s+/, '')
+  const body = withoutFrontMatter(text).replace(/^\s+/, '')
   const title = noteTitle(text, fallback)
   const first = body.match(/^ {0,3}#[ \t]+(.+?)[ \t#]*(?:\n|$)/)
   return { body, title: first?.[1] === title ? null : title }
@@ -67,7 +67,7 @@ const escape = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>':
 // on white), not the app's tokens.
 export function exportPage(text, fallback) {
   const { body, title } = parts(text, fallback)
-  const doc = new DOMParser().parseFromString(safeHtml(marked.parse(blankFrontMatter(body))), 'text/html')
+  const doc = new DOMParser().parseFromString(safeHtml(marked.parse(body)), 'text/html')
   for (const img of doc.querySelectorAll('img')) if (!/^(https?:|data:image\/)/i.test(img.getAttribute('src') ?? '')) img.remove()
   for (const box of doc.querySelectorAll('input')) box.removeAttribute('disabled') // a disabled box prints grey
   return `<style>${PRINT_STYLE}</style>${title ? `<h1>${escape(title)}</h1>` : ''}${doc.body.innerHTML}`

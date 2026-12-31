@@ -139,7 +139,7 @@ function NotePreviewCard({ path, height, services, onReplace }) {
           onOpenFile={services.openFile} onNavigate={services.openFolder}
         >
           {props.length > 0 && <PropertyBadges
-            props={props} path={path} files={services.entries} withReminders title="Properties" className="px-space pt-space"
+            props={props} path={path} files={services.entries} withReminders title="Properties"
             onChange={locked ? undefined : (key, value) => editPaths([path], note => withValue(note, key, value))}
             {...propertyActions}
           />}

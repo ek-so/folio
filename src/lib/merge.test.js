@@ -22,6 +22,12 @@ describe('merge', () => {
     expect(one).toBe('---\nstatus: doing\ntags: b\n---\n# T\nbody\n') // different properties: both taken
   })
 
+  it('merges properties under the title the same way, leaving them there', () => {
+    const note = (status, tags, body) => `# T\n\n---\nstatus: ${status}\ntags: ${tags}\n---\n\n${body}\n`
+    expect(mergeText(note('todo', 'a', 'x'), note('doing', 'a', 'mine'), note('todo', 'b', 'x')).text).toBe(note('doing', 'b', 'mine'))
+    expect(mergeText(note('todo', 'a', 'x'), note('doing', 'a', 'x'), note('done', 'a', 'x')).text).toBe('# T\n\n---\nstatus: doing\ntags: a\n---\nstatus: done\n\nx\n')
+  })
+
   it('resolves every kind of conflict, losing nothing', () => {
     const files = { 'a.md': { sha: 'a2' }, 'pic.png': { sha: 'p2' }, 'moved.md': { sha: 'm2' }, 'removed.md': { sha: 'r2' }, 'new.md': { sha: 'n1' } }
     const ch = {

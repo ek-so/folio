@@ -39,7 +39,7 @@ export function versionsIn(page, path, more) {
 // removed blocks put back where they were, `text`, and `marks` ({ offset: 'added' | 'removed' }) at the start of each
 // block that changed, for the preview to color (a changed block shows as the old one removed and the new one added).
 // Blocks of different kinds are kept apart by an empty HTML comment, so a removed list item doesn't join an added
-// list. The front matter is the version's own. `props`: the properties that changed (added, removed or a new value).
+// list. The front matter is the version's own, always on top. `props`: the properties that changed (added, removed or a new value).
 export function diffNote(before, after) {
   const a = blocksOf(before), b = blocksOf(after)
   const parts = []
@@ -55,7 +55,7 @@ export function diffNote(before, after) {
   }
   upTo(a.length, b.length)
   const fm = frontMatter(after)
-  let text = fm ? after.slice(0, fm.end) : ''
+  let text = fm ? after.slice(fm.start, fm.end) : ''
   const marks = {}
   parts.forEach((p, k) => {
     if (k > 0) text += p.kind !== parts[k - 1].kind ? '\n\n<!-- -->\n\n' : '\n\n'

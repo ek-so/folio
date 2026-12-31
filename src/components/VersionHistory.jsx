@@ -72,7 +72,7 @@ export default function VersionHistory({ repo, path, githubPath, remote, online,
         {/* The version fills the rest of the sheet and scrolls itself, the title and Restore staying put */}
         <div className="-mx-space-lg flex min-h-40 flex-1 flex-col border-y border-border">
           <MarkdownPreview content={diff.text} marks={diff.marks} path={open.path} files={files}>
-            {(frontMatter(diff.text)?.props.length ?? 0) > 0 && <PropertyBadges props={frontMatter(diff.text).props} path={open.path} files={files} title="Properties" className="px-space pt-space" />}
+            {(frontMatter(diff.text)?.props.length ?? 0) > 0 && <PropertyBadges props={frontMatter(diff.text).props} path={open.path} files={files} title="Properties" />}
           </MarkdownPreview>
         </div>
         {openKey !== current && !readOnly && (

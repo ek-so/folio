@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useLayoutEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react'
 import { safeHtml } from '../lib/sanitize.js'
-import { withoutTitleHeading, titleHeadingSpan } from '../lib/frontmatter.js'
+import { frontMatter, titleHeadingSpan } from '../lib/frontmatter.js'
 import { renderBlocks, keptSpaces, tapOffset, taskOffsets, resolveImage, linkSpans, splitImageAlt, imageSpans, withImageWidth, listsIn, moveListItem, moveBlock, firstWord, removeListItem, removeBlock, withTick, itemTag, withItemTag, noteTags } from '../lib/markdown.js'
 import { useRepoImages } from '../hooks/useRepoImages.js'
 import { linkSpots, openLink } from '../lib/previewLinks.js'
@@ -239,12 +239,12 @@ const repoImages = (root, notePath) => [...root.querySelectorAll('img')]
 // tapped word (empty space: the end of the note), and third, inside an accordion or a table's cell, that part alone ({ start, end },
 // lib/notePart.js). `editing`: such a part being edited, `partEditor` shown in its place. `marks` ({ offset: 'added' | 'removed' }, lib/versions.js
 // `diffNote`): the blocks starting there are colored as added or removed (a version's changes). `hideTitle`: the
-// "# heading" the note's title comes from isn't shown (`withoutTitleHeading`: its title shows above it already).
+// "# heading" the note's title comes from isn't shown (`titleHeadingSpan`: its title shows above it already).
 // On mount, scrolls the block holding `scrollTo` (a markdown
 // offset) into view. The ref's
 // visibleOffset() is the markdown offset of the first block on screen, where
-// editing starts. `children` render above the note (a double tap there edits
-// from the start of the file) and `footer` below it; both scroll with it.
+// editing starts. `children` (its properties) render above the note, or under its heading when they're written there
+// (a double tap on them edits from where they start) and `footer` below it; both scroll with it.
 const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, files, marks, hideTitle, scrollTo, accordionState, editing, partEditor, onDoubleTap, onChange, onOpenFile, onNavigate, footer, children }, handle) {
   const ref = useRef()
   const scrollRef = useRef()
@@ -276,12 +276,17 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
   const linkHandlerRef = useRef()
 
   const spans = useMemo(() => linkSpans(content), [content])
+  const propsAt = useMemo(() => frontMatter(content)?.start ?? 0, [content])
+  const underTitle = propsAt > 0 && !hideTitle
+  // One element for good, moved into each new render's spot, so a popover opened from a property stays open as it changes
+  const [propsHost] = useState(() => Object.assign(document.createElement('div'), { className: 'properties' }))
   const linkEdits = useLinkEdits(content, onChange)
   const dateProps = useDateEdits(content, onChange)
   const [html, imagePaths, lists, blocks, tables] = useMemo(() => {
-    const sanitized = safeHtml(hideTitle ? renderBlocks(withoutTitleHeading(content), titleHeadingSpan(content)) : renderBlocks(content))
+    const sanitized = safeHtml(renderBlocks(content, hideTitle ? titleHeadingSpan(content) : null))
     const tpl = document.createElement('template')
     tpl.innerHTML = sanitized
+    if (underTitle) tpl.content.firstElementChild.insertAdjacentHTML('afterend', '<div class="properties-spot"></div>')
     linkSpots(tpl.content, path, files, spans)
     if (marks) for (const block of tpl.content.children) {
       const kind = marks[block.dataset.src]
@@ -331,7 +336,7 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
       frame.insertAdjacentHTML('beforeend', `<span class="image-handle" data-image="${i}"></span>`)
     })
     return [tpl.innerHTML, repoImages(tpl.content, path).map(([, repoPath]) => repoPath), lists, blocks, tables]
-  }, [content, path, files, spans, Boolean(onChange), picked, marks, hideTitle])
+  }, [content, path, files, spans, Boolean(onChange), picked, marks, hideTitle, underTitle])
 
   const images = useRepoImages(imagePaths, files)
 
@@ -384,6 +389,9 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     setTagSpots([...ref.current.querySelectorAll('.tag-spot')])
     setHandles([...ref.current.querySelectorAll('.image-handle')])
   }, [withImages])
+
+  // After the spots above are collected: the properties' own links and dates aren't the note's
+  useLayoutEffect(() => { ref.current.querySelector('.properties-spot')?.append(propsHost) }, [withImages])
 
   const [editorHost, setEditorHost] = useState(null)
   useLayoutEffect(() => {
@@ -540,14 +548,16 @@ const MarkdownPreview = forwardRef(function MarkdownPreview({ content, path, fil
     return double
   }
 
+  const properties = children && <div onClick={e => { if (!isPortaled(e) && !e.target.closest('a') && isDoubleTap(e)) onDoubleTap?.(propsAt, { x: e.clientX, y: e.clientY }) }}>{children}</div>
+
   return (
     <div
       ref={scrollRef} className={'flex-1 min-h-0 overflow-x-hidden overflow-y-auto'}
       // The empty space under a short note: a double tap edits from its end
       onClick={e => { if (e.target === e.currentTarget && isDoubleTap(e)) onDoubleTap?.(content.length, { x: e.clientX, y: e.clientY }) }}
     >
-      {/* What's above the note (its properties, from the front matter at the top of the file): a double tap edits from the start */}
-      {children && <div onClick={e => { if (!isPortaled(e) && !e.target.closest('a') && isDoubleTap(e)) onDoubleTap?.(0, { x: e.clientX, y: e.clientY }) }}>{children}</div>}
+      {/* The note's properties: above it, or under its heading (propsHost, in its `.properties-spot`) */}
+      {underTitle ? createPortal(properties, propsHost) : properties && <div className="px-space pt-space has-[>:empty]:hidden">{properties}</div>}
       <div
         ref={ref}
         className={cn('editor-preview min-w-0 break-words leading-relaxed touch-manipulation [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-md', 'p-space text-base', partEditor && 'editing-part')}

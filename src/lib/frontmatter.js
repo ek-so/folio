@@ -4,6 +4,8 @@
 //   status: In progress
 //   tags: [work, urgent]
 //   ---
+// or the same block right under the "# heading" that opens the note (only blank lines between them), when every line of it
+// reads as a property: there "---" is also a divider, so text between two of them stays text.
 // Only flat `key: value` lines are read (a value can be a [list] or `- item`
 // lines under its key); anything else in the block is kept as it is.
 
@@ -16,6 +18,9 @@ const KEY = /^([^\s:#-][^:]*?):(?:[ \t]+(.*?))?[ \t]*$/
 // A `- item` line of a list, indented or not (both are YAML; a key never starts with "-")
 const ITEM = /^[ \t]*-[ \t]+(.*?)[ \t]*$/
 
+// The "# heading" a note opens with and the blank lines around it, up to a "---" line
+const TITLE_LEAD = /^(?:[ \t]*\r?\n)*( {0,3}#[ \t]+\S[^\n]*\n)(?:[ \t]*\r?\n)*(?=---[ \t]*\r?\n)/
+
 const unquote = s => /^(["']).*\1$/.test(s) ? s.slice(1, -1) : s
 const parseValue = s => {
   if (!s) return ''
@@ -24,29 +29,50 @@ const parseValue = s => {
 }
 
 // { props: [{ key, value }], end } for the note's front matter (`value`: a
-// string, '' when empty, or a list of strings; `end`: where the block's closing
-// line ends), or null when the note has none
-export function frontMatter(text) {
-  const open = text.match(OPEN)
-  if (!open) return null
+// string, '' when empty, or a list of strings; `start`: where the block starts, 0 at the note's top, more under its
+// heading; `open` and `close`: where its lines start and its closing line; `end`: where that ends), or null when the
+// note has none. `typing`: under a heading too, lines that aren't properties are let through (one being typed)
+export function frontMatter(text, typing = false) {
+  const start = OPEN.test(text) ? 0 : text.match(TITLE_LEAD)?.[0].length
+  if (start === undefined) return null
+  const strict = start > 0 && !typing
   const props = []
-  let at = open[0].length
+  const open = start + text.slice(start).match(OPEN)[0].length
+  let at = open
   while (at <= text.length) {
     const nl = text.indexOf('\n', at)
     const lineEnd = nl === -1 ? text.length : nl
     const line = text.slice(at, lineEnd).replace(/\r$/, '')
-    if (CLOSE.test(line)) return { props, end: nl === -1 ? text.length : nl + 1, close: at }
+    if (CLOSE.test(line)) return start && !props.length ? null : { props, start, open, close: at, end: nl === -1 ? text.length : nl + 1 }
     const item = line.match(ITEM)
     const last = props.at(-1)
     if (item && last) last.value = [...(Array.isArray(last.value) ? last.value : last.value ? [last.value] : []), unquote(item[1])]
     else {
       const m = line.match(KEY)
       if (m) props.push({ key: m[1].trim(), value: parseValue(m[2]) })
+      else if (strict && line.trim() && !(last && /^[ \t]/.test(line))) return null
     }
     if (nl === -1) break
     at = nl + 1
   }
   return null // never closed: not front matter
+}
+
+// The blank lines between the heading and the front matter `fm` under it ('' for one at the note's top)
+export const gapBefore = (text, fm) => /\n((?:[ \t]*\r?\n)*)$/.exec(text.slice(0, fm.start))?.[1] ?? ''
+
+// `text` without its front matter block (and `gapBefore` it)
+export function withoutFrontMatter(text) {
+  const fm = frontMatter(text)
+  return fm ? text.slice(0, fm.start - gapBefore(text, fm).length) + text.slice(fm.end) : text
+}
+
+// `body` (withoutFrontMatter) with `block` (its "---" lines included) under the "# heading" it opens with, after `gap`;
+// on top when it opens with anything else, so the properties stay properties
+export function withBlockUnderTitle(body, block, gap = '') {
+  const heading = /^(?:[ \t]*\r?\n)* {0,3}#[ \t]+\S[^\n]*(?:\n|$)/.exec(body)?.[0] ?? ''
+  const after = body.slice(heading.length)
+  return (heading && heading.replace(/\n?$/, '\n') + gap) + block + (after && !block.endsWith('\n') ? '\n' : '') + after
 }
 
 // Why `key` can't be a property name (one `withKeys` writes and `frontMatter` reads back), or null
@@ -99,7 +125,7 @@ export const valueList = value => (Array.isArray(value) ? value : [value]).filte
 export function withKeysFirst(text, keys) {
   const fm = frontMatter(text)
   if (!fm) return text
-  const start = text.match(OPEN)[0].length
+  const start = fm.open
   const lines = text.slice(start, fm.close).split('\n')
   if (lines.at(-1) === '') lines.pop() // the line break before the closing line
   const blocks = [] // [{ key, lines }]: a key's line, with the comments above it and its items or indented lines below
@@ -138,7 +164,7 @@ export function withoutKeys(text, given) {
   const keys = [...given, ...given.map(k => k + REMINDER_SUFFIX)]
   const fm = frontMatter(text)
   if (!fm || !fm.props.some(p => keys.includes(p.key))) return text
-  const open = text.match(OPEN)[0].length
+  const { open } = fm
   const lines = text.slice(open, fm.close).split(/(?<=\n)/)
   const kept = []
   let dropping = false
@@ -149,7 +175,7 @@ export function withoutKeys(text, given) {
     dropping = !!m && keys.includes(m[1].trim())
     if (!dropping) kept.push(line)
   }
-  if (!kept.some(l => l.trim())) return text.slice(fm.end)
+  if (!kept.some(l => l.trim())) return withoutFrontMatter(text)
   return text.slice(0, open) + kept.join('') + text.slice(fm.close)
 }
 
@@ -163,7 +189,7 @@ export function withValue(text, key, value) {
   if (value === null) return withoutKeys(text, [key]) // null: the property taken out (a date's reminder set to None)
   const base = withKeys(text, [key])
   const fm = frontMatter(base)
-  const open = base.match(OPEN)[0].length
+  const { open } = fm
   const lines = base.slice(open, fm.close).split(/(?<=\n)/)
   const bare = l => l.replace(/\r?\n$/, '')
   const at = lines.findIndex(l => bare(l).match(KEY)?.[1].trim() === key)
@@ -257,7 +283,7 @@ export function valuesOf(texts, key) {
 export function renameKey(text, from, to) {
   const fm = frontMatter(text)
   if (!fm?.props.some(p => p.key === from)) return text
-  const open = text.match(OPEN)[0].length
+  const { open } = fm
   const block = text.slice(open, fm.close).split(/(?<=\n)/).map(line => {
     const m = line.replace(/\r?\n$/, '').match(KEY)
     return m && m[1].trim() === from ? line.replace(m[1], to) : line
@@ -269,7 +295,7 @@ export function renameKey(text, from, to) {
 // the preview skips it while every offset still matches the note
 export function blankFrontMatter(text) {
   const fm = frontMatter(text)
-  return fm ? text.slice(0, fm.end).replace(/[^\n]/g, ' ') + text.slice(fm.end) : text
+  return fm ? text.slice(0, fm.start) + text.slice(fm.start, fm.end).replace(/[^\n]/g, ' ') + text.slice(fm.end) : text
 }
 
 // A copy's text: its title (the `title` property, else its first "# heading") with " (copy)" after
@@ -291,10 +317,11 @@ export function noteTitle(text, fallback) {
   return titleHeading(text)?.title ?? fallback
 }
 
-// The first "# heading" after the front matter, outside fenced code (a "# comment" in a code block is no title):
+// The first "# heading" outside the front matter and fenced code (a "# comment" in a code block is no title):
 // { title, lead: the "# " before it, trail: what's after it, start, end: its line's offsets }, or null
 function titleHeading(text) {
-  let at = frontMatter(text)?.end ?? 0
+  const fm = frontMatter(text)
+  let at = fm && !fm.start ? fm.end : 0 // properties under a heading: it's that one
   let fence = null // the open code fence's marker (``` or ~~~, or longer)
   for (const raw of text.slice(at).split('\n')) {
     const line = raw.replace(/\r$/, '')
@@ -311,15 +338,8 @@ function titleHeading(text) {
   return null
 }
 
-// `text` with the "# heading" its title comes from blanked out (spaces, so every offset stays where it is): what shows
-// under its title when the title is already shown above it (a Note widget's card). Unchanged when its title is a
-// `title` property or it has none
-export function withoutTitleHeading(text) {
-  const heading = titleHeadingSpan(text)
-  return heading ? text.slice(0, heading.start) + ' '.repeat(heading.end - heading.start) + text.slice(heading.end) : text
-}
-
-// Where the "# heading" `withoutTitleHeading` blanks out is: { start, end } of its line, or null
+// Where the "# heading" the note's title comes from is, for a preview that shows the title above it already (a Note
+// widget's card): { start, end } of its line, or null when its title is a `title` property or it has none
 export function titleHeadingSpan(text) {
   const title = frontMatter(text)?.props.find(p => p.key === 'title')?.value
   const heading = !(typeof title === 'string' && title.trim()) && titleHeading(text)
